@@ -1,0 +1,1391 @@
+import { Theme, Motion, Icon, Mark, IconButton, Chip, Field, Ring, Toggle, Trail, ClockFace, MoonFace, Slider } from "theme.slint";
+import { SkyIcon } from "sky.slint";
+import { Data, TodoItem, DayCell, ForecastDay, PlaceItem, CardState, Line, Setting } from "data.slint";
+
+export enum CardKind { clock, world, calendar, sun, moon, year, hourly, weather, air, todos, timer, pomodoro, habits, notes, water, system, processes, disks, network, devices, markets, asset, convert, news, favorites, recent, music, alarm, workend, break, counter, stopwatch, agenda,
+    chat, limits, cursor, gmail, events, github, linear, stripe, shopify, youtube, instagram, tiktok, whatsapp, x, google }
+
+export global PanelData {
+    in property <string> weather-city;
+    in property <string> weather-text;
+    in property <string> weather-temperature;
+    in property <string> weather-feels;
+    in property <string> weather-status;
+    in property <int> weather-sky;
+    in property <[ForecastDay]> weather-days;
+    in-out property <bool> weather-picking;
+    in property <[PlaceItem]> weather-places;
+    callback weather-search(string);
+    callback weather-pick(int);
+    callback weather-refresh();
+
+    in property <[TodoItem]> todos;
+    in property <string> todo-day;
+    callback todo-add(string);
+    callback todo-toggle(int);
+    callback todo-remove(int);
+
+    in property <string> month;
+    in property <[string]> weekdays;
+    in property <[DayCell]> days;
+    callback month-shift(int);
+    // Ajandada görünen haftanın günleri, pazartesiden başlar.
+    in property <[DayCell]> week;
+    callback day-clicked(int);
+
+    // Kart sırasına göre içerikler.
+    in property <[CardState]> states;
+    // Kart ve satır sırası.
+    callback line-clicked(int, int);
+    callback card-action(int, int);
+    callback card-text(int, string);
+    callback card-scrolled(int, int);
+    // Kart, ayar sırası, artı veya eksi bir.
+    callback setting-changed(int, int, int);
+
+    callback wants-keyboard();
+    callback escaped();
+    callback card-moved(int, float, float);
+    callback card-removed(int);
+    callback card-added(int);
+}
+
+component Title inherits Text {
+    color: Theme.text;
+    font-family: Theme.display;
+    font-size: 14px;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+component WeatherCard inherits VerticalLayout {
+    in property <float> hue;
+    property <color> tint: Theme.tint(root.hue);
+    property <color> on-tint: Theme.on-tint(root.hue);
+    spacing: 8px;
+    HorizontalLayout {
+        height: 24px;
+        Title {
+            horizontal-stretch: 1;
+            text: PanelData.weather-city == "" ? "Hava durumu" : PanelData.weather-city;
+            overflow: elide;
+        }
+        if PanelData.weather-city != "": IconButton {
+            size: 24px;
+            glyph-size: 12px;
+            glyph: PanelData.weather-picking ? "\u{E711}" : "\u{E70F}";
+            tint: Theme.muted;
+            clicked => { PanelData.weather-picking = !PanelData.weather-picking; }
+        }
+    }
+    if PanelData.weather-picking || PanelData.weather-city == "": VerticalLayout {
+        spacing: 6px;
+        alignment: start;
+        Field {
+            accent: root.tint;
+            placeholder: "Şehir yaz, Enter'a bas";
+            wants-keyboard => { PanelData.wants-keyboard(); }
+        escaped => { PanelData.escaped(); }
+            accepted(text) => { PanelData.weather-search(text); }
+        }
+        for place[i] in PanelData.weather-places: Rectangle {
+            height: 38px;
+            border-radius: 9px;
+            background: pick.has-hover ? Theme.hover : transparent;
+            VerticalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                alignment: center;
+                Text { text: place.name; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+                Text { text: place.region; color: Theme.muted; font-size: 11px; overflow: elide; }
+            }
+            pick := TouchArea { clicked => { PanelData.weather-pick(i); } }
+        }
+        if PanelData.weather-status != "": Text {
+            text: PanelData.weather-status;
+            color: Theme.muted;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+        if PanelData.weather-status == "" && PanelData.weather-city == "" && PanelData.weather-places.length == 0: Text {
+            text: "Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir.";
+            color: Theme.muted;
+            font-size: 11px;
+            wrap: word-wrap;
+        }
+    }
+    if !PanelData.weather-picking && PanelData.weather-city != "" && PanelData.weather-temperature == "": VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        Text {
+            text: PanelData.weather-status;
+            color: Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Chip { accent: root.tint; on-accent: root.on-tint; text: "Yeniden dene"; clicked => { PanelData.weather-refresh(); } }
+        }
+    }
+    if !PanelData.weather-picking && PanelData.weather-city != "" && PanelData.weather-temperature != "": VerticalLayout {
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            SkyIcon { sky: PanelData.weather-sky; width: 62px; height: 62px; }
+            Text {
+                text: PanelData.weather-temperature;
+                color: Theme.text;
+                font-size: 38px;
+                font-family: Theme.display;
+                font-weight: 600;
+                letter-spacing: -1px;
+                vertical-alignment: center;
+            }
+        }
+        Text { text: PanelData.weather-text; color: Theme.text; font-size: 13px; font-weight: 600; }
+        Text { text: PanelData.weather-feels; color: Theme.muted; font-size: 11px; }
+        Rectangle { vertical-stretch: 1; }
+        for day in PanelData.weather-days: HorizontalLayout {
+            height: 26px;
+            Text {
+                width: 62px;
+                text: day.name;
+                color: Theme.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            SkyIcon { sky: day.sky; width: 22px; }
+            Rectangle { }
+            Text { width: 32px; text: day.high; color: Theme.text; font-size: 12px; font-weight: 600; horizontal-alignment: right; vertical-alignment: center; }
+            Text { width: 32px; text: day.low; color: Theme.muted; font-size: 12px; horizontal-alignment: right; vertical-alignment: center; }
+        }
+    }
+}
+
+component TodosCard inherits VerticalLayout {
+    in property <float> hue;
+    property <color> tint: Theme.tint(root.hue);
+    property <color> on-tint: Theme.on-tint(root.hue);
+    spacing: 8px;
+    HorizontalLayout {
+        height: 24px;
+        Title { horizontal-stretch: 1; text: "Yapılacaklar"; }
+        if PanelData.todo-day != "": Text {
+            text: PanelData.todo-day;
+            color: root.tint;
+            font-size: 11px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    entry := Field {
+        accent: root.tint;
+        placeholder: PanelData.todo-day == "" ? "Yeni görev, Enter'a bas" : PanelData.todo-day + " için görev";
+        wants-keyboard => { PanelData.wants-keyboard(); }
+            escaped => { PanelData.escaped(); }
+        accepted(text) => { PanelData.todo-add(text); entry.text = ""; }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        if PanelData.todos.length == 0: Text {
+            text: "Liste boş.";
+            color: Theme.muted;
+            font-size: 12px;
+        }
+        Trail { x: parent.width - 3px; view: flick.height; full: flick.content-height; at: flick.content-y; }
+        flick := Flickable {
+            interactive: false;
+            content-height: max(self.height, list.preferred-height);
+            list := VerticalLayout {
+                alignment: start;
+                spacing: 2px;
+                for todo[i] in PanelData.todos: Rectangle {
+                    height: todo.day == "" ? 32px : 40px;
+                    border-radius: 8px;
+                    background: row.has-hover || remove.has-hover ? Theme.hover : transparent;
+                    row := TouchArea { clicked => { PanelData.todo-toggle(i); } }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 6px;
+                        spacing: 9px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 16px;
+                                height: 16px;
+                                border-radius: 8px;
+                                border-width: 1.5px;
+                                border-color: todo.done ? root.tint : Theme.muted;
+                                background: todo.done ? root.tint : transparent;
+                                animate background { duration: 140ms; }
+                                if todo.done: Icon { text: "\u{E73E}"; font-size: 10px; color: root.on-tint; }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text {
+                                text: todo.text;
+                                color: todo.done ? Theme.muted : Theme.text;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                            if todo.day != "": Text {
+                                text: todo.day;
+                                color: todo.late ? Theme.warning : Theme.muted;
+                                font-size: 10px;
+                            }
+                        }
+                        Rectangle { width: 20px; }
+                    }
+                    remove := TouchArea {
+                        x: parent.width - 26px;
+                        width: 24px;
+                        visible: row.has-hover || self.has-hover;
+                        clicked => { PanelData.todo-remove(i); }
+                        Icon { text: "\u{E711}"; font-size: 10px; color: remove.has-hover ? Theme.warning : Theme.muted; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component CalendarCard inherits VerticalLayout {
+    in property <float> hue;
+    property <color> tint: Theme.tint(root.hue);
+    property <color> on-tint: Theme.on-tint(root.hue);
+    spacing: 6px;
+    HorizontalLayout {
+        height: 24px;
+        Title { horizontal-stretch: 1; text: PanelData.month; }
+        IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76B}"; clicked => { PanelData.month-shift(-1); } }
+        IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76C}"; clicked => { PanelData.month-shift(1); } }
+    }
+    HorizontalLayout {
+        height: 20px;
+        for name in PanelData.weekdays: Text {
+            width: 28px;
+            text: name;
+            color: Theme.muted;
+            font-size: 10px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        for day[i] in PanelData.days: Rectangle {
+            x: mod(i, 7) * 28px;
+            y: floor(i / 7) * parent.height / 6;
+            width: 28px;
+            height: parent.height / 6;
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 13px;
+                background: day.today ? root.tint : cell.has-hover ? Theme.hover : transparent;
+                border-width: day.selected ? 1.5px : 0px;
+                border-color: day.today ? Theme.text : root.tint;
+                Text {
+                    text: day.number;
+                    color: day.today ? root.on-tint : day.in-month ? Theme.text : Theme.muted.with-alpha(30%);
+                    font-size: 11px;
+                    font-weight: day.today ? 700 : 400;
+                }
+                if day.marked: Rectangle {
+                    y: 20px;
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: day.today ? root.on-tint : root.tint;
+                }
+            }
+            cell := TouchArea { clicked => { PanelData.day-clicked(i); } }
+        }
+    }
+}
+
+component Big inherits Text {
+    color: Theme.text;
+    font-family: Theme.display;
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.6px;
+}
+
+component Soft inherits Text {
+    color: Theme.muted;
+    font-size: 11px;
+    overflow: elide;
+}
+
+component Header inherits HorizontalLayout {
+    in property <string> title <=> name.text;
+    in property <string> sub;
+    in property <color> tint;
+    height: 24px;
+    name := Title { horizontal-stretch: 1; overflow: elide; }
+    Text { text: root.sub; color: root.tint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+}
+
+// Satırlardan oluşan kartların ortak listesi.
+component Lines inherits Rectangle {
+    in property <[Line]> lines;
+    in property <int> card;
+    in property <color> tint;
+    in property <bool> clickable: true;
+    in property <bool> wrap: false;
+    in property <length> gap: 6px;
+    clip: true;
+    flick := Flickable {
+        interactive: false;
+        content-height: max(self.height, list.preferred-height);
+        list := VerticalLayout {
+            alignment: start;
+            spacing: 1px;
+            for line[i] in root.lines: Rectangle {
+                border-radius: 9px;
+                background: root.clickable && touch.has-hover ? Theme.hover : transparent;
+                touch := TouchArea {
+                    enabled: root.clickable;
+                    clicked => { PanelData.line-clicked(root.card, i); }
+                }
+                VerticalLayout {
+                    padding: 6px;
+                    padding-top: root.gap;
+                    padding-bottom: root.gap;
+                    spacing: 4px;
+                    HorizontalLayout {
+                        spacing: 9px;
+                        if line.icon.width > 0: VerticalLayout {
+                            alignment: center;
+                            Image { width: 20px; height: 20px; source: line.icon; image-rendering: smooth; }
+                        }
+                        if line.icon.width == 0 && line.glyph != "": Icon {
+                            width: 18px;
+                            text: line.glyph;
+                            font-size: 14px;
+                            color: line.warn ? Theme.warning : root.tint;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text {
+                                text: line.title;
+                                color: Theme.text;
+                                font-size: 12px;
+                                font-weight: 500;
+                                wrap: root.wrap ? word-wrap : no-wrap;
+                                overflow: elide;
+                            }
+                            if line.detail != "": Soft { text: line.detail; font-size: 10px; }
+                        }
+                        if line.value != "": Text {
+                            text: line.value;
+                            color: line.warn ? Theme.warning : line.on ? root.tint : Theme.text;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if line.share >= 0: Rectangle {
+                        height: 4px;
+                        border-radius: 2px;
+                        background: Theme.hover;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * clamp(line.share, 0, 1);
+                            border-radius: 2px;
+                            background: line.warn ? Theme.warning : root.tint;
+                            animate width { duration: 300ms; easing: ease-out; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Trail { x: root.width - 3px; view: flick.height; full: flick.content-height; at: flick.content-y; }
+}
+
+// Yeni kartların ortak temeli: içerik `states` içinden gelir.
+component StateCard inherits VerticalLayout {
+    in property <int> index;
+    in property <float> hue;
+    in property <string> name;
+    out property <color> tint: Theme.tint(root.hue);
+    out property <color> on-tint: Theme.on-tint(root.hue);
+    out property <CardState> state: PanelData.states[root.index];
+    spacing: 8px;
+}
+
+component ListCard inherits StateCard {
+    in property <bool> wrap: false;
+    // Başlığın yanında önceki ve sonraki düğmeleri.
+    in property <bool> browse: false;
+    HorizontalLayout {
+        height: 24px;
+        Title { horizontal-stretch: 1; text: root.state.title != "" ? root.state.title : root.name; overflow: elide; }
+        if root.state.sub != "": Text { text: root.state.sub; color: root.tint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+        if root.browse: IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76B}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 0); } }
+        if root.browse: IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76C}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 1); } }
+    }
+    if root.state.big != "": Big { text: root.state.big; }
+    Lines {
+        vertical-stretch: 1;
+        card: root.index;
+        lines: root.state.lines;
+        tint: root.tint;
+        wrap: root.wrap;
+        if root.state.note != "" && root.state.lines.length == 0: Text {
+            width: 100%;
+            text: root.state.note;
+            color: Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+// Takvim ve yapılacaklar bir arada: hafta, günün saatleri ve işleri.
+component AgendaCard inherits StateCard {
+    HorizontalLayout {
+        height: 24px;
+        spacing: 8px;
+        Title { text: root.state.title; }
+        Text { text: root.state.sub; color: root.tint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        Text { text: root.state.note; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
+        IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76B}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 0); } }
+        IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76C}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 1); } }
+    }
+    HorizontalLayout {
+        height: 44px;
+        spacing: 5px;
+        for day[i] in PanelData.week: Rectangle {
+            horizontal-stretch: 1;
+            preferred-width: 0px;
+            border-radius: 13px;
+            background: day.selected ? root.tint : cell.has-hover ? Theme.hover : Theme.pill;
+            animate background { duration: 120ms; }
+            Text {
+                y: 5px;
+                text: PanelData.weekdays[i];
+                color: day.selected ? root.on-tint : day.today ? root.tint : Theme.muted;
+                font-size: 10px;
+                font-weight: 600;
+            }
+            Text {
+                y: 18px;
+                text: day.number;
+                color: day.selected ? root.on-tint : day.today ? root.tint : Theme.text;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            if day.marked: Rectangle {
+                y: 37px;
+                width: 12px;
+                height: 3px;
+                border-radius: 1.5px;
+                background: day.selected ? root.on-tint : root.tint;
+            }
+            cell := TouchArea { clicked => { PanelData.card-action(root.index, 2 + i); } }
+        }
+    }
+    // Günün yirmi dört saati; saatli işler kendi yerinde durur.
+    rail := Rectangle {
+        height: 26px;
+        for hour in [0, 6, 12, 18, 24]: Text {
+            x: clamp(rail.width * hour / 24 - self.width / 2, 0px, rail.width - self.width);
+            y: 13px;
+            text: hour < 10 ? "0" + hour : hour;
+            color: Theme.muted;
+            font-size: 9px;
+        }
+        Rectangle { y: 4px; height: 4px; border-radius: 2px; background: Theme.hover; }
+        if root.state.value >= 0: Rectangle { x: 0; y: 4px; width: rail.width * root.state.value; height: 4px; border-radius: 2px; background: root.tint.with-alpha(40%); }
+        for line in root.state.lines: Rectangle {
+            visible: line.share >= 0;
+            x: clamp(rail.width * line.share - 5px, 0px, rail.width - 10px);
+            y: 1px;
+            width: 10px;
+            height: 10px;
+            border-radius: 5px;
+            background: line.on ? Theme.muted : root.tint;
+        }
+        if root.state.value >= 0: Rectangle { x: rail.width * root.state.value - 1px; y: 0; width: 2px; height: 12px; border-radius: 1px; background: Theme.bad; }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        if root.state.lines.length == 0: Soft { text: "Bu gün boş. Aşağıya yaz, istersen saatiyle başla."; font-size: 12px; }
+        flick := Flickable {
+            interactive: false;
+            content-height: max(self.height, list.preferred-height);
+            list := VerticalLayout {
+                alignment: start;
+                spacing: 3px;
+                for line[i] in root.state.lines: Rectangle {
+                    height: 32px;
+                    border-radius: 9px;
+                    background: row.has-hover || remove.has-hover ? Theme.hover : transparent;
+                    row := TouchArea { clicked => { PanelData.line-clicked(root.index, i); } }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 32px;
+                        spacing: 10px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 16px;
+                                height: 16px;
+                                border-radius: 5px;
+                                border-width: 1.5px;
+                                border-color: line.on ? root.tint : Theme.muted;
+                                background: line.on ? root.tint : transparent;
+                                if line.on: Icon { text: "\u{E73E}"; font-size: 10px; color: root.on-tint; }
+                            }
+                        }
+                        Text { width: 36px; text: line.value; color: line.on ? Theme.muted : root.tint; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                        Text { horizontal-stretch: 1; text: line.title; color: line.on ? Theme.muted : Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                        if line.detail != "": Text { text: line.detail; color: Theme.warning; font-size: 11px; vertical-alignment: center; }
+                    }
+                    remove := TouchArea {
+                        x: parent.width - 28px;
+                        width: 24px;
+                        visible: row.has-hover || self.has-hover;
+                        clicked => { PanelData.card-action(root.index, 9 + i); }
+                        Icon { text: "\u{E711}"; font-size: 10px; color: remove.has-hover ? Theme.warning : Theme.muted; }
+                    }
+                }
+            }
+        }
+        Trail { x: parent.width - 3px; view: flick.height; full: flick.content-height; at: flick.content-y; }
+    }
+    entry := Field {
+        accent: root.tint;
+        placeholder: "Yeni iş. Saatli olsun dersen: 14:30 toplantı";
+        wants-keyboard => { PanelData.wants-keyboard(); }
+        escaped => { PanelData.escaped(); }
+        accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
+    }
+}
+
+// Hesaplar ve hızlı sayfalar: büyük değer, liste, yazı alanı ve düğmeler.
+component ServiceCard inherits StateCard {
+    in property <string> glyph;
+    property <bool> asking: root.state.mode == 1;
+    HorizontalLayout {
+        height: 24px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; Mark { glyph: root.glyph; size: 16px; tint: root.tint; } }
+        Title { horizontal-stretch: 1; text: root.name; overflow: elide; }
+        if root.state.sub != "": Text { text: root.state.sub; color: root.tint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+    }
+    if root.state.big != "": Big { text: root.state.big; font-size: root.state.big.character-count > 14 ? 18px : 22px; overflow: elide; }
+    if root.asking: VerticalLayout {
+        vertical-stretch: 1;
+        alignment: center;
+        Text { text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+    }
+    // Hızlı sayfalar iki sütun kutu olarak durur.
+    if root.state.mode == 2: Rectangle {
+        vertical-stretch: 1;
+        property <int> rows: ceil(root.state.lines.length / 2);
+        for line[i] in root.state.lines: Rectangle {
+            property <bool> wide: i == root.state.lines.length - 1 && mod(i, 2) == 0;
+            x: mod(i, 2) * (parent.width + 8px) / 2;
+            y: floor(i / 2) * (parent.height + 8px) / parent.rows;
+            width: self.wide ? parent.width : (parent.width - 8px) / 2;
+            height: (parent.height + 8px) / parent.rows - 8px;
+            border-radius: 16px;
+            background: page-touch.has-hover ? root.tint.with-alpha(22%) : Theme.pill;
+            VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                padding: 6px;
+                Icon { text: line.glyph; font-size: 20px; color: root.tint; }
+                Text { text: line.title; color: Theme.text; font-size: 11px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
+            }
+            page-touch := TouchArea { clicked => { PanelData.line-clicked(root.index, i); } }
+        }
+    }
+    if root.state.mode == 0: Lines {
+        vertical-stretch: 1;
+        gap: 4px;
+        card: root.index;
+        lines: root.state.lines;
+        tint: root.tint;
+        if root.state.lines.length == 0: Text {
+            width: 100%;
+            text: root.state.note;
+            color: Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+    if root.state.note != "" && root.state.lines.length > 0 && root.kind-notes: Soft { text: root.state.note; wrap: word-wrap; }
+    in property <bool> kind-notes;
+    if root.state.ask != "": entry := Field {
+        accent: root.tint;
+        placeholder: root.state.ask;
+        input-type: root.state.secret ? InputType.password : InputType.text;
+        wants-keyboard => { PanelData.wants-keyboard(); }
+        escaped => { PanelData.escaped(); }
+        accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
+    }
+    if root.state.actions.length > 0: HorizontalLayout {
+        spacing: 6px;
+        for action[i] in root.state.actions: Chip {
+            accent: root.tint;
+            on-accent: root.on-tint;
+            horizontal-stretch: i == 0 ? 1 : 0;
+            filled: i == 0 && !(root.kind-notes && root.state.lines.length > 0);
+            text: action;
+            clicked => { PanelData.card-action(root.index, i); }
+        }
+    }
+}
+
+// Yapay zekâya hızlı soru: kopyalanan yazı, tek dokunuşluk işler ve soru alanı.
+component ChatCard inherits StateCard {
+    property <color> own: Theme.tint(root.state.value);
+    property <color> on-own: Theme.on-tint(root.state.value);
+    property <bool> asked: root.state.mode == 1;
+    HorizontalLayout {
+        height: 28px;
+        spacing: 4px;
+        for ai[i] in root.state.settings: Rectangle {
+            width: ai.on ? face.preferred-width : 30px;
+            border-radius: 10px;
+            background: ai.on ? root.own.with-alpha(18%) : pick.has-hover ? Theme.hover : transparent;
+            face := HorizontalLayout {
+                padding-left: 7px;
+                padding-right: ai.on ? 11px : 7px;
+                spacing: 7px;
+                VerticalLayout { alignment: center; Mark { glyph: ai.name; size: 16px; tint: ai.on ? root.own : Theme.muted; } }
+                if ai.on: Title { text: ai.value; font-size: 13px; }
+            }
+            pick := TouchArea { clicked => { PanelData.card-action(root.index, 20 + i); } }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if root.state.sub != "": Rectangle {
+            width: min(model.preferred-width, 190px);
+            border-radius: 10px;
+            background: choose.has-hover || root.state.mode == 2 ? Theme.hover : transparent;
+            model := HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 9px;
+                spacing: 6px;
+                Text { text: root.state.sub; color: Theme.muted; font-size: 11px; vertical-alignment: center; overflow: elide; }
+                Icon { text: root.state.mode == 2 ? "\u{E70E}" : "\u{E70D}"; font-size: 8px; color: Theme.muted; }
+            }
+            choose := TouchArea { clicked => { PanelData.card-action(root.index, 10); } }
+        }
+        IconButton { size: 28px; glyph-size: 14px; glyph: root.state.mode == 3 ? "\u{E711}" : "\u{E8D7}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 11); } }
+    }
+    // Kopyalanan yazı.
+    if root.state.mode == 0: Rectangle {
+        vertical-stretch: 1;
+        border-radius: 13px;
+        background: Theme.pill;
+        clip: true;
+        if root.state.note == "": VerticalLayout {
+            alignment: center;
+            spacing: 8px;
+            padding: 16px;
+            Icon { text: "\u{E8C8}"; font-size: 20px; color: root.own; }
+            Soft { text: "Bir yazı kopyalayıp burayı açarsan özetletebilir, çevirtebilirsin. Sen bir iş seçmeden yazı hiçbir yere gönderilmez."; font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
+        }
+        if root.state.note != "": VerticalLayout {
+            padding: 12px;
+            spacing: 4px;
+            Text { text: "Kopyaladığın yazı"; color: root.own; font-size: 11px; font-weight: 600; }
+            Text { vertical-stretch: 1; text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; overflow: elide; }
+        }
+    }
+    if root.state.mode == 0 && root.state.actions.length > 0: HorizontalLayout {
+        spacing: 6px;
+        for job[i] in root.state.actions: Chip { horizontal-stretch: 1; min-width: 0px; text: job; clicked => { PanelData.card-action(root.index, i); } }
+    }
+    // Soru ve cevap.
+    if root.asked: Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        Trail { x: parent.width - 3px; view: talk.height; full: talk.content-height; at: talk.content-y; }
+        talk := Flickable {
+            property <string> shown: root.state.note;
+            changed shown => { talk.content-y = 0px; }
+            interactive: false;
+            content-height: max(self.height, words.preferred-height);
+            words := VerticalLayout {
+                alignment: start;
+                spacing: 8px;
+                Rectangle {
+                    border-radius: 11px;
+                    background: root.own.with-alpha(16%);
+                    height: min(question.preferred-height, 50px);
+                    question := VerticalLayout {
+                        padding: 9px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text { text: root.state.big; color: Theme.text; font-size: 12px; font-weight: 600; wrap: word-wrap; overflow: elide; }
+                    }
+                }
+                Text { text: root.state.note; color: root.state.warn ? Theme.muted : Theme.text; font-size: 13px; wrap: word-wrap; }
+            }
+        }
+    }
+    if root.asked: HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        for action[i] in root.state.actions: Chip { text: action; enabled: !root.state.warn || i > 0; clicked => { PanelData.card-action(root.index, i); } }
+    }
+    // Modeller.
+    if root.state.mode == 2: Lines {
+        vertical-stretch: 1;
+        card: root.index;
+        lines: root.state.lines;
+        tint: root.own;
+        if root.state.lines.length == 0: Text { width: 100%; text: root.state.note; color: Theme.muted; font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
+    }
+    // Anahtar.
+    if root.state.mode == 3: VerticalLayout {
+        vertical-stretch: 1;
+        alignment: center;
+        spacing: 12px;
+        Text { text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; }
+        if root.state.big != "": Text { text: root.state.big; color: Theme.warning; font-size: 12px; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            for action[i] in root.state.actions: Chip { text: action; clicked => { PanelData.card-action(root.index, i); } }
+        }
+    }
+    if root.state.mode != 2: HorizontalLayout {
+        spacing: 6px;
+        entry := Field {
+            horizontal-stretch: 1;
+            accent: root.own;
+            placeholder: root.state.ask;
+            input-type: root.state.secret ? InputType.password : InputType.text;
+            wants-keyboard => { PanelData.wants-keyboard(); }
+            escaped => { PanelData.escaped(); }
+            accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
+        }
+        IconButton {
+            size: 34px;
+            filled: true;
+            accent: root.own;
+            on-accent: root.on-own;
+            enabled: !root.state.warn && entry.text != "";
+            glyph: root.state.secret ? "\u{E73E}" : "\u{E74A}";
+            clicked => { PanelData.card-text(root.index, entry.text); entry.text = ""; }
+        }
+    }
+    if root.state.fill != "": Soft { text: root.state.fill; font-size: 10px; horizontal-alignment: center; }
+}
+
+component ClockCard inherits StateCard {
+    spacing: 10px;
+    alignment: center;
+    HorizontalLayout {
+        alignment: center;
+        ClockFace { width: 186px; large: true; hour: Data.hour; minute: Data.minute; second: Data.second; tint: root.tint; }
+    }
+    Text { text: Data.time; color: Theme.text; font-size: 22px; font-weight: 600; horizontal-alignment: center; }
+    Soft { text: Data.long-date; font-size: 12px; horizontal-alignment: center; }
+}
+
+component SunCard inherits StateCard {
+    Title { height: 24px; text: root.name; }
+    Rectangle {
+        height: 96px;
+        clip: true;
+        Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 196;
+            viewbox-height: 96;
+            stroke: root.tint.with-alpha(45%);
+            stroke-width: 2px;
+            MoveTo { x: 14; y: 88; }
+            ArcTo { x: 182; y: 88; radius-x: 84; radius-y: 76; sweep: true; }
+        }
+        Rectangle { y: 88px; height: 1px; background: Theme.muted.with-alpha(35%); }
+        if root.state.value >= 0: Rectangle {
+            x: 98px - 84px * cos(180deg * root.state.value) - self.width / 2;
+            y: 88px - 76px * sin(180deg * root.state.value) - self.height / 2;
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            background: root.tint;
+            drop-shadow-blur: 14px;
+            drop-shadow-color: root.tint;
+        }
+        Text { y: 48px; text: root.state.big; color: Theme.text; font-size: 20px; font-weight: 600; }
+    }
+    Lines { vertical-stretch: 1; card: root.index; lines: root.state.lines; tint: root.tint; clickable: false; }
+    if root.state.note != "" && root.state.lines.length == 0: Soft { text: root.state.note; wrap: word-wrap; horizontal-alignment: center; }
+}
+
+component MoonCard inherits StateCard {
+    Title { height: 24px; text: root.name; }
+    HorizontalLayout {
+        alignment: center;
+        MoonFace {
+            width: 118px;
+            height: 118px;
+            phase: root.state.value;
+            light: @radial-gradient(circle, #fffdf4 0%, #d9d6e8 100%);
+        }
+    }
+    Text { text: root.state.big; color: Theme.text; font-size: 18px; font-weight: 600; horizontal-alignment: center; }
+    Lines { vertical-stretch: 1; card: root.index; lines: root.state.lines; tint: root.tint; clickable: false; }
+}
+
+// Her gün bir nokta.
+component YearCard inherits StateCard {
+    Header { title: root.state.title; sub: root.state.sub; tint: root.tint; }
+    Rectangle {
+        vertical-stretch: 1;
+        // Toplam gün sayısı kartın yazısında değil değerinde: tam kısmı bugünün sırası.
+        for i in root.state.warn ? 366 : 365: Rectangle {
+            x: mod(i, 19) * 10.4px;
+            y: floor(i / 19) * 11.2px;
+            width: i + 1 == root.state.value ? 8px : 6px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: i + 1 == root.state.value ? Theme.text : i + 1 < root.state.value ? root.tint : Theme.hover;
+        }
+    }
+}
+
+component HourlyCard inherits StateCard {
+    HorizontalLayout {
+        height: 92px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Title { text: root.state.title; height: 22px; }
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: PanelData.weather-temperature == "" ? "--" : PanelData.weather-temperature;
+                    color: Theme.text;
+                    font-size: 46px;
+                    font-family: Theme.display;
+                    font-weight: 600;
+                    letter-spacing: -1px;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: PanelData.weather-text; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
+                    Soft { text: PanelData.weather-city == "" ? "Şehir seçilmedi" : PanelData.weather-city; }
+                }
+            }
+        }
+        if PanelData.weather-temperature != "": SkyIcon { sky: PanelData.weather-sky; width: 92px; height: 92px; }
+    }
+    if PanelData.weather-city == "": Rectangle {
+        vertical-stretch: 1;
+        Soft { width: 100%; wrap: word-wrap; horizontal-alignment: center; text: "Şehrini \"Beş günlük hava\" kartından yaz."; }
+    }
+    if PanelData.weather-city != "": HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 4px;
+        for hour[i] in Data.hours: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 12px;
+            background: i == 0 ? root.tint.with-alpha(18%) : Theme.pill;
+            VerticalLayout {
+                padding-top: 8px;
+                padding-bottom: 8px;
+                Text { text: hour.name; color: Theme.muted; font-size: 11px; horizontal-alignment: center; }
+                Rectangle { SkyIcon { sky: hour.sky; width: 32px; height: 32px; } }
+                Text { text: hour.degrees; color: Theme.text; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+                Text { text: hour.rain; color: root.tint; font-size: 10px; horizontal-alignment: center; }
+            }
+        }
+    }
+    HorizontalLayout {
+        height: 32px;
+        for line in root.state.lines: HorizontalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 6px;
+            Icon { text: line.glyph; font-size: 12px; color: root.tint; }
+            Text { text: line.title; color: Theme.text; font-size: 11px; vertical-alignment: center; }
+        }
+    }
+}
+
+component GaugeCard inherits StateCard {
+    Title { height: 24px; text: root.name; }
+    Rectangle {
+        height: 128px;
+        Ring { size: 120px; thickness: 8; value: root.state.value; tint: root.state.warn ? Theme.warning : root.tint; }
+        VerticalLayout {
+            alignment: center;
+            Text { text: root.state.big; color: Theme.text; font-size: 30px; font-weight: 600; horizontal-alignment: center; }
+            Soft { text: root.state.sub; horizontal-alignment: center; }
+        }
+    }
+    Lines { vertical-stretch: 1; card: root.index; lines: root.state.lines; tint: root.tint; clickable: false; }
+    if root.state.note != "": Soft { text: root.state.note; wrap: word-wrap; horizontal-alignment: center; }
+}
+
+// Basılı tutulunca kendini tekrarlayan artı ve eksi düğmesi.
+component StepButton inherits Rectangle {
+    in property <string> glyph;
+    callback stepped();
+    property <bool> held;
+    width: 26px;
+    height: 26px;
+    border-radius: 9px;
+    background: touch.pressed ? Theme.pill : touch.has-hover ? Theme.hover : transparent;
+    Icon { text: root.glyph; font-size: 12px; }
+    touch := TouchArea {
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                root.held = false;
+                root.stepped();
+            }
+        }
+    }
+    Timer {
+        running: touch.pressed;
+        interval: root.held ? 70ms : 400ms;
+        triggered => { root.held = true; root.stepped(); }
+    }
+}
+
+// Kartın içinden değiştirilen ayarlar.
+component Settings inherits VerticalLayout {
+    in property <[Setting]> settings;
+    in property <int> card;
+    in property <color> tint;
+    in property <color> on-tint;
+    for setting[i] in root.settings: Rectangle {
+        height: 28px;
+        touch := TouchArea {
+            mouse-cursor: setting.switch ? MouseCursor.pointer : MouseCursor.default;
+            clicked => { if (setting.switch) { PanelData.setting-changed(root.card, i, 1); } }
+            scroll-event(event) => {
+                if (setting.switch || event.delta-y == 0) { return reject; }
+                PanelData.setting-changed(root.card, i, event.delta-y > 0 ? 1 : -1);
+                accept
+            }
+        }
+        HorizontalLayout {
+            Text {
+                horizontal-stretch: 1;
+                text: setting.name;
+                color: Theme.muted;
+                font-size: 12px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !setting.switch: StepButton { glyph: "\u{E738}"; y: 1px; stepped => { PanelData.setting-changed(root.card, i, -1); } }
+            if !setting.switch: Text {
+                width: 54px;
+                text: setting.value;
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            if !setting.switch: StepButton { glyph: "\u{E710}"; y: 1px; stepped => { PanelData.setting-changed(root.card, i, 1); } }
+            if setting.switch: VerticalLayout {
+                alignment: center;
+                Toggle { on: setting.on; accent: root.tint; on-accent: root.on-tint; }
+            }
+        }
+    }
+}
+
+// Ayarı olan widget'ların ortak kartı: ortada değer, altında ayarlar ve düğmeler.
+component DialCard inherits StateCard {
+    Header { title: root.name; sub: root.state.sub; tint: root.tint; }
+    dial := Rectangle {
+        property <bool> ringed: root.state.value >= 0;
+        property <length> ring: min(round(self.height / 2px) * 2px, 156px);
+        vertical-stretch: 1;
+        if dial.ringed: Ring { size: max(dial.ring, 40px); thickness: 7; value: root.state.value; tint: root.state.warn ? Theme.warning : root.tint; }
+        VerticalLayout {
+            y: 0;
+            height: parent.height;
+            alignment: center;
+            Text {
+                text: root.state.big;
+                color: Theme.text;
+                font-size: dial.ringed ? clamp(dial.ring * 0.22, 15px, 34px) : root.state.big.character-count > 8 ? 28px : 40px;
+                font-family: Theme.display;
+                font-weight: 600;
+                letter-spacing: -0.6px;
+                horizontal-alignment: center;
+            }
+            if root.state.note != "": Soft { text: root.state.note; horizontal-alignment: center; }
+        }
+    }
+    // Hazır seçimler.
+    if root.state.lines.length > 0: HorizontalLayout {
+        spacing: 4px;
+        for line[i] in root.state.lines: Chip { horizontal-stretch: 1; min-width: 0px; text: line.title; clicked => { PanelData.line-clicked(root.index, i); } }
+    }
+    Settings { settings: root.state.settings; card: root.index; tint: root.tint; on-tint: root.on-tint; }
+    if root.state.actions.length > 0: HorizontalLayout {
+        spacing: 6px;
+        for action[i] in root.state.actions: Chip {
+            accent: root.tint;
+            on-accent: root.on-tint;
+            horizontal-stretch: i == 0 ? 1 : 0;
+            filled: i == 0;
+            text: action;
+            clicked => { PanelData.card-action(root.index, i); }
+        }
+    }
+}
+
+component HabitsCard inherits StateCard {
+    Header { title: root.name; sub: root.state.sub; tint: root.tint; }
+    entry := Field {
+        accent: root.tint;
+        placeholder: "Yeni alışkanlık, Enter'a bas";
+        wants-keyboard => { PanelData.wants-keyboard(); }
+        escaped => { PanelData.escaped(); }
+        accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        if root.state.lines.length == 0: Soft { width: 100%; text: "Kitap oku, spor yap… Her gün işaretle, seri uzasın."; wrap: word-wrap; horizontal-alignment: center; }
+        Flickable {
+            interactive: false;
+            content-height: max(self.height, list.preferred-height);
+            list := VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                for line[i] in root.state.lines: Rectangle {
+                    height: 42px;
+                    border-radius: 10px;
+                    background: line.on ? root.tint.with-alpha(20%) : line-hover.has-hover ? Theme.hover : Theme.pill;
+                    animate background { duration: 140ms; }
+                    line-hover := TouchArea { clicked => { PanelData.line-clicked(root.index, i); } }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 8px;
+                        spacing: 9px;
+                        Icon { text: line.on ? "\u{E73D}" : "\u{E739}"; font-size: 16px; color: line.on ? root.tint : Theme.muted; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: line.title; color: Theme.text; font-size: 12px; overflow: elide; }
+                            Soft { text: line.detail; font-size: 10px; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            remove := IconButton { visible: line-hover.has-hover || self.has-hover; size: 22px; glyph-size: 10px; glyph: "\u{E711}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, i); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component NotesCard inherits StateCard {
+    Title { height: 24px; text: root.name; }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: 10px;
+        background: Theme.pill;
+        border-width: 1px;
+        border-color: note.has-focus ? root.tint : transparent;
+        clip: true;
+        if note.text == "": Text { x: 10px; y: 9px; text: "Aklındakini yaz, kendiliğinden kaydolur."; color: Theme.muted; font-size: 12px; width: parent.width - 20px; wrap: word-wrap; }
+        scroll := Flickable {
+            interactive: false;
+            content-height: max(self.height, note.preferred-height + 18px);
+            note := TextInput {
+                x: 10px;
+                y: 8px;
+                width: parent.width - 20px;
+                height: max(self.preferred-height, scroll.height - 16px);
+                text: root.state.note;
+                single-line: false;
+                wrap: word-wrap;
+                color: Theme.text;
+                font-size: 12px;
+                selection-background-color: root.tint;
+                selection-foreground-color: root.on-tint;
+                edited => { PanelData.card-text(root.index, self.text); }
+                cursor-position-changed(at) => {
+                    if (at.y + 24px > scroll.height - scroll.content-y) { scroll.content-y = min(0px, scroll.height - at.y - 24px); }
+                    if (at.y < -scroll.content-y) { scroll.content-y = -at.y; }
+                }
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) { PanelData.escaped(); return accept; }
+                    reject
+                }
+            }
+        }
+        if !note.has-focus: TouchArea {
+            mouse-cursor: MouseCursor.text;
+            clicked => { PanelData.wants-keyboard(); note.focus(); }
+        }
+    }
+}
+
+component WaterCard inherits StateCard {
+    Title { height: 24px; text: root.name; }
+    Rectangle {
+        vertical-stretch: 1;
+        Rectangle {
+            width: 100px;
+            height: 124px;
+            border-radius: 22px;
+            background: Theme.pill;
+            border-width: 2px;
+            border-color: root.tint.with-alpha(35%);
+            clip: true;
+            Rectangle {
+                y: parent.height - self.height;
+                height: parent.height * clamp(root.state.value, 0, 1);
+                // Üstündeki yazı iki temada da okunmalı.
+                background: Theme.light ? @linear-gradient(180deg, root.tint.with-alpha(20%) 0%, root.tint.with-alpha(42%) 100%)
+                    : @linear-gradient(180deg, root.tint.darker(100%) 0%, root.tint.darker(170%) 100%);
+                animate height { duration: 420ms; easing: Motion.ease; }
+            }
+            VerticalLayout {
+                alignment: center;
+                Text { text: root.state.big; color: Theme.text; font-size: 34px; font-weight: 600; horizontal-alignment: center; }
+                Text { text: root.state.sub; color: Theme.text; font-size: 11px; horizontal-alignment: center; }
+            }
+        }
+    }
+    Settings { settings: root.state.settings; card: root.index; tint: root.tint; on-tint: root.on-tint; }
+    HorizontalLayout {
+        spacing: 6px;
+        Chip { text: "Azalt"; clicked => { PanelData.card-action(root.index, 0); } }
+        Chip { accent: root.tint; on-accent: root.on-tint; horizontal-stretch: 1; filled: true; text: "Bir bardak daha"; clicked => { PanelData.card-action(root.index, 1); } }
+    }
+}
+
+component SystemCard inherits StateCard {
+    Header { title: root.name; sub: root.state.sub; tint: root.tint; }
+    Rectangle {
+        vertical-stretch: 1;
+        for line[i] in root.state.lines: Rectangle {
+            x: mod(i, 2) * 99px;
+            y: floor(i / 2) * 116px;
+            width: 97px;
+            height: 112px;
+            Ring { y: 2px; size: 76px; thickness: 6; value: line.share; tint: line.warn ? Theme.warning : root.tint; }
+            Text { y: 30px; text: line.value; color: Theme.text; font-size: 16px; font-weight: 600; }
+            Soft { y: 84px; text: line.title; font-size: 11px; }
+            Soft { y: 98px; width: 95px; horizontal-alignment: center; text: line.detail; font-size: 9px; }
+        }
+    }
+}
+
+// Bağlı cihaz büyük, kalanlar altta.
+component DevicesCard inherits StateCard {
+    Title { height: 24px; text: root.name; }
+    if root.state.title != "": Rectangle {
+        height: 136px;
+        Ring { y: 0px; size: 96px; thickness: 6; value: root.state.value; tint: root.state.warn ? Theme.warning : root.tint; }
+        Icon { y: 26px; height: 44px; text: root.state.note; font-size: 38px; color: root.tint; }
+        Text { y: 102px; width: 100%; text: root.state.title; color: Theme.text; font-size: 13px; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        Soft { y: 121px; text: root.state.sub; }
+    }
+    Lines {
+        vertical-stretch: 1;
+        card: root.index;
+        lines: root.state.lines;
+        tint: root.tint;
+        if root.state.title == "" && root.state.lines.length == 0: Soft {
+            width: 100%;
+            text: root.state.big;
+            font-size: 12px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+    }
+}
+
+component AssetCard inherits StateCard {
+    property <color> direction: root.state.warn ? Theme.bad : Theme.good;
+    HorizontalLayout {
+        height: 58px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Title { text: root.state.title; height: 20px; }
+            Big { text: root.state.big; font-size: 28px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                padding-right: 10px;
+                IconButton { size: 28px; glyph-size: 10px; glyph: "\u{E76B}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 0); } }
+                IconButton { size: 28px; glyph-size: 10px; glyph: "\u{E76C}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 1); } }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Text { text: root.state.sub; color: root.direction; font-size: 14px; font-weight: 600; horizontal-alignment: right; }
+            Soft { text: root.state.big == "" ? "" : root.state.note; horizontal-alignment: right; }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        clip: true;
+        if root.state.fill != "": Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 434;
+            viewbox-height: 160;
+            commands: root.state.fill;
+            fill: @linear-gradient(180deg, root.direction.with-alpha(35%) 0%, root.direction.with-alpha(0%) 100%);
+        }
+        if root.state.path != "": Path {
+            width: 100%;
+            height: 100%;
+            viewbox-width: 434;
+            viewbox-height: 160;
+            commands: root.state.path;
+            stroke: root.direction;
+            stroke-width: 2px;
+        }
+        if root.state.big == "": Soft { text: root.state.note; }
+    }
+    HorizontalLayout {
+        height: 28px;
+        spacing: 4px;
+        for line[i] in root.state.lines: Rectangle {
+            horizontal-stretch: 1;
+            border-radius: 9px;
+            background: line.on ? root.tint : pick.has-hover ? Theme.hover : Theme.pill;
+            Text { text: line.title; color: line.on ? root.on-tint : Theme.text; font-size: 11px; font-weight: 600; }
+            pick := TouchArea { clicked => { PanelData.line-clicked(root.index, i); } }
+        }
+    }
+}
+
+component ConvertCard inherits StateCard {
+    Header { title: root.name; sub: root.state.sub; tint: root.tint; }
+    HorizontalLayout {
+        spacing: 6px;
+        amount := Field {
+            horizontal-stretch: 1;
+            accent: root.tint;
+            text: root.state.title;
+            placeholder: "Tutar";
+            wants-keyboard => { PanelData.wants-keyboard(); }
+            escaped => { PanelData.escaped(); }
+            edited(text) => { PanelData.card-text(root.index, text); }
+        }
+        VerticalLayout {
+            alignment: center;
+            Chip { accent: root.tint; on-accent: root.on-tint; filled: true; text: root.state.big; clicked => { PanelData.card-action(root.index, 0); } }
+        }
+    }
+    Lines { vertical-stretch: 1; card: root.index; lines: root.state.lines; tint: root.tint; }
+    Soft { text: root.state.note; wrap: word-wrap; font-size: 10px; }
+}
+
+component MusicCard inherits StateCard {
+    if !Data.media-active: VerticalLayout {
+        alignment: center;
+        spacing: 10px;
+        Icon { text: "\u{E8D6}"; font-size: 40px; color: root.tint; }
+        Soft { text: "Çalan bir şey yok"; font-size: 12px; horizontal-alignment: center; }
+    }
+    if Data.media-active: Rectangle {
+        vertical-stretch: 1;
+        Rectangle {
+            width: 124px;
+            height: 124px;
+            border-radius: 18px;
+            clip: true;
+            background: Theme.pill;
+            if Data.media-cover.width > 0: Image { width: 100%; height: 100%; source: Data.media-cover; image-fit: cover; }
+            if Data.media-cover.width == 0: Icon { text: "\u{E8D6}"; font-size: 44px; color: root.tint; }
+        }
+    }
+    if Data.media-active: VerticalLayout {
+        spacing: 1px;
+        Text { text: Data.media-title; color: Theme.text; font-size: 14px; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        Soft { text: Data.media-artist; horizontal-alignment: center; }
+    }
+    if Data.media-active: HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        IconButton { size: 34px; glyph: "\u{E892}"; enabled: Data.media-can-previous; clicked => { Data.media-previous(); } }
+        IconButton { size: 34px; filled: true; accent: root.tint; on-accent: root.on-tint; glyph: Data.media-playing ? "\u{E769}" : "\u{E768}"; clicked => { Data.media-toggle(); } }
+        IconButton { size: 34px; glyph: "\u{E893}"; enabled: Data.media-can-next; clicked => { Data.media-next(); } }
+    }
+    if Data.media-active && Data.media-has-volume: HorizontalLayout {
+        spacing: 6px;
+        IconButton { size: 28px; glyph: Data.media-volume-glyph; tint: Data.media-muted ? Theme.muted : Theme.text; clicked => { Data.media-mute(); } }
+        Slider { horizontal-stretch: 1; accent: root.tint; value: Data.media-volume; muted: Data.media-muted; moved(to) => { Data.media-volume-set(to); } }
+    }
+}
+
+// Türüne göre kartın içeriği.
+export component CardBody inherits Rectangle {
+    in property <CardKind> kind;
+    in property <int> index;
+    in property <float> hue;
+    in property <string> name;
+    in property <string> glyph;
+    property <bool> serves: root.kind == CardKind.limits || root.kind == CardKind.cursor || root.kind == CardKind.gmail || root.kind == CardKind.events
+        || root.kind == CardKind.github || root.kind == CardKind.linear || root.kind == CardKind.stripe || root.kind == CardKind.shopify
+        || root.kind == CardKind.youtube || root.kind == CardKind.instagram || root.kind == CardKind.tiktok || root.kind == CardKind.whatsapp
+        || root.kind == CardKind.x || root.kind == CardKind.google;
+    if root.kind == CardKind.clock: ClockCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.sun: SunCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.moon: MoonCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.year: YearCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.hourly: HourlyCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.air: GaugeCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.pomodoro || root.kind == CardKind.timer || root.kind == CardKind.alarm || root.kind == CardKind.workend
+        || root.kind == CardKind.break || root.kind == CardKind.counter || root.kind == CardKind.stopwatch: DialCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.habits: HabitsCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.notes: NotesCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.water: WaterCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.system: SystemCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.devices: DevicesCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.asset: AssetCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.convert: ConvertCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.music: MusicCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.world || root.kind == CardKind.processes || root.kind == CardKind.disks || root.kind == CardKind.network
+        || root.kind == CardKind.markets || root.kind == CardKind.favorites || root.kind == CardKind.recent: ListCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.news: ListCard { index: root.index; hue: root.hue; name: root.name; wrap: true; browse: true; }
+    if root.kind == CardKind.agenda: AgendaCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.chat: ChatCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.serves: ServiceCard { index: root.index; hue: root.hue; name: root.name; glyph: root.glyph; kind-notes: root.kind == CardKind.limits; }
+    if root.kind == CardKind.calendar: CalendarCard { hue: root.hue; }
+    if root.kind == CardKind.weather: WeatherCard { hue: root.hue; }
+    if root.kind == CardKind.todos: TodosCard { hue: root.hue; }
+    TouchArea {
+        // Altta durur, yalnızca kartın boş yerindeki tekerleği yakalar.
+        z: -1;
+        scroll-event(event) => {
+            if ((root.kind == CardKind.asset || root.kind == CardKind.news) && event.delta-y != 0) {
+                PanelData.card-scrolled(root.index, event.delta-y > 0 ? 1 : -1);
+                return accept;
+            }
+            reject
+        }
+    }
+}

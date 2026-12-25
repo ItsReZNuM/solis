@@ -1,0 +1,116 @@
+[package]
+name = "solis"
+version = "0.1.0"
+edition = "2024"
+build = "build.rs"
+
+[dependencies]
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-software",
+    "accessibility",
+    "image-default-formats",
+    "raw-window-handle-06",
+    "unstable-winit-030",
+] }
+toml = "1"
+windows = { version = "0.101", features = [
+    "Data_Xml_Dom",
+    "Devices_Bluetooth",
+    "Devices_Enumeration",
+    "Devices_Radios",
+    "Devices_WiFi",
+    "Foundation",
+    "Foundation_Collections",
+    "Media_Control",
+    "Networking",
+    "Networking_Connectivity",
+    "Networking_Sockets",
+    "Security_Credentials",
+    "Storage_Streams",
+    "Wdk_Graphics_Direct3D",
+    "Web_Syndication",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_Display",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Devices_Properties",
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Media_KernelStreaming",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_Ndis",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_EnhancedStorage",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_Storage_Xps",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_Shutdown",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_TaskScheduler",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_ColorSystem",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_PropertiesSystem",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Gizlenen pencerelerin belleğini geri vermek için; sürüm Slint'inkiyle aynı olmalı.
+softbuffer = { version = "0.4", default-features = false }
+# `implement` makrosunun ürettiği kod bu adı ister.
+windows-core = "0.101"
+
+[patch.crates-io]
+# Saydam pencereleri ekran kartı olmadan çizen ve gizlenince belleğini geri
+# veren küçük ekler: `present_layered` ve `release`.
+softbuffer = { path = "vendor/softbuffer" }
+
+[build-dependencies]
+embed-manifest = "1.5.1"
+slint-build = "1.19"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# Denemeler için hızlı derlenen sürüm.
+[profile.fast]
+inherits = "release"
+lto = false
+incremental = true
+codegen-units = 16
+# Ölçüm yaparken işlev adları görünsün.
+strip = false

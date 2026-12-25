@@ -1,0 +1,341 @@
+//! Kullanıcı ayarları: `%USERPROFILE%\.solis\config.toml`.
+//!
+//! AppData yerine kullanıcı klasörü: paketlenmiş (MSIX) bir uygulamadan
+//! başlatılınca AppData sanallaşıyor ve ortaya iki ayrı ayar dosyası çıkıyor.
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+use serde::{Deserialize, Serialize};
+
+use crate::themes::{Accent, Shape, Surface, Theme};
+
+pub const MIN_HEIGHT: u32 = 28;
+pub const MAX_HEIGHT: u32 = 96;
+/// Zeminin en saydam hali, yüzde.
+pub const MIN_SOLID: u32 = 20;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Edge {
+    Top,
+    #[default]
+    Bottom,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub edge: Edge,
+    /// %100 ölçekteki piksel cinsinden yükseklik.
+    pub height: u32,
+    pub hide_windows_taskbar: bool,
+    /// Win tuşu bizim aramamızı açsın mı?
+    pub replace_start: bool,
+    /// Alt+Tab bizim ekranımızı açsın mı?
+    pub replace_alt_tab: bool,
+    /// Zamanlayıcı bitince ses çalsın mı?
+    pub timer_sound: bool,
+    pub theme: Theme,
+    pub accent: Accent,
+    pub shape: Shape,
+    pub surface: Surface,
+    /// Bar zemininin doluluğu, yüzde. 100 saydam değil.
+    pub solid: u32,
+    /// Her widget kendi renginde mi olsun?
+    pub widget_colors: bool,
+    /// Sağ uçta masaüstü düğmesi dursun mu?
+    pub show_desktop: bool,
+    /// Ölçü widget'ları fare barın üstünde değilken de birkaç saniyede bir yenilensin mi?
+    pub live_gauges: bool,
+    pub start_with_windows: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            edge: Edge::default(),
+            height: 44,
+            hide_windows_taskbar: true,
+            replace_start: true,
+            replace_alt_tab: true,
+            timer_sound: true,
+            theme: Theme::default(),
+            accent: Accent::default(),
+            shape: Shape::default(),
+            surface: Surface::default(),
+            solid: 100,
+            widget_colors: true,
+            show_desktop: true,
+            live_gauges: false,
+            start_with_windows: true,
+        }
+    }
+}
+
+impl Config {
+    pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
+        let mut config: Self = toml::from_str(text)?;
+        config.height = config.height.clamp(MIN_HEIGHT, MAX_HEIGHT);
+        config.solid = config.solid.clamp(MIN_SOLID, 100);
+        // Temalardan önceki sürümün ayarı: duvar kağıdına uymasın demek nötr koyu demekti.
+        let old: toml::Table = toml::from_str(text)?;
+        if !old.contains_key("theme") && old.get("wallpaper_colors").and_then(toml::Value::as_bool) == Some(false) {
+            config.theme = Theme::Graphite;
+        }
+        Ok(config)
+    }
+
+    pub fn to_toml(self) -> String {
+        let edge = match self.edge {
+            Edge::Top => "top",
+            Edge::Bottom => "bottom",
+        };
+        format!(
+            "# Solis ayarları. Kaydettiğin anda uygulanır.\n\n\
+             # Barın yeri: \"top\" (üst) veya \"bottom\" (alt)\n\
+             edge = \"{edge}\"\n\n\
+             # Bar yüksekliği, {MIN_HEIGHT} ile {MAX_HEIGHT} arası\n\
+             height = {}\n\n\
+             # Solis açıkken Windows'un görev çubuğu gizlensin mi: true (evet) veya false (hayır)\n\
+             hide_windows_taskbar = {}\n\n\
+             # Win tuşu Başlat yerine Solis aramasını açsın mı\n\
+             replace_start = {}\n\n\
+             # Alt+Tab yerine Solis'in pencere ekranı açılsın mı\n\
+             replace_alt_tab = {}\n\n\
+             # Zamanlayıcı bitince ses çalsın mı\n\
+             timer_sound = {}\n\n\
+             # Tema: {}\n\
+             theme = \"{}\"\n\n\
+             # Vurgu rengi: {}\n\
+             accent = \"{}\"\n\n\
+             # Köşeler: {}\n\
+             shape = \"{}\"\n\n\
+             # Zemin: islands (adacıklar), strip (tek şerit), bare (zeminsiz)\n\
+             surface = \"{}\"\n\n\
+             # Zeminin doluluğu, {MIN_SOLID} (saydam) ile 100 arası\n\
+             solid = {}\n\n\
+             # Her widget kendi renginde mi olsun\n\
+             widget_colors = {}\n\n\
+             # En sağda masaüstünü gösteren düğme dursun mu\n\
+             show_desktop = {}\n\n\
+             # İşlemci, bellek gibi göstergeler sürekli yenilensin mi. Kapalıyken fare barın\n\
+             # üstündeyken canlıdır, diğer zamanlarda dakikada bir yenilenir\n\
+             live_gauges = {}\n\n\
+             # Bilgisayar açılınca Solis de açılsın mı\n\
+             start_with_windows = {}\n",
+            self.height,
+            self.hide_windows_taskbar,
+            self.replace_start,
+            self.replace_alt_tab,
+            self.timer_sound,
+            names(Theme::ALL, Theme::id),
+            self.theme.id(),
+            names(Accent::ALL, Accent::id),
+            self.accent.id(),
+            names(Shape::ALL, Shape::id),
+            self.shape.id(),
+            self.surface.id(),
+            self.solid,
+            self.widget_colors,
+            self.show_desktop,
+            self.live_gauges,
+            self.start_with_windows
+        )
+    }
+
+    pub fn load(path: &Path) -> io::Result<Self> {
+        Self::parse(&read(path)?).map_err(io::Error::other)
+    }
+
+    pub fn save(self, path: &Path) -> io::Result<()> {
+        write(path, &self.to_toml())
+    }
+
+    /// Dosya yoksa varsayılanla oluşturur. Dosya bozuksa ona dokunmaz,
+    /// varsayılanla devam eder.
+    pub fn load_or_create(path: &Path) -> Self {
+        match Self::load(path) {
+            Ok(config) => config,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                let config = Self::default();
+                if let Err(e) = config.save(path) {
+                    crate::log(&format!("ayar dosyası yazılamadı: {e}"));
+                }
+                config
+            }
+            Err(e) => {
+                crate::log(&format!("ayar dosyası okunamadı: {e}"));
+                Self::default()
+            }
+        }
+    }
+}
+
+fn names<T: Copy>(all: &[T], id: fn(T) -> &'static str) -> String {
+    all.iter().map(|item| id(*item)).collect::<Vec<_>>().join(", ")
+}
+
+/// Boş dosya, düzenleyicinin o an yeniden yazdığı dosyadır; ayarlar varsayılana dönmesin.
+pub fn read(path: &Path) -> io::Result<String> {
+    let text = fs::read_to_string(path)?;
+    if text.trim().is_empty() { Err(io::Error::other("dosya boş")) } else { Ok(text) }
+}
+
+/// Açılışta okur. `None`: dosya hiç yok ya da boş. Başka bir program o an
+/// tutuyorsa biraz bekler; yine okunamazsa hata döner ki üstüne yazılmasın.
+pub fn read_at_start(path: &Path) -> io::Result<Option<String>> {
+    let mut tries = 0;
+    loop {
+        match fs::read_to_string(path) {
+            Ok(text) if !text.trim().is_empty() => return Ok(Some(text)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Ok(_) if tries == 5 => return Ok(None),
+            Err(e) if tries == 5 => return Err(e),
+            _ => {}
+        }
+        tries += 1;
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+/// Önce yanına yazar, sonra yerine koyar: elektrik kesilse bile dosya yarım kalmaz.
+pub fn write(path: &Path, text: &str) -> io::Result<()> {
+    let draft = path.with_extension("yeni");
+    let mut file = fs::File::create(&draft)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_data()?;
+    drop(file);
+    fs::rename(&draft, path)
+}
+
+/// Bir kaydı dosyasına yazar; yazılamazsa `what` adıyla günlüğe düşer.
+pub fn save_toml(path: &Path, value: &impl Serialize, what: &str) {
+    let text = toml::to_string(value).map_err(io::Error::other);
+    if let Err(e) = text.and_then(|text| write(path, &text)) {
+        crate::log(&format!("{what} kaydedilemedi: {e}"));
+    }
+}
+
+/// Okunamayan dosyanın üstüne birazdan yazılacak: içindekiler yanına kopyalansın.
+pub fn set_aside(path: &Path) {
+    if path.exists() && let Err(e) = fs::copy(path, path.with_extension("bozuk.toml")) {
+        crate::log(&format!("{} yedeklenemedi: {e}", path.display()));
+    }
+}
+
+/// Programın adı Feta'yken tutulan klasör. Oradakiler silinmez, kopyası alınır.
+pub fn old_dir() -> Option<PathBuf> {
+    Some(std::env::home_dir()?.join(".feta")).filter(|dir| dir.is_dir())
+}
+
+/// İlk açılışta eski adıyla kayıtlı ayarları ve listeleri yeni klasöre taşır.
+pub fn bring_old_files(from: &Path, to: &Path) -> io::Result<()> {
+    if to.join("config.toml").exists() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(from)?.flatten() {
+        let (path, copy) = (entry.path(), to.join(entry.file_name()));
+        let wanted = path.extension().is_some_and(|e| e == "toml" || e == "txt" || e == "state");
+        if wanted && path.is_file() && !copy.exists() {
+            fs::copy(&path, &copy)?;
+        }
+    }
+    Ok(())
+}
+
+pub fn dir() -> io::Result<PathBuf> {
+    let home = std::env::home_dir().ok_or_else(|| io::Error::other("kullanıcı klasörü bulunamadı"))?;
+    let dir = home.join(".solis");
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn old_files_are_copied_once() {
+        let root = std::env::temp_dir().join(format!("solis-tasima-{}", std::process::id()));
+        let (from, to) = (root.join("a"), root.join("b"));
+        fs::create_dir_all(from.join("bin")).unwrap();
+        fs::create_dir_all(&to).unwrap();
+        for name in ["config.toml", "todos.toml", "feta.log"] {
+            fs::write(from.join(name), name).unwrap();
+        }
+        fs::write(to.join("todos.toml"), "yeni").unwrap();
+        bring_old_files(&from, &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join("config.toml")).unwrap(), "config.toml");
+        assert_eq!(fs::read_to_string(to.join("todos.toml")).unwrap(), "yeni");
+        assert!(!to.join("feta.log").exists() && !to.join("bin").exists() && from.join("config.toml").exists());
+        fs::write(to.join("config.toml"), "benim").unwrap();
+        bring_old_files(&from, &to).unwrap();
+        assert_eq!(fs::read_to_string(to.join("config.toml")).unwrap(), "benim");
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn missing_keys_use_defaults() {
+        assert_eq!(Config::parse("").unwrap(), Config::default());
+        assert_eq!(
+            Config::parse("edge = \"top\"").unwrap(),
+            Config { edge: Edge::Top, ..Config::default() }
+        );
+    }
+
+    #[test]
+    fn a_file_being_rewritten_is_not_the_default() {
+        let path = std::env::temp_dir().join(format!("solis-ayar-{}.toml", std::process::id()));
+        write(&path, "height = 60").unwrap();
+        assert_eq!(Config::load(&path).unwrap().height, 60);
+        write(&path, "").unwrap();
+        assert!(Config::load(&path).is_err());
+        fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn height_is_clamped() {
+        assert_eq!(Config::parse("height = 1").unwrap().height, MIN_HEIGHT);
+        assert_eq!(Config::parse("height = 5000").unwrap().height, MAX_HEIGHT);
+    }
+
+    #[test]
+    fn the_old_wallpaper_setting_still_counts() {
+        assert_eq!(Config::parse("wallpaper_colors = false").unwrap().theme, Theme::Graphite);
+        assert_eq!(Config::parse("wallpaper_colors = true").unwrap().theme, Theme::Wallpaper);
+        assert_eq!(Config::parse("wallpaper_colors = false\ntheme = \"rose\"").unwrap().theme, Theme::Rose);
+        assert_eq!(Config::parse("solid = 3").unwrap().solid, MIN_SOLID);
+    }
+
+    #[test]
+    fn unknown_edge_is_an_error() {
+        assert!(Config::parse("edge = \"left\"").is_err());
+    }
+
+    #[test]
+    fn saved_text_reads_back_the_same() {
+        for edge in [Edge::Top, Edge::Bottom] {
+            let top = edge == Edge::Top;
+            let config = Config {
+                edge,
+                height: 52,
+                hide_windows_taskbar: top,
+                replace_start: !top,
+                replace_alt_tab: top,
+                timer_sound: !top,
+                theme: if top { Theme::Paper } else { Theme::WallpaperLight },
+                accent: if top { Accent::Violet } else { Accent::Auto },
+                shape: if top { Shape::Round } else { Shape::Sharp },
+                surface: if top { Surface::Strip } else { Surface::Bare },
+                solid: if top { 60 } else { 100 },
+                widget_colors: !top,
+                show_desktop: top,
+                live_gauges: !top,
+                start_with_windows: !top,
+            };
+            assert_eq!(Config::parse(&config.to_toml()).unwrap(), config);
+        }
+    }
+}

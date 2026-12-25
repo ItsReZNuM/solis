@@ -1,0 +1,425 @@
+// Renkler tek yerde. Seçilen temaya göre Rust tarafından değiştirilir.
+export global Theme {
+    // Açık zemin üstünde koyu yazı.
+    in-out property <bool> light: false;
+    in-out property <color> board: #0d0e11;
+    in-out property <color> panel: #15171c;
+    in-out property <color> accent: #8ab4ff;
+    in-out property <color> on-accent: #0d0e11;
+    // Barın biçimi: köşeler, zeminin doluluğu, tek şerit ya da zeminsiz.
+    in-out property <length> corner: 13px;
+    out property <length> inner: max(4px, root.corner - 3px);
+    in-out property <float> solid: 1;
+    in-out property <bool> strip;
+    in-out property <bool> bare;
+
+    out property <color> island: root.light ? #ffffff : #050507;
+    out property <color> pill: root.light ? #0b0d1410 : #ffffff0f;
+    out property <color> hover: root.light ? #0b0d1420 : #ffffff1f;
+    // Sürgü ve halkaların boş kısmı, kapalı düğmeler.
+    out property <color> track: root.text.with-alpha(23%);
+    out property <color> line: root.light ? #0b0d1418 : #ffffff17;
+    out property <color> text: root.light ? #1a1b20 : #f2f3f7;
+    out property <color> muted: root.light ? #1a1b20a6 : #ffffff94;
+    out property <color> warning: root.light ? #b8451a : #ff9d7a;
+    out property <color> good: root.light ? #1b7a45 : #7fe0a3;
+    out property <color> bad: root.light ? #c0332f : #ff8f8f;
+    // Her widget kendi renginde mi, yoksa hepsi temanın renginde mi?
+    in-out property <bool> colorful: true;
+    out property <string> font: "Segoe UI Variable Text";
+    // Büyük rakam ve başlıklar için aynı ailenin iri kesimi.
+    out property <string> display: "Segoe UI Variable Display";
+    out property <string> icons: "Segoe Fluent Icons";
+
+    // Bir widget'ın renk tonundan şeması: vurgu, vurgunun üstündeki yazı, zemin.
+    // Eksi ton renksiz demektir.
+    public pure function tint(hue: float) -> color {
+        hue < 0 || !root.colorful ? root.accent : root.light ? oklch(0.5, 0.13, hue) : oklch(0.84, 0.125, hue)
+    }
+    public pure function on-tint(hue: float) -> color {
+        hue < 0 || !root.colorful ? root.on-accent : root.light ? oklch(0.985, 0.012, hue) : oklch(0.22, 0.06, hue)
+    }
+    public pure function surface(hue: float) -> brush {
+        hue < 0 || !root.colorful ? root.panel
+            : root.light ? @linear-gradient(160deg, oklch(0.945, 0.04, hue) 0%, oklch(0.972, 0.02, hue) 42%, oklch(0.985, 0.01, hue) 100%)
+            : @linear-gradient(160deg, oklch(0.32, 0.058, hue) 0%, oklch(0.235, 0.038, hue) 42%, oklch(0.2, 0.026, hue) 100%)
+    }
+    // Sakin zemin; hızlı ayarlar gibi geniş yüzeyler için.
+    public pure function calm(hue: float) -> brush {
+        !root.colorful ? root.panel
+            : root.light ? @linear-gradient(165deg, oklch(0.955, 0.022, hue) 0%, oklch(0.982, 0.01, hue) 100%)
+            : @linear-gradient(165deg, oklch(0.245, 0.026, hue) 0%, oklch(0.18, 0.018, hue) 100%)
+    }
+}
+
+// Dışarı açılmaz: Rust tarafında easing türü yok.
+export global Motion {
+    out property <easing> ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+// Yazı tipi 16'lık ızgarada çizilmiş: tek sayılı boylarda çizgileri bulanır,
+// o yüzden simge boyları hep çifttir.
+export component Icon inherits Text {
+    font-family: Theme.icons;
+    color: Theme.text;
+    font-size: 16px;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+// Yazı tipinden tek harf ya da bir uygulamanın kendi işareti (çizgi yolu).
+export component Mark inherits Rectangle {
+    in property <string> glyph;
+    in property <length> size: 14px;
+    in property <color> tint: Theme.text;
+    property <bool> drawn: root.glyph.character-count > 2;
+    width: root.size;
+    height: root.size;
+    if !root.drawn: Icon { text: root.glyph; font-size: root.size; color: root.tint; }
+    if root.drawn: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.glyph;
+        fill: root.tint;
+    }
+}
+
+// Renkli küçük karo içinde simge. Widget ve kartların ortak işareti.
+export component Badge inherits Rectangle {
+    in property <string> glyph;
+    in property <color> tint: Theme.accent;
+    in property <length> size: 24px;
+    in property <bool> filled;
+    in property <color> on-tint: Theme.on-accent;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.32;
+    background: root.filled ? root.tint : root.tint.with-alpha(18%);
+    Mark {
+        glyph: root.glyph;
+        size: root.size >= 36px ? 20px : root.size >= 28px ? 16px : root.size >= 24px ? 14px : 12px;
+        tint: root.filled ? root.on-tint : root.tint;
+    }
+}
+
+// Yalnızca simgeden oluşan yuvarlak düğme.
+export component IconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <length> size: 28px;
+    in property <length> glyph-size: root.size >= 32px ? 16px : 14px;
+    in property <color> tint: Theme.text;
+    in property <bool> enabled: true;
+    in property <bool> filled: false;
+    in property <color> accent: Theme.accent;
+    in property <color> on-accent: Theme.on-accent;
+    out property <bool> has-hover: touch.has-hover;
+    callback clicked <=> touch.clicked;
+    width: root.size;
+    height: root.size;
+    border-radius: root.size * 0.34;
+    opacity: root.enabled ? 1 : 0.35;
+    background: root.filled ? (touch.has-hover ? root.accent.brighter(10%) : root.accent)
+        : touch.pressed ? Theme.pill : touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: 120ms; }
+    Icon {
+        text: root.glyph;
+        font-size: root.glyph-size;
+        color: root.filled ? root.on-accent : root.tint;
+    }
+    touch := TouchArea { enabled: root.enabled; }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> filled: false;
+    in property <bool> enabled: true;
+    in property <color> accent: Theme.accent;
+    in property <color> on-accent: Theme.on-accent;
+    callback clicked <=> touch.clicked;
+    min-width: label.preferred-width + 26px;
+    height: 30px;
+    border-radius: 15px;
+    opacity: root.enabled ? 1 : 0.4;
+    background: root.filled ? (touch.has-hover ? root.accent.brighter(10%) : root.accent)
+        : touch.has-hover ? Theme.hover : Theme.pill;
+    animate background { duration: 120ms; }
+    label := Text {
+        text: root.text;
+        color: root.filled ? root.on-accent : Theme.text;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    touch := TouchArea { enabled: root.enabled; }
+}
+
+// Aç kapa düğmesinin görüntüsü; tıklamayı içinde durduğu yer karşılar.
+export component Toggle inherits Rectangle {
+    in property <bool> on;
+    in property <color> accent: Theme.accent;
+    in property <color> on-accent: Theme.on-accent;
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.on ? root.accent : Theme.track;
+    animate background { duration: 140ms; }
+    Rectangle {
+        x: root.on ? 19px : 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: root.on ? root.on-accent : Theme.text;
+        animate x { duration: 140ms; easing: Motion.ease; }
+    }
+}
+
+// Yatay sürgü. Sürüklerken de `moved` gelir, değeri dışarısı günceller.
+export component Slider inherits Rectangle {
+    in property <float> value;
+    // Sesi kapalıyken seviye yerinde kalır, soluk görünür.
+    in property <bool> muted;
+    in property <color> accent: Theme.accent;
+    // Kaydırılan listelerde tekerlek sürgüye değil listeye gider.
+    in property <bool> wheel: true;
+    callback moved(float);
+    // Parmak kalktı; pahalı işler burada yapılır.
+    callback released();
+    height: 28px;
+    property <length> at: (root.width - 4px) * clamp(root.value, 0, 1);
+    // Dolu kısım, ince tutamak ve kalan kısım; aralarında küçük boşluk.
+    if root.at > 7px: Rectangle {
+        x: 0;
+        width: root.at - 4px;
+        height: 12px;
+        border-radius: 6px;
+        background: root.muted ? root.accent.with-alpha(38%) : root.accent;
+    }
+    if root.width - root.at > 11px: Rectangle {
+        x: root.at + 8px;
+        width: parent.width - self.x;
+        height: 12px;
+        border-radius: 6px;
+        background: Theme.track;
+    }
+    Rectangle {
+        x: root.at;
+        width: 4px;
+        height: touch.pressed ? 26px : touch.has-hover ? 24px : 20px;
+        border-radius: 2px;
+        background: Theme.text;
+        animate height { duration: 120ms; }
+    }
+    touch := TouchArea {
+        moved => { if (self.pressed) { root.moved(clamp(self.mouse-x / self.width, 0, 1)); } }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.moved(clamp(self.mouse-x / self.width, 0, 1));
+            } else if ((event.kind == PointerEventKind.up && event.button == PointerEventButton.left) || event.kind == PointerEventKind.cancel) {
+                root.released();
+            }
+        }
+        scroll-event(event) => {
+            if (!root.wheel) { return reject; }
+            root.moved(clamp(root.value + (event.delta-y > 0 ? 0.02 : -0.02), 0, 1));
+            settle.running = false;
+            settle.running = true;
+            accept
+        }
+    }
+    // Tekerlek durunca bir kez.
+    settle := Timer {
+        interval: 300ms;
+        running: false;
+        triggered => { self.running = false; root.released(); }
+    }
+}
+
+// Yazı alanı. Pencereler odağı kendiliğinden almadığı için tıklanınca
+// önce Windows'tan klavye istenir.
+export component Field inherits Rectangle {
+    in property <string> placeholder;
+    in property <color> accent: Theme.accent;
+    in property <InputType> input-type <=> input.input-type;
+    in-out property <string> text <=> input.text;
+    callback wants-keyboard();
+    callback accepted(string);
+    callback edited(string);
+    callback escaped();
+    public function take-focus() { input.focus(); }
+
+    height: 34px;
+    border-radius: 11px;
+    background: Theme.pill;
+    border-width: 1px;
+    border-color: input.has-focus ? root.accent : transparent;
+    clip: true;
+    if input.text == "": Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.placeholder;
+        color: Theme.muted;
+        font-size: 12px;
+        overflow: elide;
+        horizontal-alignment: left;
+    }
+    input := TextInput {
+        x: 10px;
+        width: parent.width - 20px;
+        height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        color: Theme.text;
+        selection-background-color: root.accent;
+        selection-foreground-color: Theme.on-accent;
+        font-size: 12px;
+        accepted => { root.accepted(self.text); }
+        edited => { root.edited(self.text); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.escaped(); return accept; }
+            reject
+        }
+    }
+    if !input.has-focus: TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { root.wants-keyboard(); input.focus(); }
+    }
+}
+
+// Uzun listenin sağındaki ince iz: devamı olduğunu ve nerede olunduğunu gösterir.
+export component Trail inherits Rectangle {
+    in property <length> view;
+    in property <length> full;
+    // Listenin `content-y` değeri.
+    in property <length> at;
+    in property <length> top;
+    visible: root.full > root.view + 1px;
+    width: 3px;
+    height: max(24px, root.view * (root.view / max(root.full, 1px)));
+    y: root.top + (root.view - self.height) * clamp(-root.at / max(root.full - root.view, 1px), 0, 1);
+    border-radius: 1.5px;
+    background: Theme.track;
+}
+
+// Oranı gösteren halka.
+export component Ring inherits Rectangle {
+    in property <float> value;
+    in property <color> tint: Theme.accent;
+    in property <float> thickness: 2;
+    in property <length> size: 16px;
+    property <float> r: 8 - root.thickness * 8px / root.size;
+    width: root.size;
+    height: root.size;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: Theme.track;
+        stroke-width: root.thickness * 1px;
+        MoveTo { x: 8; y: 8 - root.r; }
+        ArcTo { x: 7.99; y: 8 - root.r; radius-x: root.r; radius-y: root.r; large-arc: true; sweep: true; }
+    }
+    if root.value > 0.004: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: root.tint;
+        stroke-width: root.thickness * 1px;
+        stroke-line-cap: LineCap.round;
+        MoveTo { x: 8; y: 8 - root.r; }
+        ArcTo {
+            x: 8 + root.r * sin(359.9deg * clamp(root.value, 0, 1));
+            y: 8 - root.r * cos(359.9deg * clamp(root.value, 0, 1));
+            radius-x: root.r;
+            radius-y: root.r;
+            large-arc: root.value > 0.5;
+            sweep: true;
+        }
+    }
+}
+
+component Hand inherits Path {
+    in property <angle> turn;
+    in property <float> length;
+    in property <float> tail: 0;
+    width: 100%;
+    height: 100%;
+    viewbox-width: 100;
+    viewbox-height: 100;
+    stroke-line-cap: LineCap.round;
+    MoveTo { x: 50 - root.tail * sin(root.turn); y: 50 + root.tail * cos(root.turn); }
+    LineTo { x: 50 + root.length * sin(root.turn); y: 50 - root.length * cos(root.turn); }
+}
+
+// Yuvarlak saat kadranı. Büyükse dakika çizgileri de görünür.
+export component ClockFace inherits Rectangle {
+    in property <int> hour;
+    in property <int> minute;
+    in property <float> second: -1;
+    in property <color> tint: Theme.accent;
+    in property <bool> large;
+    width: 26px;
+    height: self.width;
+    border-radius: self.width / 2;
+    border-width: root.large ? 0px : 1.5px;
+    border-color: Theme.muted;
+    background: root.large ? Theme.pill : transparent;
+
+    if root.large: Rectangle {
+        for i in 60: Rectangle {
+            property <length> r: parent.width / 2 - (mod(i, 5) == 0 ? 11px : 9px);
+            x: parent.width / 2 + self.r * sin(6deg * i) - self.width / 2;
+            y: parent.height / 2 - self.r * cos(6deg * i) - self.height / 2;
+            width: mod(i, 15) == 0 ? 5px : mod(i, 5) == 0 ? 3.5px : 1.5px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: mod(i, 15) == 0 ? root.tint : mod(i, 5) == 0 ? Theme.text : Theme.muted.with-alpha(35%);
+        }
+    }
+    Hand {
+        turn: 30deg * root.hour + 0.5deg * root.minute;
+        length: root.large ? 25 : 21;
+        stroke: Theme.text;
+        stroke-width: root.large ? 5px : 2px;
+    }
+    Hand {
+        turn: 6deg * root.minute;
+        length: 35;
+        stroke: root.large ? Theme.text : root.tint;
+        stroke-width: root.large ? 3px : 1.5px;
+    }
+    if root.second >= 0: Hand {
+        turn: 6deg * root.second;
+        length: 38;
+        tail: 8;
+        stroke: root.tint;
+        stroke-width: 1.5px;
+    }
+    if root.large: Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.tint; }
+}
+
+// Ayın aydınlık yüzü. 0 yeni ay, 0.5 dolunay.
+export component MoonFace inherits Rectangle {
+    in property <float> phase;
+    in property <brush> light: Theme.text;
+    border-radius: self.width / 2;
+    background: Theme.hover;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 18;
+        viewbox-height: 18;
+        fill: root.light;
+        MoveTo { x: 9; y: 1; }
+        ArcTo { x: 9; y: 17; radius-x: 8; radius-y: 8; sweep: root.phase < 0.5; }
+        ArcTo {
+            x: 9;
+            y: 1;
+            radius-x: max(0.01, 8 * abs(cos(360deg * root.phase)));
+            radius-y: 8;
+            sweep: root.phase < 0.5 ? root.phase > 0.25 : root.phase > 0.75;
+        }
+    }
+}

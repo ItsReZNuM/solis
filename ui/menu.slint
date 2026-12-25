@@ -1,0 +1,228 @@
+import { Theme, Icon, Mark, Field } from "theme.slint";
+
+export struct MenuRow {
+    text: string,
+    glyph: string,
+    // Uygulamanın kendi simgesi varsa harf yerine o çizilir.
+    icon: image,
+    // Sağda duran kısa yazı: açık/kapalı işareti veya alt menü oku.
+    mark: string,
+    separator: bool,
+    header: bool,
+    danger: bool,
+    disabled: bool,
+}
+
+// Bütün sağ tık menüleri. Pencere sabit boyda ve saydam, menü içinde durur.
+export component Menu inherits Window {
+    in property <[MenuRow]> rows;
+    in property <bool> open;
+    // Menü aşağıdan yukarı mı büyüyor?
+    in property <bool> upward;
+    in-out property <int> selected: -1;
+    // Sıfırdan büyükse satırlar yerine bu kadar sütunlu simge ızgarası: tepsi.
+    in property <int> columns;
+    // Izgara bir uygulama klasörü: üstte adı, simgelerin altında adları.
+    in property <bool> foldered;
+    in-out property <string> folder-name <=> title.text;
+    callback renamed(string);
+    public function edit-name() { title.take-focus(); }
+    property <length> cell-width: root.foldered ? 80px : 40px;
+    property <length> cell-height: root.foldered ? 74px : 40px;
+    property <length> top: root.foldered ? 46px : 0px;
+    callback chosen(int);
+    // Satıra sağ tıklandı.
+    callback alternate(int);
+    callback dismissed();
+    callback back();
+    // Izgarada farenin altındaki simge, simgenin üst kenarının ortası. -1: hiçbiri.
+    callback hovered(int, length, length);
+    callback shaped(length, length, length);
+    public function reset() {
+        root.selected = -1;
+        keys.focus();
+        root.report-shape();
+    }
+    public function report-shape() {
+        root.shaped(root.upward ? root.height - root.full - 12px : 0px, root.across, root.full + 12px);
+    }
+
+    // Satırlar değişince yükseklik bir kare sonra belli olur.
+    property <length> full: root.columns > 0 ? root.top + ceil(root.rows.length / root.columns) * root.cell-height : content.preferred-height;
+    property <length> across: root.columns > 0 ? root.columns * root.cell-width + 12px : root.width;
+    changed full => { root.report-shape(); }
+
+    title: "Solis menüsü";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: 268px;
+    height: 640px;
+
+    // Seçilemeyen satırların üstünden atlar; art arda üçten fazlası olmaz.
+    function skip(by: int) {
+        if (root.rows[root.selected].separator || root.rows[root.selected].header || root.rows[root.selected].disabled) {
+            root.selected = mod(root.selected + by, root.rows.length);
+        }
+    }
+    function move(by: int) {
+        if (root.rows.length > 0) {
+            root.selected = mod(root.selected + by + (root.selected < 0 && by < 0 ? 1 : 0), root.rows.length);
+            root.skip(by);
+            root.skip(by);
+            root.skip(by);
+        }
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.dismissed(); return accept; }
+            if (root.columns > 0) {
+                if (event.text == Key.RightArrow || event.text == Key.Tab) { root.move(1); return accept; }
+                if (event.text == Key.LeftArrow || event.text == Key.Backtab) { root.move(-1); return accept; }
+                if (event.text == Key.DownArrow) {
+                    if (root.selected < 0) { root.move(1); } else if (root.selected + root.columns < root.rows.length) { root.selected += root.columns; }
+                    return accept;
+                }
+                if (event.text == Key.UpArrow) {
+                    if (root.selected < 0) { root.move(-1); } else if (root.selected >= root.columns) { root.selected -= root.columns; }
+                    return accept;
+                }
+            }
+            if (event.text == Key.DownArrow || event.text == Key.Tab) { root.move(1); return accept; }
+            if (event.text == Key.UpArrow || event.text == Key.Backtab) { root.move(-1); return accept; }
+            if (event.text == Key.LeftArrow) { root.back(); return accept; }
+            if ((event.text == Key.Return || event.text == Key.RightArrow || event.text == " ") && root.selected >= 0) {
+                root.chosen(root.selected);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        y: root.upward ? root.height - self.height : 0px;
+        x: 0;
+        width: root.across;
+        height: root.full + 12px;
+        border-radius: 16px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        opacity: root.open ? 1 : 0;
+        animate opacity { duration: 90ms; }
+        clip: true;
+
+        title := Field {
+            visible: root.columns > 0 && root.foldered;
+            x: 10px;
+            y: 10px;
+            width: parent.width - 20px;
+            placeholder: "Klasör adı";
+            edited(text) => { root.renamed(text); }
+            accepted => { keys.focus(); }
+            escaped => { root.dismissed(); }
+        }
+
+        if root.columns > 0: Rectangle {
+            for row[i] in root.rows: cell := Rectangle {
+                x: 6px + mod(i, root.columns) * root.cell-width;
+                y: 6px + root.top + floor(i / root.columns) * root.cell-height;
+                width: root.cell-width;
+                height: root.cell-height;
+                Rectangle {
+                    width: parent.width - 4px;
+                    height: parent.height - 4px;
+                    border-radius: root.foldered ? 14px : 9px;
+                    background: spot.pressed ? Theme.pill : i == root.selected ? Theme.hover : transparent;
+                }
+                if !root.foldered && row.icon.width > 0: Image { width: 16px; height: 16px; source: row.icon; image-rendering: smooth; }
+                if !root.foldered && row.icon.width == 0: Icon { text: "\u{E737}"; font-size: 16px; color: Theme.muted; }
+                if root.foldered: Rectangle {
+                    y: 11px;
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 11px;
+                    background: row.icon.width > 0 ? transparent : Theme.pill;
+                    if row.icon.width > 0: Image { width: 22px; height: 22px; source: row.icon; image-rendering: smooth; }
+                    if row.icon.width == 0: Mark { glyph: row.glyph; size: 16px; tint: Theme.accent; }
+                    if row.mark != "": Rectangle { y: 33px; width: 4px; height: 4px; border-radius: 2px; background: Theme.accent; }
+                }
+                if root.foldered: Text {
+                    y: 50px;
+                    width: parent.width - 10px;
+                    text: row.text;
+                    color: Theme.text;
+                    font-size: 11px;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                spot := TouchArea {
+                    changed has-hover => {
+                        if (self.has-hover) {
+                            root.selected = i;
+                            if (!root.foldered) { root.hovered(i, cell.absolute-position.x + 20px, cell.absolute-position.y); }
+                        } else if (root.selected == i) {
+                            root.selected = -1;
+                            root.hovered(-1, 0px, 0px);
+                        }
+                    }
+                    clicked => { root.chosen(i); }
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.alternate(i); }
+                    }
+                }
+            }
+        }
+
+        content := VerticalLayout {
+            visible: root.columns == 0;
+            y: 6px;
+            height: self.preferred-height;
+            padding-left: 6px;
+            padding-right: 6px;
+            for row[i] in root.columns > 0 ? [] : root.rows: Rectangle {
+                height: row.separator ? 9px : row.header ? 38px : 34px;
+                if row.separator: Rectangle { height: 1px; width: parent.width - 16px; background: Theme.line; }
+                if !row.separator: Rectangle {
+                    border-radius: 11px;
+                    background: i == root.selected && !row.header && !row.disabled
+                        ? (row.danger ? Theme.warning.with-alpha(20%) : Theme.accent.with-alpha(18%)) : transparent;
+                    HorizontalLayout {
+                        padding-left: 11px;
+                        padding-right: 11px;
+                        spacing: 11px;
+                        if row.icon.width > 0: VerticalLayout {
+                            alignment: center;
+                            Image { width: 22px; height: 22px; source: row.icon; image-rendering: smooth; }
+                        }
+                        if row.icon.width == 0: Rectangle {
+                            width: 22px;
+                            Mark { glyph: row.glyph; size: 16px; tint: row.danger ? Theme.warning : row.header ? Theme.accent : Theme.muted; }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: row.text;
+                            color: row.danger ? Theme.warning : row.disabled ? Theme.muted : Theme.text;
+                            font-size: 12.5px;
+                            font-weight: row.header ? 700 : 400;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if row.mark != "": Icon { text: row.mark; font-size: 12px; color: Theme.accent; }
+                    }
+                }
+                TouchArea {
+                    enabled: !row.separator && !row.header && !row.disabled;
+                    changed has-hover => {
+                        if (self.has-hover) { root.selected = i; } else if (root.selected == i) { root.selected = -1; }
+                    }
+                    clicked => { root.chosen(i); }
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.alternate(i); }
+                    }
+                }
+            }
+        }
+    }
+}

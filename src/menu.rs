@@ -1,0 +1,611 @@
+//! Sağ tık menüleri: bar, widget, uygulama, tepsi ve hızlı ayar kutusu.
+
+use std::cell::{Cell, RefCell};
+use std::error::Error;
+use std::os::windows::process::CommandExt;
+use std::rc::Rc;
+use std::time::Duration;
+
+use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+use crate::config::Edge;
+use crate::widgets::Kind;
+use crate::{App, Menu, MenuRow, apps, launch, popup, search, with_app};
+
+const WIDTH: f32 = 268.0;
+const HEIGHT: f32 = 640.0;
+const GAP: f32 = 8.0;
+const FADE: Duration = Duration::from_millis(110);
+/// Simge ızgarasının kutu boyu ve çevresindeki boşluk. `menu.slint` ile aynı.
+const CELL: f32 = 40.0;
+const FRAME: f32 = 12.0;
+/// Klasör kutusundaki bir uygulamanın eni; kutunun başlığı da en az iki sütunluk.
+const FOLDER_CELL: f32 = 80.0;
+/// Izgaradaki ad bu kadar bekleyince çıkar.
+const LABEL_DELAY: Duration = Duration::from_millis(150);
+
+const CHECK: &str = "\u{E73E}";
+const MORE: &str = "\u{E76C}";
+
+type Action = Rc<dyn Fn(&App)>;
+
+/// Bir menü satırı ve seçilince yapılacak iş.
+pub struct Item {
+    row: MenuRow,
+    action: Option<Action>,
+    /// Satıra sağ tıklanınca.
+    other: Option<Action>,
+    /// Menü açık kalır; satırın işi yeni bir sayfa göstermektir.
+    keeps_open: bool,
+}
+
+pub fn item(glyph: &str, text: impl Into<slint::SharedString>, action: impl Fn(&App) + 'static) -> Item {
+    Item { row: MenuRow { glyph: glyph.into(), text: text.into(), ..Default::default() }, action: Some(Rc::new(action)), other: None, keeps_open: false }
+}
+
+pub fn header(icon: Image, glyph: &str, text: impl Into<slint::SharedString>) -> Item {
+    Item { row: MenuRow { icon, glyph: glyph.into(), text: text.into(), header: true, ..Default::default() }, action: None, other: None, keeps_open: false }
+}
+
+pub fn separator() -> Item {
+    Item { row: MenuRow { separator: true, ..Default::default() }, action: None, other: None, keeps_open: false }
+}
+
+impl Item {
+    fn danger(mut self) -> Self {
+        self.row.danger = true;
+        self
+    }
+
+    fn check(mut self, on: bool) -> Self {
+        self.row.mark = if on { CHECK } else { "" }.into();
+        self
+    }
+
+    fn page(mut self) -> Self {
+        self.row.mark = MORE.into();
+        self.keeps_open = true;
+        self
+    }
+}
+
+type Page = fn(&App) -> Vec<Item>;
+
+pub struct MenuBox {
+    pub ui: Menu,
+    hwnd: HWND,
+    items: RefCell<Vec<Item>>,
+    rows: Rc<VecModel<MenuRow>>,
+    /// Pencerenin ekrandaki sol üst köşesi.
+    corner: Cell<(i32, i32)>,
+    /// Alt sayfadan geri dönünce gösterilecek menü.
+    parent: Cell<Option<Page>>,
+    /// Genişliği seçilen widget.
+    width_of: Cell<Kind>,
+    /// Açık olan uygulama klasörü.
+    folder: RefCell<Option<String>>,
+    /// Tepsi okuyla mı açıldı?
+    of_tray: Cell<bool>,
+    before: Cell<HWND>,
+    timer: Timer,
+    /// Bardan çıkan fare barın etiketini susturur; ızgaranınki ayrı sayılır.
+    label_timer: Timer,
+}
+
+impl MenuBox {
+    pub async fn new() -> Result<Self, Box<dyn Error>> {
+        let ui = Menu::new()?;
+        let hwnd = popup::hwnd(ui.window()).await?;
+        popup::prepare(hwnd, false);
+        popup::on_leave(hwnd, || {
+            with_app(|app| {
+                app.menu.close(false);
+                app.quick.close_if_left();
+            });
+        });
+        ui.on_chosen(|row| {
+            with_app(|app| app.menu.chosen(app, row as usize));
+        });
+        ui.on_alternate(|row| {
+            with_app(|app| {
+                let other = app.menu.items.borrow().get(row as usize).and_then(|item| item.other.clone());
+                if let Some(other) = other {
+                    app.menu.close(true);
+                    other(app);
+                }
+            });
+        });
+        // Esc alt sayfadan geri döner, ana sayfada kapatır.
+        ui.on_dismissed(|| {
+            with_app(|app| {
+                if !app.menu.back(app) {
+                    app.menu.close(true);
+                }
+            });
+        });
+        ui.on_back(|| {
+            with_app(|app| app.menu.back(app));
+        });
+        ui.on_hovered(|row, x, y| {
+            with_app(|app| app.menu.hovered(app, usize::try_from(row).ok(), x, y));
+        });
+        ui.on_renamed(|name| {
+            with_app(|app| {
+                if let Some(folder) = app.menu.folder() {
+                    app.apps.rename_folder(&folder, &name);
+                }
+            });
+        });
+        ui.on_shaped(|y, width, height| {
+            with_app(|app| {
+                let [y, width, height] = [y, width, height].map(|v| (v * app.scale()).round() as i32);
+                popup::clip(app.menu.hwnd, 0, y, width, height);
+            });
+        });
+        let rows = Rc::new(VecModel::default());
+        ui.set_rows(ModelRc::from(rows.clone()));
+        Ok(Self {
+            ui,
+            hwnd,
+            items: RefCell::default(),
+            rows,
+            corner: Cell::default(),
+            parent: Cell::default(),
+            width_of: Cell::new(Kind::Apps),
+            folder: RefCell::default(),
+            of_tray: Cell::default(),
+            before: Cell::default(),
+            timer: Timer::default(),
+            label_timer: Timer::default(),
+        })
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.ui.get_open()
+    }
+
+    /// Tepsi simgeleri mi açık?
+    pub fn shows_grid(&self) -> bool {
+        self.is_open() && self.ui.get_columns() > 0 && !self.ui.get_foldered()
+    }
+
+    /// Tepsi okunun açtığı kutu mu açık? Simge yoksa bir satırlık menüdür.
+    pub fn is_tray(&self) -> bool {
+        self.is_open() && self.of_tray.get()
+    }
+
+    pub fn mark_tray(&self) {
+        self.of_tray.set(true);
+    }
+
+    pub fn folder(&self) -> Option<String> {
+        self.folder.borrow().clone().filter(|_| self.is_open())
+    }
+
+    /// Klasörün içi: adı, simgeler ve ekleme düğmesi.
+    pub fn open_folder(&self, app: &App, folder: &str, name: &str, items: Vec<Item>) {
+        let columns = items.len().clamp(2, 3);
+        let width = columns as f32 * FOLDER_CELL + FRAME;
+        // Klavyeyle ya da düzenleme ekranından açılınca fare başka bir simgede kalmış olabilir.
+        let hovered = app.apps.folder(app.bar.hover_row.get()).as_deref() == Some(folder);
+        let center = app.board.center_of(Kind::Apps).filter(|_| !hovered).unwrap_or(app.bar.hover_center.get());
+        app.close_popups();
+        self.ui.set_folder_name(name.into());
+        self.ui.set_foldered(true);
+        self.open_at(app, items, columns, (center - width / 2.0, width), app.beside_bar(HEIGHT, GAP));
+        self.folder.replace(Some(folder.to_owned()));
+    }
+
+    /// Klasörün adı yazılmaya hazır.
+    pub fn edit_name(&self) {
+        self.ui.invoke_edit_name();
+    }
+
+    /// Izgaradaki simgenin adı, simgenin üstünde.
+    fn hovered(&self, app: &App, row: Option<usize>, x: f32, y: f32) {
+        self.label_timer.stop();
+        app.hide_tooltip();
+        let Some(row) = row else { return };
+        self.label_timer.start(TimerMode::SingleShot, LABEL_DELAY, move || {
+            with_app(|app| {
+                let Some(name) = app.menu.items.borrow().get(row).map(|item| item.row.text.clone()) else { return };
+                let (left, top) = app.menu.corner.get();
+                let scale = app.scale();
+                let center = (left - app.bar.rect().left) as f32 / scale + x;
+                app.show_label_at(name, center, top + ((y - crate::LABEL) * scale) as i32);
+            });
+        });
+    }
+
+    fn back(&self, app: &App) -> bool {
+        let Some(parent) = self.parent.take() else { return false };
+        self.fill(parent(app));
+        true
+    }
+
+    fn fill(&self, items: Vec<Item>) {
+        let rows: Vec<MenuRow> = items.iter().map(|item| item.row.clone()).collect();
+        self.items.replace(items);
+        self.rows.set_vec(rows);
+        self.ui.invoke_reset();
+    }
+
+    /// Tepsi simgeleri: yalnızca logolar. `center` okun bardaki yeri.
+    pub fn open_grid(&self, app: &App, items: Vec<Item>, center: f32) {
+        let columns = columns(items.len());
+        let width = columns as f32 * CELL + FRAME;
+        self.ui.set_foldered(false);
+        self.open_at(app, items, columns, (center - width / 2.0, width), app.beside_bar(HEIGHT, GAP));
+    }
+
+    /// Izgara açıkken simgeler değişti. Sayısı aynıysa seçim yerinde kalır.
+    pub fn refill_grid(&self, items: Vec<Item>) {
+        if items.len() != self.rows.row_count() {
+            let foldered = self.ui.get_foldered();
+            self.ui.set_columns(if foldered { items.len().clamp(2, 3) } else { columns(items.len()) } as i32);
+            return self.fill(items);
+        }
+        for (row, item) in items.iter().enumerate() {
+            if self.rows.row_data(row).as_ref() != Some(&item.row) {
+                self.rows.set_row_data(row, item.row.clone());
+            }
+        }
+        self.items.replace(items);
+    }
+
+    /// Farenin hizasında, bardan dışarı doğru açılır.
+    pub fn open(&self, app: &App, items: Vec<Item>) {
+        let left = self.beside_pointer(app);
+        self.ui.set_foldered(false);
+        self.open_at(app, items, 0, (left, WIDTH), app.beside_bar(HEIGHT, GAP));
+    }
+
+    /// Bir panelin içinden, farenin tam yanında açılır.
+    pub fn open_here(&self, app: &App, items: Vec<Item>) {
+        let y = app.bar.rect().top + app.bar.cursor().map_or(0, |(_, y)| y);
+        let up = app.bar.config().edge == Edge::Bottom;
+        let left = self.beside_pointer(app);
+        self.ui.set_foldered(false);
+        self.open_at(app, items, 0, (left, WIDTH), if up { y - (HEIGHT * app.scale()) as i32 } else { y });
+    }
+
+    fn beside_pointer(&self, app: &App) -> f32 {
+        app.bar.cursor().map_or(0.0, |(x, _)| x as f32 / app.scale()) - 24.0
+    }
+
+    /// `columns` sıfırsa alt alta satırlar, değilse simge ızgarası.
+    fn open_at(&self, app: &App, items: Vec<Item>, columns: usize, (left, width): (f32, f32), top: i32) {
+        self.timer.stop();
+        self.of_tray.set(false);
+        self.folder.replace(None);
+        let left = app.bar.rect().left + (app.keep_inside(left, width, GAP) * app.scale()) as i32;
+        self.ui.set_columns(columns as i32);
+        self.ui.set_upward(app.bar.config().edge == Edge::Bottom);
+        self.corner.set((left, top));
+        popup::place(self.hwnd, left, top);
+        self.parent.set(None);
+        self.fill(items);
+        // Hızlı ayarların içinden açılınca klavye daha oradayken alınsın.
+        popup::show_quietly(self.hwnd);
+        if let Err(e) = self.ui.show() {
+            return crate::log(&format!("menü açılamadı: {e}"));
+        }
+        self.before.set(popup::take_keyboard(self.hwnd));
+        self.ui.invoke_reset();
+        self.ui.set_open(true);
+    }
+
+    pub fn close(&self, give_back: bool) {
+        if !self.ui.get_open() {
+            return;
+        }
+        self.ui.set_open(false);
+        self.label_timer.stop();
+        with_app(App::hide_tooltip);
+        if give_back {
+            popup::return_keyboard(self.hwnd, self.before.get());
+        }
+        self.timer.start(TimerMode::SingleShot, FADE, || {
+            with_app(|app| {
+                let _ = app.menu.ui.hide();
+            });
+        });
+    }
+
+    fn chosen(&self, app: &App, row: usize) {
+        let Some((action, keeps_open)) =
+            self.items.borrow().get(row).and_then(|item| Some((item.action.clone()?, item.keeps_open)))
+        else {
+            return;
+        };
+        if !keeps_open {
+            self.close(true);
+        }
+        action(app);
+    }
+
+    fn show_page(&self, parent: Option<fn(&App) -> Vec<Item>>, items: Vec<Item>) {
+        self.fill(items);
+        self.parent.set(parent);
+    }
+}
+
+/// Barda farenin altında ne varsa onun menüsü.
+pub fn open_for_pointer(app: &App) {
+    app.close_popups();
+    let kind = app.board.under_pointer();
+    if kind == Some(Kind::Apps)
+        && let Some(row) = app.bar.hovered.get()
+    {
+        if let Some(folder) = app.apps.folder(row) {
+            let name = app.apps.title(row).unwrap_or_default();
+            return app.menu.open(app, crate::folders::items(app, &folder, &name));
+        }
+        if app.apps.program(row).is_some() {
+            return app.menu.open(app, app_items(app, row));
+        }
+    }
+    app.menu.open(app, pointer_items(app, kind));
+}
+
+fn pointer_items(app: &App, kind: Option<Kind>) -> Vec<Item> {
+    let mut items = kind.map(|kind| widget_items(app, kind)).unwrap_or_default();
+    if !items.is_empty() {
+        items.push(separator());
+    }
+    items.extend(general_items(app));
+    items
+}
+
+/// Bir widget'ın hazır genişlikleri.
+fn width_items(app: &App, kind: Kind) -> Vec<Item> {
+    let info = kind.info();
+    let ready: &[(&str, u32)] = match kind {
+        Kind::Apps => &[("En çok 3 simge", 126), ("En çok 5 simge", 210), ("En çok 8 simge", 336), ("En çok 12 simge", 504)],
+        Kind::Island => &[("Yalnızca kapak", 64), ("Kısa", 190), ("Orta", 250), ("Uzun", 360)],
+        Kind::Space | Kind::Space2 => &[("Dar", 12), ("Geniş", 56), ("Çok geniş", 120)],
+        Kind::Hourly => &[("Bir saat", 72), ("İki saat", 140), ("Üç saat", 206)],
+        Kind::CpuGraph => &[("Yalnızca sayı", 52), ("Yalnızca grafik", 92)],
+        Kind::Bars => &[("Yazısız", 56)],
+        _ if kind.is_plain() => &[("Kısa", 64), ("Orta", 110), ("Uzun", 180)],
+        _ => &[("Yalnızca simge", 40), ("Kısa", 84), ("Orta", 130), ("Uzun", 200)],
+    };
+    let limit = app.board.limit(kind);
+    let mut items = vec![header(Image::default(), info.glyph, info.title)];
+    items.push(item("\u{E9A6}", "Kendiliğinden", move |app| app.board.set_limit(kind, None)).check(limit.is_none()));
+    for &(name, width) in ready {
+        items.push(item("", name, move |app| app.board.set_limit(kind, Some(width))).check(limit == Some(width.max(kind.widths().map_or(0, |w| w.0)))));
+    }
+    items.push(separator());
+    items.push(item("\u{E70F}", "Kenarından tutup ayarla", |app| app.set_editing(true)));
+    items
+}
+
+fn widget_items(app: &App, kind: Kind) -> Vec<Item> {
+    let info = kind.info();
+    let mut items = vec![header(Image::default(), info.glyph, info.title)];
+    if let Some(text) = app.tiles.quick_action(app, kind) {
+        items.push(item("\u{E768}", text, move |app| app.tiles.pressed(app, kind)));
+    }
+    if info.card.is_some() && kind != Kind::Apps {
+        items.push(item("\u{E8A7}", "Kartını aç", move |app| app.tiles.open_card(app, kind)));
+    }
+    match kind {
+        Kind::Island => items.push(item("\u{E8A7}", "Paneli aç", |app| app.island.open_from_menu(app))),
+        Kind::Tray => items.push(item("\u{E70E}", "Windows tepsisini göster", |app| app.peek_taskbar())),
+        Kind::Pomodoro => items.push(item("\u{E72C}", "Baştan başlat", |app| app.tiles.reset_pomodoro(app))),
+        Kind::Stopwatch => items.push(item("\u{E72C}", "Sıfırla", |app| app.tiles.reset_stopwatch(app))),
+        Kind::Counter => items.push(item("\u{E72C}", "Sıfırla", |app| app.tiles.change_saved(|s| s.counter = 0))),
+        Kind::Water => items.push(item("\u{E738}", "Bir bardak azalt", |app| {
+            app.tiles.change_saved(|s| s.water = s.water.saturating_sub(1));
+        })),
+        _ => {}
+    }
+    if let Some((text, uri)) = settings_of(kind) {
+        items.push(item("\u{E713}", text, move |_| launch(uri)));
+    }
+    if matches!(kind, Kind::Stock) {
+        items.push(item("\u{E70F}", "Hisse listesini düzenle", |app| app.edit_file("widgets.toml")));
+    }
+    if kind.widths().is_some() {
+        items.push(item("\u{E9A6}", "Genişlik", move |app| {
+            app.menu.width_of.set(kind);
+            app.menu.show_page(Some(|app| pointer_items(app, Some(app.menu.width_of.get()))), width_items(app, kind));
+        }).page());
+    }
+    items.push(item("\u{E711}", "Bardan kaldır", move |app| app.board.remove(kind)));
+    items
+}
+
+fn settings_of(kind: Kind) -> Option<(&'static str, &'static str)> {
+    use Kind::*;
+    Some(match kind {
+        Clock | Seconds | Analog | Flip | Words | Binary | World | Utc | Date | Week => ("Tarih ve saat ayarlarına git", "ms-settings:dateandtime"),
+        Volume | Mic => ("Ses ayarlarına git", "ms-settings:sound"),
+        Brightness => ("Ekran ayarlarına git", "ms-settings:display"),
+        DarkMode => ("Renk ayarlarına git", "ms-settings:colors"),
+        Connection | Net | LocalIp | Ping => ("Ağ ayarlarına git", "ms-settings:network"),
+        Headset => ("Bluetooth ayarlarına git", "ms-settings:bluetooth"),
+        Battery => ("Güç ayarlarına git", "ms-settings:powersleep"),
+        Notifications => ("Bildirim ayarlarına git", "ms-settings:notifications"),
+        Clipboard | Copied => ("Pano ayarlarına git", "ms-settings:clipboard"),
+        Disk | Drives => ("Depolama ayarlarına git", "ms-settings:storagesense"),
+        Status => ("Ayarlara git", "ms-settings:"),
+        Ram | Cpu | Gpu | CpuGraph | Bars | TopApp | Processes => ("Görev Yöneticisi'ni aç", "taskmgr.exe"),
+        _ => return None,
+    })
+}
+
+/// Barın kendi menüsü.
+fn general_items(app: &App) -> Vec<Item> {
+    vec![
+        item("\u{E70F}", "Barı düzenle", |app| {
+            app.studio.ui.set_page(0);
+            app.set_editing(!app.bar.editing.get());
+        }).check(app.bar.editing.get()),
+        item("\u{E713}", "Görünüm ve davranış", |app| {
+            app.studio.ui.set_page(1);
+            app.set_editing(true);
+        }),
+        item("\u{E8B7}", "Yeni klasör", crate::folders::create),
+        item("\u{E9D9}", "Görev Yöneticisi", |_| launch("taskmgr.exe")),
+        separator(),
+        item("\u{E7E8}", "Solis'i kapat", |_| {
+            let _ = slint::quit_event_loop();
+        }),
+    ]
+}
+
+fn app_items(app: &App, row: usize) -> Vec<Item> {
+    let window = app.apps.hwnd(row);
+    let title = app.apps.title(row).unwrap_or_default();
+    let mut items = vec![header(app.apps.icon(row), "\u{E737}", title.clone())];
+    let program = app.apps.program(row).unwrap_or_default();
+    items.extend(program_items(app, &program, window));
+    items
+}
+
+pub fn program_items(app: &App, program: &str, window: Option<HWND>) -> Vec<Item> {
+    let mut items = Vec::new();
+    let known = crate::folders::can_hold(program);
+    // Dosyası olmayan mağaza uygulamalarının klasörü açılamaz.
+    let file = !program.is_empty() && !program.starts_with("shell:");
+    if known {
+        let p = program.to_owned();
+        items.push(item("\u{E78B}", if window.is_some() { "Yeni pencere" } else { "Aç" }, move |_| launch(&p)));
+        let p = program.to_owned();
+        items.push(item("\u{E7EF}", "Yönetici olarak aç", move |_| search::open(&p, true)));
+    }
+    if file {
+        let p = program.to_owned();
+        items.push(item("\u{E838}", "Dosya konumunu aç", move |_| reveal(&p)));
+    }
+    if known && app.apps.folder_of(program).is_none() {
+        let pinned = app.apps.is_pinned(program);
+        let p = program.to_owned();
+        let text = if pinned { "Sabitlemeyi kaldır" } else { "Bara sabitle" };
+        items.push(item(if pinned { "\u{E77A}" } else { "\u{E718}" }, text, move |app| {
+            if app.apps.is_pinned(&p) {
+                return app.apps.toggle_pin(&p, "");
+            }
+            crate::folders::named(p.clone(), |app, p, name| app.apps.toggle_pin(&p, &name));
+        }));
+        let p = program.to_owned();
+        items.push(item("\u{E8B7}", "Klasöre koy", move |app| {
+            app.menu.show_page(None, crate::folders::choices(app, &p));
+        }).page());
+    }
+    let Some(hwnd) = window else { return items };
+    if !items.is_empty() {
+        items.push(separator());
+    }
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            items.push(item("\u{E923}", "Geri getir", move |_| popup::focus(hwnd)));
+        } else {
+            items.push(item("\u{E921}", "Küçült", move |_| apps::show(hwnd, SW_MINIMIZE)));
+        }
+        if IsZoomed(hwnd).as_bool() {
+            items.push(item("\u{E923}", "Önceki boyuta getir", move |_| apps::show(hwnd, SW_RESTORE)));
+        } else {
+            items.push(item("\u{E922}", "Ekranı kapla", move |_| {
+                apps::show(hwnd, SW_MAXIMIZE);
+                popup::focus(hwnd);
+            }));
+        }
+    }
+    items.push(separator());
+    items.push(item("\u{E8BB}", "Pencereyi kapat", move |_| {
+        apps::close(hwnd);
+    }));
+    let all = app.apps.windows_of(program);
+    // Dosyası okunamayan veya başka programları çalıştıran programların
+    // pencereleri birbirinin olmayabilir.
+    if known && all.len() > 1 {
+        items.push(item("\u{E8BB}", format!("{} pencerenin hepsini kapat", all.len()), move |_| {
+            for hwnd in &all {
+                apps::close(*hwnd);
+            }
+        }));
+    }
+    items.push(
+        item("\u{E7BA}", "Kapanmaya zorla", move |app| {
+            app.menu.show_page(None, vec![
+                header(Image::default(), "\u{E7BA}", "Kaydedilmemiş iş silinir"),
+                item("\u{E7BA}", "Evet, zorla kapat", move |_| apps::kill(hwnd)).danger(),
+                item("\u{E711}", "Vazgeç", |_| {}),
+            ]);
+        })
+        .danger()
+        .page(),
+    );
+    items
+}
+
+/// Dosyayı klasöründe seçili gösterir.
+pub fn reveal(path: &str) {
+    if let Err(e) = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{path}\"")).spawn() {
+        crate::log(&format!("dosya konumu açılamadı: {e}"));
+    }
+}
+
+/// Hızlı ayarlardan: kutunun Windows'taki ayarı.
+pub fn settings_items_of(name: &str, uri: &'static str) -> Vec<Item> {
+    vec![
+        header(Image::default(), "\u{E713}", name),
+        item("\u{E713}", "Ayarlara git", move |app| {
+            app.quick.close(false);
+            launch(uri);
+        }),
+    ]
+}
+
+/// Izgaranın sütun sayısı. Kareye yakın dursun, Windows'unki gibi en çok beş sütun.
+fn columns(count: usize) -> usize {
+    (1..5).find(|c| c * c >= count).unwrap_or(5)
+}
+
+/// Klasördeki bir uygulama.
+pub fn cell(name: String, icon: Image, running: bool, open: impl Fn(&App) + 'static, more: impl Fn(&App) + 'static) -> Item {
+    let mut cell = item("\u{E737}", name, open);
+    cell.row.icon = icon;
+    cell.row.mark = if running { "•" } else { "" }.into();
+    cell.other = Some(Rc::new(more));
+    cell
+}
+
+/// Bir tepsi simgesi: tıklama uygulamaya, sağ tıklama uygulamanın menüsüne gider.
+/// `stays`: ızgara açık kalır ki çift tıklama da ulaşsın.
+pub fn tray_cell(row: usize, name: String, icon: Image, stays: bool) -> Item {
+    let mut cell = item("\u{E70E}", name, move |app| app.tiles.tray_clicked(app, row));
+    cell.row.icon = icon;
+    cell.other = Some(Rc::new(move |app| app.tiles.tray_menu(app, row)));
+    cell.keeps_open = stays;
+    cell
+}
+
+/// Tepside hiç simge yokken.
+pub fn empty_tray() -> Vec<Item> {
+    vec![header(Image::default(), "\u{E70E}", "Arka planda çalışan yok")]
+}
+
+/// Asıl menüsü okunamayan tepsi uygulaması için.
+pub fn tray_items(app: &App, name: &str, icon: Image, path: String) -> Vec<Item> {
+    let mut items = vec![header(icon, "\u{E70E}", name)];
+    items.extend(program_items(app, &path, apps::window_of(&path)));
+    items.push(separator());
+    items.push(item("\u{E70E}", "Windows tepsisini göster", |app| app.peek_taskbar()));
+    items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grids_stay_close_to_square() {
+        assert_eq!([1, 2, 4, 5, 9, 10, 17, 40].map(columns), [1, 2, 2, 3, 3, 4, 5, 5]);
+    }
+}

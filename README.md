@@ -1,0 +1,29 @@
+# Solis
+
+Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun bir bar. Rust, [Slint](https://slint.dev) ve Microsoft'un `windows` kütüphanesiyle yazıldı.
+
+- Açık pencereler, klasörler, sabitlenen uygulamalar ve 100'den fazla widget
+- Arama ve uygulama ekranı, hızlı ayarlar, pencere değiştirici, ada ve paneli
+- Temalar, vurgu renkleri, köşe ve yüzey seçenekleri
+- Yapay zekâ sohbet kartları ve hesap kartları (Gmail, Google Takvim, GitHub, Linear, Stripe, Shopify, YouTube)
+- Uygulama kapanınca ya da çökünce Windows'un kendi görev çubuğu geri gelir
+
+## Gizlilik
+
+Solis'in sunucusu yoktur ve hiçbir bilgi toplamaz. Widget'lar doğrudan ilgili servisle konuşur, anahtarlar Windows Kimlik Bilgisi Yöneticisi'nde durur.
+
+## Derleme
+
+```powershell
+cargo build --release
+```
+
+`rust-toolchain.toml` gereken sürümü seçer. Çıkan dosya `target\release\solis.exe`; ilk açılışta kendini `%USERPROFILE%\.solis\bin` altına kopyalar. Ayarlar `%USERPROFILE%\.solis` klasöründeki `config.toml` ve `layout.toml` dosyalarındadır.
+
+## Test
+
+```powershell
+cargo test
+```
+
+`vendor/softbuffer`, saydam pencereler için değiştirilmiş bir [softbuffer](https://github.com/rust-windowing/softbuffer) kopyasıdır ve kendi lisansını taşır.

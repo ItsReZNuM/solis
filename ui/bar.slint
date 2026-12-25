@@ -1,0 +1,140 @@
+import { Theme, Motion } from "theme.slint";
+import { WidgetHost, WidgetItem, WidgetStyle, PillItem } from "widgets.slint";
+import { Data, AppItem, Tile, TodoItem, DayCell, ForecastDay, PlaceItem, Line, CardState, Setting, Hour } from "data.slint";
+import { Panel, PanelData, CardKind, CardItem } from "panel.slint";
+import { Search, SearchRow, Letter } from "search.slint";
+import { Tooltip, Notice } from "popups.slint";
+import { Studio, PaletteItem, Bead, ThemeCard, SwitchCard } from "studio.slint";
+import { Switcher, SwitchItem } from "switcher.slint";
+import { Quick, QuickTile, QuickRow } from "quick.slint";
+import { Menu, MenuRow } from "menu.slint";
+
+export { Panel, PanelData, CardKind, CardItem, TodoItem, DayCell, ForecastDay, PlaceItem, Line, CardState, Setting, Hour }
+export { Search, SearchRow, Letter, Switcher, SwitchItem, Quick, QuickTile, QuickRow, Menu, MenuRow }
+export { Theme, Data, Tile, WidgetItem, WidgetStyle, PillItem, AppItem, Tooltip, Notice, Studio, PaletteItem, Bead, ThemeCard, SwitchCard }
+
+// Tahta. Üstünde ne olacağını ve nerede duracağını kullanıcı belirler.
+export component Bar inherits Window {
+    in property <bool> at-top: false;
+    in property <bool> editing: false;
+    in property <bool> empty: false;
+    in property <[WidgetItem]> widgets;
+    in property <[PillItem]> pills;
+    // En sağdaki masaüstü düğmesi, 0 ise yok.
+    in property <length> desktop-width: 0px;
+    // Sürüklenen widget'ın sırası, yoksa -1.
+    in property <int> dragged: -1;
+    // Sürüklenen widget bırakılınca buraya oturacak.
+    in property <length> slot-x;
+    in property <length> slot-width: 0px;
+
+    callback resized();
+    callback widget-width(int, length);
+    callback drag-started(int);
+    callback drag-moved();
+    callback drag-ended();
+    callback removed(int);
+    callback resize-started(int);
+    callback resize-moved();
+    callback resize-ended();
+    callback resize-reset(int);
+
+    title: "Solis";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+
+    changed width => { root.resized(); }
+
+    // Gözle görülmez ama boş yere yapılan sağ tık da bara gelir.
+    Rectangle { background: #00000003; }
+
+    // Düzenlerken bütün tahta belli olsun.
+    if root.editing: Rectangle {
+        background: Theme.board.with-alpha(75%);
+        Rectangle { y: root.at-top ? parent.height - self.height : 0; height: 2px; background: Theme.accent; }
+    }
+
+    if Theme.strip: Rectangle {
+        background: Theme.panel.with-alpha(Theme.solid);
+        Rectangle { y: root.at-top ? parent.height - 1px : 0px; height: 1px; background: Theme.line; }
+    }
+    for pill in Theme.strip || Theme.bare ? [] : root.pills: Rectangle {
+        x: pill.x;
+        y: 4px;
+        width: pill.width;
+        height: root.height - 8px;
+        border-radius: Theme.corner;
+        background: Theme.panel.with-alpha(Theme.solid);
+        border-width: 1px;
+        border-color: Theme.line;
+        animate x, width { duration: 280ms; easing: Motion.ease; }
+    }
+
+    // Düzenlerken sol, orta ve sağ bölgenin sınırları.
+    if root.editing: Rectangle {
+        for i in [1, 2]: Rectangle {
+            x: parent.width * i / 3;
+            y: 10px;
+            width: 1px;
+            height: parent.height - 20px;
+            background: Theme.line;
+        }
+    }
+
+    if root.empty: Text {
+        text: root.editing ? "Widget'ları buraya sürükle." : "Boş tahta. Düzenlemek için sağ tıkla.";
+        color: Theme.text;
+        font-size: 12px;
+    }
+
+    if root.slot-width > 0: Rectangle {
+        x: root.slot-x;
+        y: 4px;
+        width: root.slot-width;
+        height: parent.height - 8px;
+        border-radius: Theme.corner;
+        background: Theme.accent.with-alpha(12%);
+        animate x { duration: 160ms; easing: ease-out; }
+    }
+
+    for item[i] in root.widgets: WidgetHost {
+        item: item;
+        index: i;
+        height: root.height - 8px;
+        editing: root.editing;
+        width-changed(w) => { root.widget-width(i, w); }
+        drag-started => { root.drag-started(i); }
+        drag-moved => { root.drag-moved(); }
+        drag-ended => { root.drag-ended(); }
+        removed => { root.removed(i); }
+        resize-started => { root.resize-started(i); }
+        resize-moved => { root.resize-moved(); }
+        resize-ended => { root.resize-ended(); }
+        resize-reset => { root.resize-reset(i); }
+    }
+
+    if root.dragged >= 0: WidgetHost {
+        item: root.widgets[root.dragged];
+        index: root.dragged;
+        height: root.height - 8px;
+        editing: true;
+        ghost: true;
+    }
+
+    if root.desktop-width > 0: Rectangle {
+        x: parent.width - self.width;
+        width: root.desktop-width;
+        Rectangle {
+            width: 4px;
+            height: corner.has-hover ? parent.height - 10px : parent.height - 18px;
+            border-radius: 2px;
+            background: corner.has-hover ? Theme.accent : Theme.text.with-alpha(55%);
+            animate height, background { duration: 140ms; }
+        }
+        corner := TouchArea {
+            clicked => { Data.show-desktop(); }
+            changed has-hover => { Data.desktop-hovered(self.has-hover); }
+        }
+    }
+}

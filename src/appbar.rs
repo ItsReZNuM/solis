@@ -1,0 +1,433 @@
+//! Slint penceresini Windows'un "appbar" düzenine bağlar: ekranda yer ayırır,
+//! hep üstte tutar, ekran değişimlerini ve tam ekran uygulamaları izler.
+//! Her şey pencereye gelen mesajlarla yürür, yoklama yoktur.
+
+use std::cell::Cell;
+use std::ffi::c_void;
+
+use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::*;
+use windows::Win32::Graphics::Gdi::*;
+use windows::Win32::System::DataExchange::{AddClipboardFormatListener, RemoveClipboardFormatListener};
+use windows::Win32::System::Power::{POWERBROADCAST_SETTING, RegisterPowerSettingNotification};
+use windows::Win32::System::RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification};
+use windows::Win32::System::SystemServices::*;
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+use windows::core::{PCWSTR, w};
+
+use crate::config::{Config, Edge};
+use crate::geometry::{self, Rect};
+
+const CALLBACK: u32 = WM_APP + 1;
+
+pub enum Event {
+    /// Bara sağ tıklandı.
+    Menu,
+    /// Explorer yeniden başladı.
+    ShellRestarted,
+    /// Oturum kapanıyor, süreç birazdan sonlandırılacak.
+    SessionEnding,
+    /// Saat değişti veya bilgisayar uykudan uyandı ya da pil durumu değişti.
+    TimeOrPower,
+    /// Duvar kağıdı veya koyu mod değişmiş olabilir.
+    Appearance,
+    /// Barın yeri veya görünürlüğü değişti.
+    Moved,
+    /// Fare barın üstüne geldi veya ayrıldı.
+    Pointer,
+    /// Panoya yeni bir şey kopyalandı.
+    Copied,
+    /// Ekran kapandı, kilitlendi veya geri geldi.
+    Sleep,
+    /// Sol tuşa barın üstünde basıldı.
+    Pressed,
+    /// Basılan sol tuş bırakıldı, tıklamanın işi bitti.
+    Released,
+}
+
+pub struct AppBar {
+    hwnd: HWND,
+    config: Cell<Config>,
+    /// Pencerenin durması gereken yer. Başka kim taşımak isterse istesin bu geçerli.
+    rect: Cell<Option<Rect>>,
+    /// Kabuk (Explorer) yeniden başlayınca yayınlanan mesaj.
+    taskbar_created: u32,
+    /// Pencere açıldı, kapandı, adı değişti.
+    shell_hook: u32,
+    on_event: Box<dyn Fn(Event)>,
+    /// Farenin üstünde durduğu pencere düğmesinin sırası. Sağ tık menüsü buna göre açılır.
+    pub hovered: Cell<Option<usize>>,
+    /// En son üstünde durulan simgenin ortası, bara göre mantıksal piksel.
+    pub hover_center: Cell<f32>,
+    /// `hover_center`daki simgenin sırası; fare ayrılınca da durur.
+    pub hover_row: Cell<usize>,
+    pub editing: Cell<bool>,
+    /// Windows'a göre öndeki pencere ekranı kaplıyor.
+    covered: Cell<bool>,
+    fullscreen: Cell<bool>,
+    /// Windows'un görev çubuğu kısa süre gösterilirken bar çekilir.
+    aside: Cell<bool>,
+    pointer: Cell<bool>,
+    locked: Cell<bool>,
+    screen_off: Cell<bool>,
+}
+
+impl AppBar {
+    /// Pencere program boyunca yaşadığı için bar da bilerek sızdırılır.
+    pub fn attach(hwnd: HWND, config: Config, on_event: Box<dyn Fn(Event)>) -> &'static Self {
+        let bar: &'static Self = Box::leak(Box::new(Self {
+            hwnd,
+            config: Cell::new(config),
+            rect: Cell::new(None),
+            taskbar_created: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
+            shell_hook: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
+            on_event,
+            hovered: Cell::new(None),
+            hover_center: Cell::default(),
+            hover_row: Cell::default(),
+            editing: Cell::new(false),
+            covered: Cell::new(false),
+            fullscreen: Cell::new(false),
+            aside: Cell::new(false),
+            pointer: Cell::new(false),
+            locked: Cell::new(false),
+            screen_off: Cell::new(false),
+        }));
+        unsafe {
+            if !SetWindowSubclass(hwnd, Some(subclass), 1, bar as *const Self as usize).as_bool() {
+                crate::log("pencere mesajları bağlanamadı");
+            }
+            // WM_STYLECHANGING bizim bitleri eklediği için aynı değeri yazmak yeterli.
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
+            let corner = DWMWCP_DONOTROUND.0;
+            let border = DWMWA_COLOR_NONE;
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corner).cast::<c_void>(), 4);
+            let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&raw const border).cast::<c_void>(), 4);
+        }
+        if !unsafe { RegisterShellHookWindow(hwnd) }.as_bool() {
+            crate::log("açılan pencereler izlenemiyor");
+        }
+        for setting in [&GUID_BATTERY_PERCENTAGE_REMAINING, &GUID_ACDC_POWER_SOURCE, &GUID_CONSOLE_DISPLAY_STATE] {
+            // Tutamak saklanmaz, süreç bitince Windows bırakır.
+            if let Err(e) = unsafe { RegisterPowerSettingNotification(HANDLE(hwnd.0), setting, DEVICE_NOTIFY_WINDOW_HANDLE) } {
+                crate::log(&format!("pil ve ekran olayları izlenemiyor: {e}"));
+            }
+        }
+        if let Err(e) = unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) } {
+            crate::log(&format!("kilit ekranı izlenemiyor: {e}"));
+        }
+        bar.register();
+        bar
+    }
+
+    pub fn apply(&self, config: Config) {
+        self.config.set(config);
+        self.reposition();
+    }
+
+    pub fn config(&self) -> Config {
+        self.config.get()
+    }
+
+    /// Ayrılan yeri Windows'a geri verir.
+    pub fn remove(&self) {
+        unsafe { SHAppBarMessage(ABM_REMOVE, &mut self.data()) };
+    }
+
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
+    }
+
+    pub fn rect(&self) -> Rect {
+        self.rect.get().unwrap_or_default()
+    }
+
+    pub fn is_fullscreen(&self) -> bool {
+        self.fullscreen.get()
+    }
+
+    pub fn is_hidden(&self) -> bool {
+        self.fullscreen.get() || self.aside.get()
+    }
+
+    /// Barı şu an kimse göremez.
+    pub fn is_asleep(&self) -> bool {
+        self.is_hidden() || self.locked.get() || self.screen_off.get()
+    }
+
+    /// Ekran kilitli ya da kapalı: başında kimse yok.
+    pub fn is_away(&self) -> bool {
+        self.locked.get() || self.screen_off.get()
+    }
+
+    /// Fare barın üstünde mi?
+    pub fn has_pointer(&self) -> bool {
+        self.pointer.get()
+    }
+
+    /// Panodaki değişiklikler yalnızca onu gösteren widget varken dinlenir.
+    pub fn watch_clipboard(&self, on: bool) {
+        let result = unsafe { if on { AddClipboardFormatListener(self.hwnd) } else { RemoveClipboardFormatListener(self.hwnd) } };
+        if let Err(e) = result {
+            crate::log(&format!("pano dinlenemiyor: {e}"));
+        }
+    }
+
+    fn set_pointer(&self, on: bool) {
+        if self.pointer.replace(on) != on {
+            (self.on_event)(Event::Pointer);
+        }
+    }
+
+    /// Farenin barın sol üst köşesine göre yeri, fiziksel piksel.
+    pub fn cursor(&self) -> Option<(i32, i32)> {
+        let mut at = POINT::default();
+        unsafe { GetCursorPos(&mut at) }.ok()?;
+        let rect = self.rect();
+        Some((at.x - rect.left, at.y - rect.top))
+    }
+
+    fn data(&self) -> APPBARDATA {
+        APPBARDATA {
+            cbSize: size_of::<APPBARDATA>() as u32,
+            hWnd: self.hwnd,
+            uCallbackMessage: CALLBACK,
+            ..Default::default()
+        }
+    }
+
+    fn register(&self) {
+        // Oturum açılırken Explorer henüz hazır olmayabilir; hazır olunca yeniden gelinir.
+        if unsafe { SHAppBarMessage(ABM_NEW, &mut self.data()) } == 0 && crate::trayhost::real().is_some() {
+            crate::log("bar Windows'a kaydedilemedi");
+        }
+        self.reposition();
+    }
+
+    fn reposition(&self) {
+        let Some((screen, dpi)) = primary_monitor() else {
+            crate::log("birincil ekran okunamadı");
+            return;
+        };
+        let Config { edge, height, .. } = self.config.get();
+        let height = geometry::scale(height, dpi);
+
+        let mut data = self.data();
+        data.uEdge = match edge {
+            Edge::Top => ABE_TOP,
+            Edge::Bottom => ABE_BOTTOM,
+        };
+        data.rc = to_win(geometry::strip(screen, edge, height));
+        unsafe {
+            // Windows, dolu yerlerden (kendi görev çubuğu gibi) kaçınan alanı döndürür.
+            SHAppBarMessage(ABM_QUERYPOS, &mut data);
+            data.rc = to_win(geometry::strip(from_win(data.rc), edge, height));
+            SHAppBarMessage(ABM_SETPOS, &mut data);
+        }
+        let place = Some(from_win(data.rc));
+        let moved = self.rect.replace(place) != place;
+        let rc = data.rc;
+        self.set_pos(Some(HWND_TOPMOST), rc, SWP_NOACTIVATE);
+        // Windows tema değişince de haber verir; yer aynıysa açık panel kapanmasın.
+        if moved {
+            (self.on_event)(Event::Moved);
+        }
+    }
+
+    fn set_pos(&self, after: Option<HWND>, rc: RECT, flags: SET_WINDOW_POS_FLAGS) {
+        let result = unsafe {
+            SetWindowPos(self.hwnd, after, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, flags)
+        };
+        if let Err(e) = result {
+            crate::log(&format!("bar yerleştirilemedi: {e}"));
+        }
+    }
+
+    pub fn step_aside(&self, aside: bool) {
+        if self.aside.replace(aside) != aside {
+            (self.on_event)(Event::Moved);
+        }
+    }
+
+    /// Tam ekran uygulama varken gizlenir. Alta gönderilmez, çünkü Windows arka
+    /// plandaki bir sürecin "hep üstte" özelliğini geri almasına izin vermeyebiliyor.
+    /// Windows, görev çubuğu gizliyken masaüstünü de tam ekran uygulama sayar;
+    /// Win+D'ye basınca bar kaybolmasın. Öndeki pencere değişince de çağrılır.
+    pub fn update_fullscreen(&self) {
+        let fullscreen = self.covered.get() && !crate::apps::desktop_in_front();
+        if fullscreen == self.fullscreen.replace(fullscreen) {
+            return;
+        }
+        (self.on_event)(Event::Moved);
+    }
+}
+
+unsafe extern "system" fn subclass(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    data: usize,
+) -> LRESULT {
+    // attach() içinde sızdırılan AppBar, program boyunca geçerli.
+    let bar = unsafe { &*(data as *const AppBar) };
+    let next = || unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
+
+    match msg {
+        CALLBACK => {
+            match wparam.0 as u32 {
+                ABN_POSCHANGED => bar.reposition(),
+                ABN_FULLSCREENAPP => {
+                    bar.covered.set(lparam.0 != 0);
+                    bar.update_fullscreen();
+                }
+                _ => {}
+            }
+            LRESULT(0)
+        }
+        // winit stilleri baştan yazabiliyor; Alt+Tab'da görünmeme ve odağı
+        // çalmama özelliklerini her seferinde koru.
+        WM_STYLECHANGING if wparam.0 as i32 == GWL_EXSTYLE.0 => {
+            let result = next();
+            let style = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
+            style.styleNew = (style.styleNew | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED).0) & !WS_EX_APPWINDOW.0;
+            result
+        }
+        WM_WINDOWPOSCHANGING => {
+            if let Some(rect) = bar.rect.get() {
+                let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
+                (pos.x, pos.y) = (rect.left, rect.top);
+                (pos.cx, pos.cy) = (rect.right - rect.left, rect.bottom - rect.top);
+                // Gösterilirken veya taşınırken kullanıcının penceresinden odağı alma.
+                pos.flags |= SWP_NOACTIVATE;
+                // Tam ekran bir oyunun üstünde açılırsa oyun bitene kadar beklesin.
+                if bar.fullscreen.get() {
+                    pos.flags &= !SWP_SHOWWINDOW;
+                }
+            }
+            next()
+        }
+        WM_WINDOWPOSCHANGED => {
+            crate::popup::visibility_changed(hwnd, lparam);
+            unsafe { SHAppBarMessage(ABM_WINDOWPOSCHANGED, &mut bar.data()) };
+            next()
+        }
+        WM_ACTIVATE => {
+            unsafe { SHAppBarMessage(ABM_ACTIVATE, &mut bar.data()) };
+            next()
+        }
+        WM_DISPLAYCHANGE | WM_DPICHANGED => {
+            let result = next();
+            bar.reposition();
+            // Yeni ekran veya çözünürlük kendi renkleriyle gelir.
+            crate::screen::refresh_warm();
+            result
+        }
+        WM_WTSSESSION_CHANGE if matches!(wparam.0 as u32, WTS_SESSION_LOCK | WTS_SESSION_UNLOCK) => {
+            bar.locked.set(wparam.0 as u32 == WTS_SESSION_LOCK);
+            (bar.on_event)(Event::Sleep);
+            next()
+        }
+        WM_POWERBROADCAST if let Some(on) = screen_state(wparam, lparam) => {
+            bar.screen_off.set(!on);
+            (bar.on_event)(Event::Sleep);
+            next()
+        }
+        WM_TIMECHANGE | WM_POWERBROADCAST => {
+            (bar.on_event)(Event::TimeOrPower);
+            next()
+        }
+        WM_SETTINGCHANGE => {
+            let what = PCWSTR(lparam.0 as *const u16);
+            let colors = !what.is_null() && unsafe { what.to_string() }.is_ok_and(|w| w == "ImmersiveColorSet");
+            if colors || wparam.0 == SPI_SETDESKWALLPAPER.0 as usize {
+                (bar.on_event)(Event::Appearance);
+            }
+            next()
+        }
+        WM_CLIPBOARDUPDATE => {
+            (bar.on_event)(Event::Copied);
+            next()
+        }
+        WM_MOUSEMOVE => {
+            bar.set_pointer(true);
+            next()
+        }
+        WM_MOUSELEAVE => {
+            bar.set_pointer(false);
+            next()
+        }
+        // Klavye Solis'in bir penceresindeyken Windows, tıklanan barı yine de öne
+        // alıyor: menü kapanıyor, okun tıklaması da onu yeniden açıyordu.
+        WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_LBUTTONDOWN => {
+            (bar.on_event)(Event::Pressed);
+            next()
+        }
+        WM_LBUTTONUP => {
+            let result = next();
+            (bar.on_event)(Event::Released);
+            result
+        }
+        WM_RBUTTONUP => {
+            let result = next();
+            (bar.on_event)(Event::Menu);
+            result
+        }
+        WM_ENDSESSION if wparam.0 != 0 => {
+            (bar.on_event)(Event::SessionEnding);
+            next()
+        }
+        WM_DESTROY => {
+            bar.remove();
+            next()
+        }
+        _ if msg == bar.shell_hook => {
+            crate::apps::shell_event(wparam.0, HWND(lparam.0 as *mut _));
+            LRESULT(0)
+        }
+        // Tepsi simgelerini toplamak için bu duyuruyu biz de yaparız.
+        _ if msg == bar.taskbar_created && !crate::trayhost::called() => {
+            bar.register();
+            (bar.on_event)(Event::ShellRestarted);
+            next()
+        }
+        _ => next(),
+    }
+}
+
+/// Ekranın açılıp kapandığı haberi mi, ve açık mı?
+fn screen_state(wparam: WPARAM, lparam: LPARAM) -> Option<bool> {
+    if wparam.0 as u32 != PBT_POWERSETTINGCHANGE || lparam.0 == 0 {
+        return None;
+    }
+    // Windows'un verdiği yapı mesaj boyunca geçerli.
+    let setting = unsafe { &*(lparam.0 as *const POWERBROADCAST_SETTING) };
+    // 0 kapalı, 1 açık, 2 kısık.
+    (setting.PowerSetting == GUID_CONSOLE_DISPLAY_STATE).then(|| setting.Data[0] != 0)
+}
+
+pub fn primary_monitor() -> Option<(Rect, u32)> {
+    unsafe {
+        let monitor = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+            return None;
+        }
+        let (mut x, mut y) = (96, 96);
+        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y);
+        Some((from_win(info.rcMonitor), y))
+    }
+}
+
+fn to_win(r: Rect) -> RECT {
+    RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
+fn from_win(r: RECT) -> Rect {
+    Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}

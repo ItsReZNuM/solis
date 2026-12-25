@@ -1,0 +1,143 @@
+//! HTTPS istekleri, Windows'un kendi ağ katmanıyla (WinHTTP). Her istek doğrudan
+//! servisin kendisine gider, arada bize ait bir sunucu yoktur.
+//!
+//! WinRT'nin HttpClient'ı bazı sunucularda geçerli sertifikayı 0x80072F8F ile
+//! reddediyor, WinHTTP aynı sunucuyla sorunsuz.
+
+use std::ffi::c_void;
+use std::thread;
+use std::time::Duration;
+
+use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG};
+use windows::Win32::Networking::WinHttp::*;
+use windows::core::{Error, HSTRING, PCWSTR, Result, w};
+
+/// Beklenmedik büyüklükte bir cevap belleği doldurmasın.
+const LIMIT: usize = 4 << 20;
+
+struct Handle(*mut c_void);
+
+impl Handle {
+    fn new(raw: *mut c_void) -> Result<Self> {
+        if raw.is_null() { Err(Error::from_thread()) } else { Ok(Self(raw)) }
+    }
+}
+
+impl Drop for Handle {
+    fn drop(&mut self) {
+        let _ = unsafe { WinHttpCloseHandle(self.0) };
+    }
+}
+
+/// Bekletir, ayrı iş parçacığından çağrılmalı.
+pub fn get(host: &str, path: &str) -> std::result::Result<String, String> {
+    // Uykudan uyanınca ağın gelmesi birkaç saniye sürebiliyor.
+    try_get(host, path).or_else(|_| {
+        thread::sleep(Duration::from_secs(2));
+        try_get(host, path)
+    })
+}
+
+fn try_get(host: &str, path: &str) -> std::result::Result<String, String> {
+    let (status, body) = Call { host, path, ..Default::default() }.send()?;
+    if status != 200 {
+        return Err(format!("{host} {status} döndürdü"));
+    }
+    Ok(body)
+}
+
+#[derive(Default)]
+pub struct Call<'a> {
+    pub host: &'a str,
+    pub path: &'a str,
+    pub headers: &'a [(&'a str, &'a str)],
+    /// Varsa POST olur.
+    pub body: Option<&'a str>,
+    /// Yapay zekânın cevabı gibi uzun süren işler.
+    pub patient: bool,
+    /// Adresin kendisi gizli: başka bir adrese yönlendirilmez.
+    pub private: bool,
+    /// Büyük takvim dosyaları gibi uzun cevaplar.
+    pub large: bool,
+}
+
+impl Call<'_> {
+    /// Durum kodu ve cevap. Bekletir, ayrı iş parçacığından çağrılmalı.
+    pub fn send(&self) -> std::result::Result<(u32, String), String> {
+        let (status, body) = request(self).map_err(|e| format!("{} ({:#x})", e.message(), e.code().0))?;
+        Ok((status, String::from_utf8_lossy(&body).into_owned()))
+    }
+}
+
+fn request(call: &Call) -> Result<(u32, Vec<u8>)> {
+    // Satır sonu taşıyan bir anahtar başlıkların arasına başka başlık sokamasın.
+    if call.headers.iter().any(|(_, value)| value.contains(['\r', '\n'])) {
+        return Err(E_INVALIDARG.into());
+    }
+    unsafe {
+        let session = Handle::new(WinHttpOpen(
+            w!("Solis"),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            PCWSTR::null(),
+            PCWSTR::null(),
+            0,
+        ))?;
+        WinHttpSetTimeouts(session.0, 5000, 5000, 8000, if call.patient { 180_000 } else { 8000 })?;
+        let connection = Handle::new(WinHttpConnect(session.0, &HSTRING::from(call.host), INTERNET_DEFAULT_HTTPS_PORT, 0))?;
+        let request = Handle::new(WinHttpOpenRequest(
+            connection.0,
+            if call.body.is_some() { w!("POST") } else { w!("GET") },
+            &HSTRING::from(call.path),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            std::ptr::null(),
+            WINHTTP_FLAG_SECURE,
+        ))?;
+        // Anahtar taşıyan istek başka bir adrese yönlendirilmesin.
+        if call.private || !call.headers.is_empty() {
+            WinHttpSetOption(Some(request.0), WINHTTP_OPTION_REDIRECT_POLICY, Some(&WINHTTP_OPTION_REDIRECT_POLICY_NEVER.to_ne_bytes()))?;
+        }
+        if !call.headers.is_empty() {
+            let lines: String = call.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
+            let wide: Vec<u16> = lines.encode_utf16().collect();
+            WinHttpAddRequestHeaders(request.0, &wide, WINHTTP_ADDREQ_FLAG_ADD)?;
+        }
+        let body = call.body.unwrap_or_default().as_bytes();
+        let sent = (!body.is_empty()).then_some(body.as_ptr().cast::<c_void>());
+        WinHttpSendRequest(request.0, None, sent, body.len() as u32, body.len() as u32, 0)?;
+        WinHttpReceiveResponse(request.0, std::ptr::null_mut())?;
+
+        let (mut status, mut size) = (0u32, 4u32);
+        WinHttpQueryHeaders(
+            request.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            PCWSTR::null(),
+            Some((&raw mut status).cast()),
+            &mut size,
+            std::ptr::null_mut(),
+        )?;
+        let mut body = Vec::new();
+        let mut chunk = [0u8; 16 * 1024];
+        let limit = if call.large { LIMIT * 8 } else { LIMIT };
+        loop {
+            let mut read = 0;
+            WinHttpReadData(request.0, chunk.as_mut_ptr().cast(), chunk.len() as u32, &mut read)?;
+            if read == 0 {
+                break;
+            }
+            body.extend_from_slice(&chunk[..read as usize]);
+            // Yarım cevap tammış gibi gösterilmesin.
+            if body.len() > limit {
+                return Err(Error::new(E_FAIL, "Cevap çok büyük"));
+            }
+        }
+        Ok((status, body))
+    }
+}
+
+/// Adresin içine konacak yazı.
+pub fn encode(text: &str) -> String {
+    text.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect()
+}

@@ -1,0 +1,1427 @@
+//! Sade widget'ların içeriği ve tıklanınca yaptıkları. Yalnızca barda duran
+//! widget'lar için çalışır; barda olmayanın zamanlayıcısı da kurulmaz.
+
+use std::cell::{Cell, Ref, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+use std::{fs, io};
+
+use serde::{Deserialize, Serialize};
+use slint::{Global, Image, Model, ModelRc, Timer, TimerMode, VecModel};
+use windows::Win32::Foundation::RECT;
+use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC};
+use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
+use windows::Win32::System::SystemInformation::GetLocalTime;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::Shell::{SHQUERYRBINFO, SHQueryRecycleBinW};
+use windows::core::{PCWSTR, w};
+
+use crate::almanac::{self, CITIES};
+use crate::audio::Device;
+use crate::calendar::Date;
+use crate::cards::{self, clock as hm};
+use crate::catalog;
+use crate::countdown::Countdown;
+use crate::finance::{self, Asset, Range};
+use crate::meters;
+use crate::services::Service;
+use crate::weather::Forecast;
+use crate::widgets::{Card, Kind};
+use crate::trayhost::Click;
+use crate::{App, Data, Tile, clipboard, icon, keys, launch, menu, quick, recent, system, tray, trayhost, with_app};
+
+const HISTORY: usize = 24;
+const FLASH: Duration = Duration::from_secs(2);
+const MINUTE: Duration = Duration::from_secs(60);
+/// Klavye ve fareye bu kadar dakika dokunulmazsa ara verilmiş sayılır.
+const AWAY: u32 = 5;
+const DAY: i64 = 1440;
+
+/// Her gün işaretlenen bir alışkanlık.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Habit {
+    pub name: String,
+    /// Tamamlandığı günler, eskiden yeniye.
+    #[serde(default)]
+    pub days: Vec<String>,
+}
+
+impl Habit {
+    pub fn done(&self, day: Date) -> bool {
+        self.days.contains(&day.iso())
+    }
+
+    pub fn toggle(&mut self, day: Date) {
+        if self.done(day) {
+            self.days.retain(|d| *d != day.iso());
+        } else {
+            self.days.push(day.iso());
+        }
+    }
+
+    /// Bugün daha işaretlenmediyse dünkü seri bozulmuş sayılmaz.
+    pub fn streak(&self, today: Date) -> usize {
+        let from: i64 = if self.done(today) { 0 } else { 1 };
+        (from..).take_while(|back| self.done(today.add_days(-back))).count()
+    }
+}
+
+/// Bilgisayar kapansa da kalan sayılar.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Saved {
+    pub city: usize,
+    pub counter: i64,
+    pub water: u32,
+    pub water_day: String,
+    /// Hisse widget'ında gezilenler. Yahoo Finance simgeleri, dosyadan değiştirilebilir.
+    pub stocks: Vec<String>,
+    pub stock: usize,
+    /// Gece yarısından beri dakika.
+    pub alarm: u32,
+    /// Kurulduysa çalacağı an: 1970'ten beri yerel dakika.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alarm_at: Option<i64>,
+    pub work_end: u32,
+    pub break_after: u32,
+    /// Alarm çaldıktan sonra ertesi güne yeniden kurulsun mu?
+    pub alarm_daily: bool,
+    /// Zamanlayıcının seçili dakikası.
+    pub timer: u32,
+    /// Pomodoro'nun çalışma ve mola dakikaları.
+    pub work: u32,
+    pub rest: u32,
+    /// Pomodoro'nun sıradaki bölümü kendiliğinden başlasın mı?
+    pub flow: bool,
+    pub water_goal: u32,
+    pub counter_step: i64,
+    pub screen_minutes: u32,
+    pub screen_day: String,
+    pub habits: Vec<Habit>,
+    /// Yapay zekâların seçili modelleri.
+    pub models: BTreeMap<String, String>,
+}
+
+impl Default for Saved {
+    fn default() -> Self {
+        let stocks = ["THYAO.IS", "ASELS.IS", "GARAN.IS", "KCHOL.IS", "TUPRS.IS", "AAPL", "MSFT", "NVDA", "GOOGL", "TSLA"];
+        Self {
+            city: 0,
+            counter: 0,
+            water: 0,
+            water_day: String::new(),
+            stocks: stocks.map(str::to_owned).to_vec(),
+            stock: 0,
+            alarm: 450,
+            alarm_at: None,
+            work_end: 1080,
+            break_after: 50,
+            alarm_daily: false,
+            timer: 5,
+            work: 25,
+            rest: 5,
+            flow: false,
+            water_goal: 8,
+            counter_step: 1,
+            screen_minutes: 0,
+            screen_day: String::new(),
+            habits: vec![],
+            models: BTreeMap::new(),
+        }
+    }
+}
+
+/// Alarmın bir sonraki çalacağı an.
+fn next_alarm(now: i64, alarm: u32) -> i64 {
+    let today = now - now.rem_euclid(DAY) + alarm as i64;
+    if today > now { today } else { today + DAY }
+}
+
+/// Kullanıcının klavye veya fareye son dokunuşundan beri geçen dakika.
+fn idle_minutes() -> u32 {
+    use windows::Win32::System::SystemInformation::GetTickCount;
+    let mut info = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, ..Default::default() };
+    unsafe {
+        let _ = GetLastInputInfo(&mut info);
+        GetTickCount().wrapping_sub(info.dwTime) / 60_000
+    }
+}
+
+#[derive(Clone, Copy, Default)]
+struct Stopwatch {
+    before: Duration,
+    since: Option<Instant>,
+}
+
+impl Stopwatch {
+    fn elapsed(&self, now: Instant) -> Duration {
+        self.before + self.since.map_or(Duration::ZERO, |at| now.duration_since(at))
+    }
+}
+
+pub struct Tiles {
+    model: Rc<VecModel<Tile>>,
+    history: Rc<VecModel<f32>>,
+    /// Okun arkasındaki ızgarada görünenler.
+    tray_rows: RefCell<Vec<tray::Row>>,
+    tray_known: RefCell<Vec<tray::Entry>>,
+    tray_live: RefCell<Vec<trayhost::Live>>,
+    tray_click: Cell<Option<(usize, Instant)>>,
+    file: PathBuf,
+    note_file: PathBuf,
+    saved: RefCell<Saved>,
+    /// Dosyanın son bilinen hali: elle değiştirildiği buradan anlaşılır.
+    on_disk: RefCell<String>,
+    /// Dosya açılışta okunamadı: okunana kadar üstüne yazılmaz.
+    locked: Cell<bool>,
+    stopwatch: Cell<Stopwatch>,
+    pomodoro: Cell<Option<Countdown>>,
+    resting: Cell<bool>,
+    /// En son yenilendiğinde barda olanlar.
+    shown: RefCell<Vec<Kind>>,
+    /// Farenin üstünde durduğu widget'ın ortası.
+    pub center: Cell<f32>,
+    /// Haber widget'larında kaçıncı başlık gösteriliyor?
+    stories: RefCell<HashMap<usize, usize>>,
+    /// Ara vermeden geçen dakikalar.
+    busy: Cell<u32>,
+    last_minute: Cell<i64>,
+    second_timer: Timer,
+    flash_timer: Timer,
+}
+
+fn tile(glyph: &str, text: impl Into<slint::SharedString>) -> Tile {
+    Tile { glyph: glyph.into(), text: text.into(), ..Default::default() }
+}
+
+fn ring(value: f32, text: String) -> Tile {
+    Tile { value, text: text.into(), ..Default::default() }
+}
+
+fn percent(value: i32) -> Tile {
+    Tile { warn: value >= 90, chars: 4, ..ring(value as f32 / 100.0, format!("%{value}")) }
+}
+
+const WEATHER: &[Kind] = &[
+    Kind::Weather,
+    Kind::Tomorrow,
+    Kind::Hourly,
+    Kind::Rain,
+    Kind::Wind,
+    Kind::Humidity,
+    Kind::Uv,
+    Kind::Sun,
+    Kind::Air,
+];
+
+const QUOTES: [Kind; 8] =
+    [Kind::Dollar, Kind::Euro, Kind::Sterling, Kind::Gold, Kind::Bitcoin, Kind::Ethereum, Kind::Bist, Kind::Stock];
+
+const STORIES: [Kind; 7] =
+    [Kind::Headlines, Kind::WorldNews, Kind::Economy, Kind::Tech, Kind::Sport, Kind::Health, Kind::Culture];
+
+impl Tiles {
+    pub fn new(dir: &std::path::Path) -> Self {
+        let file = dir.join("widgets.toml");
+        let read = crate::config::read_at_start(&file);
+        let locked = read.as_ref().is_err_and(|e| {
+            crate::log(&format!("widget kayıtları açılamadı, yeniden denenecek: {e}"));
+            true
+        });
+        let on_disk = read.ok().flatten().unwrap_or_default();
+        let saved = toml::from_str(&on_disk).unwrap_or_else(|e| {
+            crate::log(&format!("widget kayıtları okunamadı: {e}"));
+            crate::config::set_aside(&file);
+            Saved::default()
+        });
+        let tiles: Vec<Tile> = Kind::ALL.iter().map(|k| tile(k.info().glyph, "")).collect();
+        let tiles = Self {
+            model: Rc::new(tiles.into()),
+            history: Rc::new(vec![0.0; HISTORY].into()),
+            tray_rows: RefCell::default(),
+            tray_known: RefCell::default(),
+            tray_live: RefCell::default(),
+            tray_click: Cell::default(),
+            file,
+            note_file: dir.join("not.txt"),
+            saved: RefCell::new(saved),
+            on_disk: RefCell::new(on_disk),
+            locked: Cell::new(locked),
+            stopwatch: Cell::default(),
+            pomodoro: Cell::default(),
+            resting: Cell::default(),
+            shown: RefCell::default(),
+            center: Cell::default(),
+            stories: RefCell::default(),
+            busy: Cell::default(),
+            last_minute: Cell::default(),
+            second_timer: Timer::default(),
+            flash_timer: Timer::default(),
+        };
+        for ai in [Kind::Claude, Kind::ChatGpt, Kind::Gemini, Kind::DeepSeek] {
+            let info = ai.info();
+            tiles.set(ai, tile(info.glyph, info.title));
+        }
+        tiles.set(Kind::Dice, tile("\u{F158}", "Zar at"));
+        tiles.set(Kind::Coin, tile("\u{E8C7}", "Yazı tura"));
+        tiles.set(Kind::Decide, tile("\u{E897}", "Karar ver"));
+        tiles
+    }
+
+    pub fn connect(&self, data: &Data) {
+        data.set_tiles(ModelRc::from(self.model.clone()));
+        data.set_cpu_history(ModelRc::from(self.history.clone()));
+        data.on_tile_clicked(|row| {
+            with_app(|app| app.tiles.clicked(app, Kind::ALL[row as usize]));
+        });
+        data.on_tile_pressed(|row| {
+            with_app(|app| app.tiles.pressed(app, Kind::ALL[row as usize]));
+        });
+        data.on_tile_scrolled(|row, by| {
+            with_app(|app| app.tiles.scrolled(app, Kind::ALL[row as usize], by));
+        });
+        data.on_tile_hovered(|row, center| {
+            with_app(|app| app.tile_hovered(usize::try_from(row).ok().map(|row| Kind::ALL[row]), center));
+        });
+    }
+
+    fn set(&self, kind: Kind, tile: Tile) {
+        let row = kind as usize;
+        if self.model.row_data(row).as_ref() != Some(&tile) {
+            self.model.set_row_data(row, tile);
+        }
+    }
+
+    /// Birkaç değerli görünüşler. Diziler aynıysa hiçbir şey baştan çizilmez.
+    fn set_row(&self, kind: Kind, tile: Tile, values: Vec<f32>, names: Vec<slint::SharedString>) {
+        let same = self.model.row_data(kind as usize).is_some_and(|old| old.more.iter().eq(values.iter().copied()) && old.names.iter().eq(names.iter().cloned()));
+        if !same {
+            self.set(kind, Tile { more: ModelRc::new(VecModel::from(values)), names: ModelRc::new(VecModel::from(names)), ..tile });
+        }
+    }
+
+    fn shows(&self, app: &App, kinds: &[Kind]) -> bool {
+        kinds.iter().any(|kind| app.board.shows(*kind))
+    }
+
+    /// Bardaki widget'lar veya barın görünürlüğü değişince çağrılır.
+    pub fn sync(&self, app: &App) {
+        let shown: Vec<Kind> = Kind::ALL.iter().copied().filter(|k| app.board.shows(*k)).collect();
+        if *self.shown.borrow() != shown {
+            let changed = |kind: Kind| shown.contains(&kind) != self.shown.borrow().contains(&kind);
+            let (tray_changed, copied_changed) = (changed(Kind::Tray), changed(Kind::Copied));
+            self.shown.replace(shown);
+            self.minute(app);
+            self.levels_changed(app);
+            self.network_changed(app);
+            self.todos_changed(app);
+            self.timer_changed(app);
+            self.clipboard_changed(app);
+            self.windows_changed(app);
+            self.update_note();
+            app.island.show_weather(app);
+            if tray_changed {
+                self.sync_tray(app);
+            }
+            if copied_changed {
+                app.bar.watch_clipboard(app.board.shows(Kind::Copied));
+            }
+        }
+        app.facts.sync(app);
+        self.second(app);
+    }
+
+    /// Her dakika başında.
+    pub fn minute(&self, app: &App) {
+        let now = unsafe { GetLocalTime() };
+        let today = Date::today();
+        let clock = system::clock();
+        self.set(Kind::Clock, Tile { sub: clock.date.into(), ..tile("", clock.time) });
+        self.set(Kind::Date, Tile { sub: today.format("ddd").to_uppercase().into(), ..tile("", today.day.to_string()) });
+        self.set(Kind::Week, Tile { sub: "hafta".into(), ..tile("", format!("{}.", almanac::week(today))) });
+        let passed = (now.wHour as f32 * 60.0 + now.wMinute as f32) / 1440.0;
+        self.set(Kind::Day, Tile { sub: "gün".into(), ..ring(passed, format!("%{:.0}", (passed * 100.0).floor())) });
+        let year = almanac::year_progress(today);
+        self.set(Kind::Year, Tile { sub: today.year.to_string().into(), ..ring(year, format!("%{:.0}", (year * 100.0).floor())) });
+        self.set(Kind::NewYear, Tile { sub: "yılbaşına".into(), ..tile("\u{E7C1}", format!("{} gün", almanac::days_to_new_year(today))) });
+        let phase = almanac::moon(today);
+        self.set(Kind::Moon, ring(phase, almanac::moon_name(phase).into()));
+        self.set(Kind::Greeting, tile("", almanac::greeting(now.wHour as u32)));
+        self.set(Kind::Uptime, tile("\u{E7E8}", almanac::duration(meters::uptime_minutes())));
+        self.update_city();
+        let digits = [now.wHour / 10, now.wHour % 10, now.wMinute / 10, now.wMinute % 10];
+        let names: Vec<slint::SharedString> = digits.iter().map(|d| d.to_string().into()).collect();
+        self.set_row(Kind::Flip, Tile::default(), vec![], names);
+        let lights = digits.iter().flat_map(|d| [8, 4, 2, 1].map(|bit| if d & bit != 0 { 1.0 } else { 0.0 })).collect();
+        self.set_row(Kind::Binary, Tile::default(), lights, vec![]);
+        self.set(Kind::Words, tile("", almanac::in_words(now.wHour as u32, now.wMinute as u32)));
+        let utc = unsafe { windows::Win32::System::SystemInformation::GetSystemTime() };
+        self.set(Kind::Utc, Tile { sub: "UTC".into(), ..tile("", format!("{:02}:{:02}", utc.wHour, utc.wMinute)) });
+        let stamp = local_minutes();
+        if self.last_minute.replace(stamp) != stamp {
+            self.count_minute(app);
+        }
+        if self.locked.get() {
+            self.reload(app);
+        }
+        self.check_alarm(app, stamp);
+        self.update_agenda(app);
+        // Kimse bakmıyorken ne ölçülür ne de internete sorulur; uyanınca bu işlev bir kez daha çalışır.
+        if !app.bar.is_asleep() {
+            self.update_feeds(app);
+            app.facts.minute(app);
+            app.cards.refresh(app);
+            if self.shows(app, &[Kind::Recycle]) {
+                self.update_recycle();
+            }
+            let sky = [Card::Weather, Card::Hourly, Card::Sun, Card::Air];
+            if self.shows(app, WEATHER) || app.board.panel().0.iter().any(|card| sky.contains(card)) {
+                app.island.refresh_weather();
+            }
+        }
+        if self.shows(app, &[Kind::Sun]) {
+            app.island.with_forecast(|f| f.map(|f| self.update_sun(f)));
+        }
+        // Mesai geriye sayar, su ve alışkanlıklar gece yarısı sıfırlanır.
+        self.update_saved();
+    }
+
+    /// Saniyede bir, yalnızca saniye gösteren bir şey varken.
+    pub fn second(&self, app: &App) {
+        let now = Instant::now();
+        let time = unsafe { GetLocalTime() };
+        self.set(Kind::Seconds, Tile { chars: 8, ..tile("", format!("{:02}:{:02}:{:02}", time.wHour, time.wMinute, time.wSecond)) });
+
+        let watch = self.stopwatch.get();
+        let elapsed = watch.elapsed(now);
+        let text = crate::countdown::format(Duration::from_secs(elapsed.as_secs()));
+        self.set(Kind::Stopwatch, Tile { on: watch.since.is_some(), chars: text.len() as i32, ..tile("\u{E916}", text) });
+
+        let mut pomodoro = self.pomodoro.get();
+        if pomodoro.is_some_and(|c| c.is_over(now)) {
+            self.resting.set(!self.resting.get());
+            let mut next = Countdown::start(self.phase(), now);
+            // Sıradaki bölüm, istenmediyse kendiliğinden başlamaz.
+            if !self.saved.borrow().flow {
+                next.toggle(now);
+            }
+            pomodoro = Some(next);
+            self.pomodoro.set(pomodoro);
+            chime(app);
+            let (name, detail) = if self.resting.get() { ("Mola zamanı", "Pomodoro bitti") } else { ("Çalışma zamanı", "Mola bitti") };
+            app.notice.show(app, crate::notice::News { glyph: "\u{E7BE}", name: name.into(), detail: detail.into(), hue: 25.0, ..Default::default() });
+        }
+        let shown = pomodoro.unwrap_or_else(|| Countdown::start(self.phase(), now));
+        let running = pomodoro.is_some_and(|c| c.is_running());
+        self.set(Kind::Pomodoro, Tile {
+            sub: if self.resting.get() { "mola" } else if running { "çalış" } else { "pomodoro" }.into(),
+            chars: 5,
+            ..ring(shown.progress(now), shown.text(now))
+        });
+
+        let cards = app.island.visible_cards(app);
+        let face = cards.contains(&Card::Clock);
+        if face {
+            Data::get(app.island.panel()).set_second(time.wSecond as i32);
+        }
+        app.cards.refresh_only(app, &[Card::Pomodoro, Card::Stopwatch]);
+        if running {
+            app.quick.refresh(app);
+        }
+        let asleep = app.bar.is_asleep();
+        let every_second = self.shows(app, &[Kind::Seconds]) || face;
+        let ticking = (every_second
+            || ((self.shows(app, &[Kind::Stopwatch]) || cards.contains(&Card::Stopwatch)) && watch.since.is_some()))
+            && !asleep;
+        // Pomodoro kimse bakmıyorken de bitince haber vermeli, ama arada uyandırmaz.
+        if ticking || running {
+            let next = if asleep {
+                shown.left(now) + Duration::from_millis(5)
+            } else if running && !ticking {
+                shown.next_tick(now)
+            } else if every_second {
+                Duration::from_millis(1005 - time.wMilliseconds.min(999) as u64)
+            } else {
+                Duration::from_millis(1005 - elapsed.subsec_millis() as u64)
+            };
+            self.second_timer.start(TimerMode::SingleShot, next, || {
+                with_app(|app| app.tiles.second(app));
+            });
+        } else {
+            self.second_timer.stop();
+        }
+    }
+
+    fn phase(&self) -> Duration {
+        let saved = self.saved.borrow();
+        MINUTE * if self.resting.get() { saved.rest } else { saved.work }
+    }
+
+    pub fn sampled(&self, app: &App) {
+        let now = app.facts.now();
+        let shown = percent(now.cpu.unwrap_or(0));
+        self.set(Kind::Cpu, Tile { sub: "CPU".into(), ..shown.clone() });
+        self.set(Kind::CpuGraph, shown);
+        if let Some(cpu) = now.cpu.filter(|_| app.board.shows(Kind::CpuGraph)) {
+            let mut history: Vec<f32> = self.history.iter().skip(1).collect();
+            history.push(cpu as f32 / 100.0);
+            self.history.set_vec(history);
+        }
+        self.set(Kind::Ram, Tile { sub: "RAM".into(), ..percent(now.ram) });
+        let speed = |bytes| format!("{}/s", meters::size(bytes));
+        self.set(Kind::Net, Tile { sub: speed(now.up).into(), ..tile("", speed(now.down)) });
+    }
+
+    /// Arka planda okunan bir ölçü geldi.
+    pub fn facts_changed(&self, app: &App) {
+        let now = app.facts.now();
+        self.set(Kind::Gpu, Tile { sub: "GPU".into(), ..percent(now.load.gpu.unwrap_or(0)) });
+        if app.board.shows(Kind::Bars) {
+            let values = [now.cpu, Some(now.ram), now.load.gpu, now.load.disk].map(|v| v.unwrap_or(0) as f32 / 100.0);
+            self.set_row(Kind::Bars, Tile::default(), values.to_vec(), ["CPU", "RAM", "GPU", "DİSK"].map(Into::into).to_vec());
+        }
+        let top = now.processes.first();
+        self.set(Kind::TopApp, Tile {
+            sub: top.map(|p| meters::size(p.bytes as f64)).unwrap_or_default().into(),
+            ..tile("\u{E7B8}", top.map_or("…", |p| p.name.as_str()))
+        });
+        self.set(Kind::Processes, Tile { sub: "işlem".into(), ..tile("\u{E9F5}", now.process_count.to_string()) });
+        if let Some(system) = now.drives.iter().find(|d| d.root == "C:\\").or(now.drives.first()) {
+            let used = 1.0 - system.free as f32 / system.total.max(1) as f32;
+            self.set(Kind::Disk, Tile { sub: "boş".into(), warn: used >= 0.9, ..ring(used, meters::size(system.free as f64)) });
+        }
+        let free: u64 = now.drives.iter().map(|d| d.free).sum();
+        self.set(Kind::Drives, Tile { sub: format!("{} disk", now.drives.len()).into(), ..tile("\u{EDA2}", meters::size(free as f64)) });
+        let (text, warn) = match now.ping {
+            None => ("…".to_owned(), false),
+            Some(None) => ("Cevap yok".to_owned(), true),
+            Some(Some(ms)) => (format!("{ms} ms"), ms >= 150),
+        };
+        self.set(Kind::Ping, Tile { warn, chars: 5, ..tile("\u{E701}", text) });
+        self.set(Kind::LocalIp, tile("\u{E968}", now.adapter.as_ref().map_or("Bağlı değil", |a| a.address.as_str())));
+        self.set(Kind::RecentFile, tile("\u{E81C}", now.opened.first().map_or("Dosya yok", |f| f.name.as_str())));
+        let latest = now.downloads.first();
+        self.set(Kind::LatestDownload, Tile {
+            sub: latest.map(|f| recent::ago(f.changed)).unwrap_or_default().into(),
+            ..tile("\u{E896}", latest.map_or("Dosya yok", |f| f.name.as_str()))
+        });
+    }
+
+    /// Bağlı Bluetooth cihazları veya şarjları değişti.
+    pub fn devices_changed(&self, app: &App) {
+        let devices = app.bluetooth.devices();
+        let shown = devices.iter().find(|d| d.connected && d.battery.is_some()).or(devices.iter().find(|d| d.connected));
+        self.set(Kind::Headset, match shown {
+            Some(d) => Tile {
+                warn: d.battery.is_some_and(|b| b <= 20),
+                sub: d.name.as_str().into(),
+                ..tile(d.glyph(), d.battery.map_or("Bağlı".into(), |b| format!("%{b}")))
+            },
+            None => Tile { sub: if devices.is_empty() { "Cihaz yok" } else { "Bağlı değil" }.into(), ..tile("\u{E7F6}", "") },
+        });
+    }
+
+    /// Fiyat veya haber geldi.
+    pub fn feeds_changed(&self, app: &App) {
+        for kind in QUOTES.into_iter().filter(|k| app.board.shows(*k)) {
+            let Some(asset) = self.asset_of(kind) else { continue };
+            let quote = app.feeds.quote(&asset, Range::Day);
+            self.set(kind, match quote {
+                Some(q) => Tile {
+                    sub: asset.short().into(),
+                    on: true,
+                    warn: q.change < 0.0,
+                    glyph: finance::percent(q.change).into(),
+                    path: finance::chart(&q.points, 100.0, 40.0).0.into(),
+                    ..tile("", asset.format(q.price))
+                },
+                None => Tile { sub: asset.short().into(), ..tile("", "…") },
+            });
+        }
+        for kind in STORIES.into_iter().filter(|k| app.board.shows(*k)) {
+            let Some(topic) = cards::topic_of(kind) else { continue };
+            let items = app.feeds.news(topic);
+            let missing = if app.feeds.failed(topic) { "Habere ulaşılamadı" } else { "Yükleniyor…" };
+            let at = self.stories.borrow().get(&(kind as usize)).copied().unwrap_or(0);
+            let title = items.get(at % items.len().max(1)).map_or(missing, |item| item.title.as_str());
+            self.set(kind, tile(kind.info().glyph, title));
+        }
+        for service in Service::ALL.into_iter().filter(|s| app.board.shows(s.kind())) {
+            let mark = service.kind().info().glyph;
+            self.set(service.kind(), match (app.feeds.is_linked(service), app.feeds.report(service)) {
+                (false, _) => Tile { sub: "Bağla".into(), ..tile(mark, "") },
+                (_, Some(report)) => tile(mark, report.badge),
+                (_, None) if app.feeds.problem(service).is_some() => Tile { warn: true, ..tile(mark, "!") },
+                _ => tile(mark, "…"),
+            });
+        }
+        if app.board.shows(Kind::Limits) {
+            let limits = app.feeds.limits().map(|l| l.0).unwrap_or_default();
+            // Dolmaya en yakın olan gösterilir.
+            let most = limits.iter().max_by(|a, b| a.used.total_cmp(&b.used));
+            self.set(Kind::Limits, match most {
+                Some(limit) => Tile {
+                    sub: limit.name.split(',').next().unwrap_or_default().into(),
+                    warn: limit.used >= 0.9,
+                    chars: 4,
+                    ..ring(limit.used, format!("%{:.0}", limit.used * 100.0))
+                },
+                None => ring(0.0, "Limitler".into()),
+            });
+        }
+    }
+
+    /// Bardaki fiyat ve haberler eskidiyse yenilerini ister.
+    fn update_feeds(&self, app: &App) {
+        for asset in QUOTES.into_iter().filter(|k| app.board.shows(*k)).filter_map(|k| self.asset_of(k)) {
+            app.feeds.want_quote(&asset, Range::Day);
+        }
+        for topic in STORIES.into_iter().filter(|k| app.board.shows(*k)).filter_map(cards::topic_of) {
+            app.feeds.want_news(topic);
+        }
+        for service in Service::ALL.into_iter().filter(|s| app.board.shows(s.kind())) {
+            app.feeds.want_report(service);
+        }
+        self.feeds_changed(app);
+    }
+
+    pub fn asset_of(&self, kind: Kind) -> Option<Asset> {
+        Some(match kind {
+            Kind::Dollar => Asset::Dollar,
+            Kind::Euro => Asset::Euro,
+            Kind::Sterling => Asset::Sterling,
+            Kind::Gold => Asset::Gold,
+            Kind::Bitcoin => Asset::Bitcoin,
+            Kind::Ethereum => Asset::Ethereum,
+            Kind::Bist => Asset::Bist,
+            Kind::Stock => {
+                let saved = self.saved.borrow();
+                Asset::Stock(saved.stocks.get(saved.stock % saved.stocks.len().max(1))?.clone())
+            }
+            _ => return None,
+        })
+    }
+
+    /// Grafik kartında gezilebilenler.
+    pub fn assets(&self) -> Vec<Asset> {
+        Asset::MARKET.into_iter().chain(self.saved.borrow().stocks.iter().cloned().map(Asset::Stock)).collect()
+    }
+
+    /// Kopyalanan yazı yalnızca bu widget bardayken okunur ve bellekte kalır.
+    pub fn clipboard_changed(&self, app: &App) {
+        if app.board.shows(Kind::Copied) {
+            let text = clipboard::text(4096).unwrap_or_default();
+            let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect();
+            let shown = if line.is_empty() {
+                "Yazı yok".into()
+            } else if clipboard::looks_secret(&text) {
+                "Gizli yazı".into()
+            } else {
+                line
+            };
+            self.set(Kind::Copied, tile("\u{E8C8}", shown));
+        }
+    }
+
+    pub fn windows_changed(&self, app: &App) {
+        self.set(Kind::WindowCount, tile("\u{E737}", app.apps.open_count().to_string()));
+    }
+
+    /// Mola ve ekran süresi: bilgisayar başında geçen dakikalar.
+    fn count_minute(&self, app: &App) {
+        if !self.shows(app, &[Kind::Break, Kind::ScreenTime]) && !app.board.panel().0.contains(&Card::Break) {
+            return;
+        }
+        self.start_day();
+        let away = idle_minutes() >= AWAY;
+        // Ekran kilitliyken geçen süre sayılmaz; oyun ve film sayılır.
+        if !away && app.bar.is_away() {
+            return;
+        }
+        self.busy.set(if away { 0 } else { self.busy.get() + 1 });
+        if !away {
+            let mut saved = self.saved.borrow_mut();
+            saved.screen_minutes += 1;
+            // Her dakika diske yazılmaz.
+            if saved.screen_minutes.is_multiple_of(5) {
+                drop(saved);
+                self.save();
+            }
+        }
+        let limit = self.saved.borrow().break_after;
+        if self.busy.get() == limit && (app.board.shows(Kind::Break) || app.board.panel().0.contains(&Card::Break)) {
+            chime(app);
+            app.notice.show(app, crate::notice::News {
+                glyph: "\u{EC32}",
+                name: "Biraz ara ver".into(),
+                detail: format!("{limit} dakikadır aralıksız çalışıyorsun"),
+                hue: 165.0,
+                ..Default::default()
+            });
+        }
+    }
+
+    fn check_alarm(&self, app: &App, now: i64) {
+        let Some(at) = self.saved.borrow().alarm_at else { return };
+        if now < at {
+            return;
+        }
+        self.change_saved(|s| s.alarm_at = s.alarm_daily.then(|| next_alarm(now, s.alarm)));
+        // Bilgisayar o saatte kapalıysa saatler sonra çalmasın.
+        if now - at <= 30 {
+            let time = hm(self.saved.borrow().alarm);
+            app.island.ring();
+            app.notice.show(app, crate::notice::News {
+                glyph: "\u{EA8F}",
+                name: time,
+                detail: "Alarm".into(),
+                hue: 25.0,
+                action: Some(("Kapat", |app| app.island.stop_ringing())),
+                stay: true,
+                ..Default::default()
+            });
+        }
+    }
+
+    /// Kalan oran, yazı, çalışıyor mu, molada mı.
+    pub fn pomodoro_state(&self) -> (f32, String, bool, bool) {
+        let now = Instant::now();
+        let shown = self.pomodoro.get().unwrap_or_else(|| Countdown::start(self.phase(), now));
+        let running = self.pomodoro.get().is_some_and(|c| c.is_running());
+        (shown.progress(now), shown.text(now), running, self.resting.get())
+    }
+
+    pub fn toggle_pomodoro(&self, app: &App) {
+        let now = Instant::now();
+        self.pomodoro.set(Some(match self.pomodoro.get() {
+            Some(mut countdown) => {
+                countdown.toggle(now);
+                countdown
+            }
+            None => Countdown::start(self.phase(), now),
+        }));
+        self.second(app);
+        app.quick.refresh(app);
+    }
+
+    pub fn reset_pomodoro(&self, app: &App) {
+        self.pomodoro.set(None);
+        self.resting.set(false);
+        self.second(app);
+        app.quick.refresh(app);
+    }
+
+    /// Süresi değişen bölüm sürüyorsa geçen kısmı korunur.
+    pub fn change_pomodoro(&self, app: &App, change: impl FnOnce(&mut Saved)) {
+        self.change_saved(change);
+        let now = Instant::now();
+        self.pomodoro.set(self.pomodoro.get().map(|mut countdown| {
+            countdown.resize(self.phase(), now);
+            countdown
+        }));
+        self.second(app);
+        app.quick.refresh(app);
+    }
+
+    /// Kronometrenin yazısı ve çalışıp çalışmadığı.
+    pub fn stopwatch_state(&self) -> (String, bool) {
+        let watch = self.stopwatch.get();
+        (crate::countdown::format(Duration::from_secs(watch.elapsed(Instant::now()).as_secs())), watch.since.is_some())
+    }
+
+    pub fn toggle_stopwatch(&self, app: &App) {
+        let (watch, now) = (self.stopwatch.get(), Instant::now());
+        self.stopwatch.set(match watch.since {
+            Some(_) => Stopwatch { before: watch.elapsed(now), since: None },
+            None => Stopwatch { since: Some(now), ..watch },
+        });
+        self.second(app);
+    }
+
+    pub fn toggle_alarm(&self) {
+        let now = local_minutes();
+        self.change_saved(|s| s.alarm_at = if s.alarm_at.is_some() { None } else { Some(next_alarm(now, s.alarm)) });
+    }
+
+    /// Saat değişince kurulu alarm da yeni saate geçer.
+    pub fn move_alarm(&self, by: i32) {
+        let now = local_minutes();
+        self.change_saved(|s| {
+            s.alarm = (s.alarm as i32 + by).rem_euclid(DAY as i32) as u32;
+            s.alarm_at = s.alarm_at.map(|_| next_alarm(now, s.alarm));
+        });
+    }
+
+    /// Aralıksız geçen dakikalar.
+    pub fn busy_minutes(&self) -> u32 {
+        self.busy.get()
+    }
+
+    pub fn took_break(&self) {
+        self.busy.set(0);
+        self.update_saved();
+    }
+
+    pub fn toggle_timer(&self, app: &App) {
+        app.island.toggle_timer(self.saved.borrow().timer);
+    }
+
+    pub fn saved(&self) -> Ref<'_, Saved> {
+        self.saved.borrow()
+    }
+
+    pub fn levels_changed(&self, app: &App) {
+        let show = |v: f32| format!("%{:.0}", v * 100.0);
+        let speaker = app.quick.level(Device::Speaker);
+        let text = if !speaker.present { "Yok".into() } else if speaker.muted { "Sessiz".into() } else { show(speaker.volume) };
+        self.set(Kind::Volume, Tile { chars: 4, ..tile(quick::volume_glyph(speaker), text) });
+        let mic = app.quick.level(Device::Microphone);
+        let (glyph, text) = match mic {
+            m if !m.present => ("\u{F781}", "Yok".to_owned()),
+            m if m.muted => ("\u{F781}", "Kapalı".to_owned()),
+            m => ("\u{E720}", show(m.volume)),
+        };
+        self.set(Kind::Mic, Tile { warn: mic.present && mic.muted, ..tile(glyph, text) });
+        let screen = app.quick.screen();
+        self.set(Kind::Brightness, tile("\u{E706}", screen.map_or("Yok".into(), show)));
+        self.set(Kind::DarkMode, Tile { on: quick::is_dark(), ..tile("\u{E708}", "") });
+    }
+
+    pub fn network_changed(&self, app: &App) {
+        let status = app.quick.status();
+        let name = if status.name.is_empty() { "Bağlantı yok".to_owned() } else { status.name.clone() };
+        // Oturum açılırken ağ bardan sonra gelir; hava durumu dakikayı beklemesin.
+        if status.online && self.shows(app, WEATHER) {
+            app.island.refresh_weather();
+        }
+        self.set(Kind::Connection, Tile { warn: !status.online, ..tile(quick::network_glyph(&status), name) });
+    }
+
+    pub fn editing_changed(&self, editing: bool) {
+        self.set(Kind::Edit, Tile { on: editing, ..tile("\u{E70F}", "") });
+    }
+
+    pub fn todos_changed(&self, app: &App) {
+        let (first, done, total) = app.island.todo_summary();
+        self.set(Kind::Todo, match first {
+            Some(text) => tile("\u{E739}", text),
+            None => Tile { on: true, ..tile("\u{E73A}", if total == 0 { "İş yok" } else { "Hepsi bitti" }) },
+        });
+        self.set(Kind::TodoCount, ring(done as f32 / total.max(1) as f32, format!("{done}/{total}")));
+        let (today, near) = app.island.todo_days();
+        self.set(Kind::Today, Tile { sub: "bugün".into(), ..tile("\u{E8BF}", today.to_string()) });
+        self.set(Kind::Deadline, match near {
+            Some((text, days)) => Tile {
+                warn: days <= 0,
+                sub: match days {
+                    ..0 => "gecikti".into(),
+                    0 => "bugün".into(),
+                    1 => "yarın".into(),
+                    _ => format!("{days} gün").into(),
+                },
+                ..tile("\u{E823}", text)
+            },
+            None => tile("\u{E823}", "Tarihli iş yok"),
+        });
+        self.update_agenda(app);
+        app.cards.refresh_only(app, &[Card::Agenda]);
+    }
+
+    /// Takvim yaprağı, sıradaki iş ve günün çizelgesi.
+    fn update_agenda(&self, app: &App) {
+        if !app.board.shows(Kind::Agenda) {
+            return;
+        }
+        let today = Date::today();
+        let now = almanac::minute_of_day();
+        let (next, marks) = app.island.with_todos(|todos| {
+            let open: Vec<_> = todos.of_day(today, today).into_iter().map(|i| &todos.items()[i]).filter(|t| !t.done).collect();
+            let of_today = |t: &&&crate::todos::Todo| t.date() == Some(today);
+            // Önce saati gelmemiş ilk iş, yoksa listenin başındaki.
+            let next = open.iter().filter(of_today).find(|t| t.minute().is_some_and(|m| m >= now)).or(open.first());
+            let marks: Vec<f32> = open.iter().filter(of_today).filter_map(|t| Some(t.minute()? as f32 / 1440.0)).collect();
+            (next.map(|t| (t.text.clone(), t.minute().filter(|_| t.date() == Some(today)))), marks)
+        });
+        let (text, when) = match next {
+            Some((text, Some(minute))) if minute >= now => (text, format!("{}, {} sonra", hm(minute), almanac::duration((minute - now) as u64))),
+            Some((text, Some(minute))) => (text, hm(minute)),
+            Some((text, None)) => (text, "bugün".into()),
+            None => ("Bugün boş".into(), today.format("d MMMM")),
+        };
+        let leaf = Tile { sub: today.format("ddd").to_uppercase().into(), value: now as f32 / 1440.0, ..tile("", today.day.to_string()) };
+        let old = self.model.row_data(Kind::Agenda as usize);
+        let same = old.is_some_and(|old| (old.value, &old.text) == (leaf.value, &leaf.text));
+        if same {
+            self.set_row(Kind::Agenda, leaf, marks, vec![text.into(), when.into()]);
+        } else {
+            let names: Vec<slint::SharedString> = vec![text.into(), when.into()];
+            self.set(Kind::Agenda, Tile { more: ModelRc::new(VecModel::from(marks)), names: ModelRc::new(VecModel::from(names)), ..leaf });
+        }
+    }
+
+    /// `missing`: tahmin yoksa yerinde ne yazacağı.
+    pub fn weather_changed(&self, forecast: Option<&Forecast>, missing: &str) {
+        let empty = |kind: Kind| Tile { sub: missing.into(), ..tile(kind.info().glyph, "") };
+        let Some(f) = forecast else {
+            for kind in WEATHER {
+                self.set(*kind, empty(*kind));
+            }
+            return;
+        };
+        let sky = |sky: i32, degrees: String, text: &str| Tile {
+            on: true, value: sky as f32, text: degrees.into(), sub: text.into(), ..Default::default()
+        };
+        self.set(Kind::Weather, sky(f.sky as i32, format!("{}°", f.temperature), f.text));
+        if let Some(day) = f.days.get(1) {
+            self.set(Kind::Tomorrow, sky(day.sky as i32, format!("{}° / {}°", day.high, day.low), "yarın"));
+        }
+        let rain = f.hours.iter().map(|h| h.rain).max().unwrap_or(0);
+        self.set(Kind::Rain, Tile { sub: "yağış".into(), ..ring(rain as f32 / 100.0, format!("%{rain}")) });
+        self.set(Kind::Wind, Tile { sub: format!("km/sa {}", f.wind_from).into(), ..tile("\u{EBE6}", f.wind.to_string()) });
+        self.set(Kind::Humidity, Tile { sub: "nem".into(), ..ring(f.humidity as f32 / 100.0, format!("%{}", f.humidity)) });
+        self.set(Kind::Uv, Tile { sub: cards::uv_name(f.uv).into(), ..tile("\u{E706}", format!("UV {:.0}", f.uv)) });
+        self.update_sun(f);
+        self.set(Kind::Air, match &f.air {
+            Some(air) => Tile { warn: air.index > 60, sub: air.text().into(), ..tile("\u{E9CA}", format!("HKİ {}", air.index)) },
+            None => Tile { sub: "Ölçüm yok".into(), ..tile("\u{E9CA}", "") },
+        });
+    }
+
+    fn update_sun(&self, f: &Forecast) {
+        if !f.sun.is_empty() {
+            let (rising, time) = cards::next_sun(&f.sun, almanac::minute_of_day());
+            let (glyph, sub) = if rising { ("\u{ED39}", "doğuş") } else { ("\u{ED3A}", "batış") };
+            self.set(Kind::Sun, Tile { sub: sub.into(), ..tile(glyph, time) });
+        }
+    }
+
+    /// Adanın sayacı değişti veya başka süre seçildi.
+    pub fn timer_changed(&self, app: &App) {
+        let tile = match app.island.countdown() {
+            Some((_, _, true)) => Tile { warn: true, ..ring(1.0, "Süre doldu".into()) },
+            Some((progress, text, false)) => Tile { chars: text.len() as i32, ..ring(progress, text) },
+            None => Tile { sub: "sayaç".into(), ..ring(0.0, format!("{} dk", self.saved.borrow().timer)) },
+        };
+        self.set(Kind::Timer, tile);
+        app.cards.refresh_only(app, &[Card::Timer]);
+    }
+
+    pub fn update_note(&self) {
+        let text = fs::read_to_string(&self.note_file).unwrap_or_default();
+        let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("Not ekle").to_owned();
+        self.set(Kind::Note, tile("\u{E70B}", line));
+    }
+
+    pub fn note(&self) -> String {
+        fs::read_to_string(&self.note_file).unwrap_or_default().replace("\r\n", "\n")
+    }
+
+    pub fn save_note(&self, text: &str) {
+        if let Err(e) = crate::config::write(&self.note_file, text) {
+            crate::log(&format!("not kaydedilemedi: {e}"));
+        }
+        self.update_note();
+    }
+
+    fn update_city(&self) {
+        if !self.shown.borrow().contains(&Kind::World) {
+            return;
+        }
+        let (city, zone) = CITIES[self.saved.borrow().city % CITIES.len()];
+        let time = almanac::time_in(zone).map_or("--:--".into(), |(h, m)| format!("{h:02}:{m:02}"));
+        self.set(Kind::World, Tile { sub: city.into(), ..tile("", time) });
+    }
+
+    /// Günlük sayılar yeni günde sıfırdan başlar.
+    fn start_day(&self) {
+        let today = Date::today().iso();
+        let mut saved = self.saved.borrow_mut();
+        if saved.water_day != today {
+            (saved.water, saved.water_day) = (0, today.clone());
+        }
+        if saved.screen_day != today {
+            (saved.screen_minutes, saved.screen_day) = (0, today);
+        }
+    }
+
+    fn update_saved(&self) {
+        self.start_day();
+        let saved = self.saved.borrow();
+        self.set(Kind::Water, Tile { on: saved.water >= saved.water_goal, sub: "bardak".into(), ..tile("\u{EB42}", saved.water.to_string()) });
+        self.set(Kind::Counter, tile("\u{E8EF}", saved.counter.to_string()));
+        self.set(Kind::Alarm, Tile { on: saved.alarm_at.is_some(), sub: if saved.alarm_at.is_some() { "kurulu" } else { "kapalı" }.into(), ..tile("\u{EA8F}", hm(saved.alarm)) });
+        let left = saved.work_end as i64 - almanac::minute_of_day() as i64;
+        self.set(Kind::WorkEnd, Tile {
+            sub: format!("{} çıkış", hm(saved.work_end)).into(),
+            ..tile("\u{E821}", if left > 0 { almanac::duration(left as u64) } else { "Mesai bitti".into() })
+        });
+        let (busy, limit) = (self.busy.get(), saved.break_after.max(1));
+        self.set(Kind::Break, Tile { sub: "mola".into(), warn: busy >= limit, ..ring(busy as f32 / limit as f32, format!("{busy}/{limit} dk")) });
+        self.set(Kind::ScreenTime, Tile { sub: "bugün".into(), ..tile("\u{E7F4}", almanac::duration(saved.screen_minutes as u64)) });
+        let day = Date::today();
+        let done = saved.habits.iter().filter(|h| h.done(day)).count();
+        self.set(Kind::Habit, ring(done as f32 / saved.habits.len().max(1) as f32, if saved.habits.is_empty() { "Alışkanlık ekle".into() } else { format!("{done}/{}", saved.habits.len()) }));
+    }
+
+    pub fn change_saved(&self, change: impl FnOnce(&mut Saved)) {
+        self.start_day();
+        change(&mut self.saved.borrow_mut());
+        self.save();
+        self.update_saved();
+        self.update_city();
+    }
+
+    fn save(&self) {
+        // Okunamamış kayıtların üstüne varsayılanlar yazılmasın.
+        if self.locked.get() {
+            return;
+        }
+        let result = toml::to_string(&*self.saved.borrow()).map_err(io::Error::other).and_then(|text| {
+            crate::config::write(&self.file, &text)?;
+            self.on_disk.replace(text);
+            Ok(())
+        });
+        if let Err(e) = result {
+            crate::log(&format!("widget kayıtları yazılamadı: {e}"));
+        }
+    }
+
+    /// Kullanıcı hisse listesini Not Defteri'nde değiştirmiş olabilir.
+    pub fn reload(&self, app: &App) {
+        // Kendi yazdığımız veya yarım kalmış dosya değil.
+        let Ok(text) = crate::config::read(&self.file) else { return };
+        self.locked.set(false);
+        if text == *self.on_disk.borrow() {
+            return;
+        }
+        match toml::from_str::<Saved>(&text) {
+            Ok(saved) => {
+                self.saved.replace(saved);
+                self.on_disk.replace(text);
+                self.update_saved();
+                self.update_city();
+                self.update_feeds(app);
+                app.cards.refresh(app);
+            }
+            Err(e) => {
+                // Bozuk hali bir kez bildirilir. Günlük de bu klasörde, her
+                // satırı buraya yeniden getirir.
+                self.on_disk.replace(text);
+                crate::config::set_aside(&self.file);
+                crate::log(&format!("widget kayıtları okunamadı: {e}"));
+            }
+        }
+    }
+
+    fn update_recycle(&self) {
+        let mut info = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
+        let count = unsafe { SHQueryRecycleBinW(PCWSTR::null(), &mut info) }.map_or(0, |()| info.i64NumItems);
+        self.set(Kind::Recycle, tile("\u{E74D}", if count == 0 { String::new() } else { count.to_string() }));
+    }
+
+    /// Simgesini bize bildirmemiş uygulamalar. Yalnızca ızgara açılırken okunur.
+    fn update_tray(&self) {
+        catalog::worker(|| {
+            let entries = tray::read();
+            crate::on_app(move |app| {
+                app.tiles.tray_known.replace(entries);
+                app.tiles.show_tray(app);
+            });
+        });
+    }
+
+    /// Izgara açıksa yeni haliyle doldurur.
+    fn show_tray(&self, app: &App) {
+        if !app.menu.shows_grid() {
+            return;
+        }
+        let rows = tray::merge(&self.tray_live.borrow(), &self.tray_known.borrow());
+        if *self.tray_rows.borrow() == rows {
+            return;
+        }
+        self.tray_rows.replace(rows);
+        app.menu.refill_grid(self.tray_cells());
+    }
+
+    fn tray_cells(&self) -> Vec<menu::Item> {
+        let live = |row: &tray::Row| matches!(row, tray::Row::Live(_));
+        self.tray_rows.borrow().iter().enumerate().map(|(i, row)| menu::tray_cell(i, row.name(), tray_icon(row), live(row))).collect()
+    }
+
+    /// Ok: simgeleri açar, açıksa kapatır.
+    fn toggle_tray(&self, app: &App) {
+        if app.menu.is_tray() {
+            return app.close_popups();
+        }
+        app.close_popups();
+        self.tray_rows.replace(tray::merge(&self.tray_live.borrow(), &self.tray_known.borrow()));
+        let cells = self.tray_cells();
+        if cells.is_empty() {
+            app.menu.open(app, menu::empty_tray());
+        } else {
+            app.menu.open_grid(app, cells, self.center.get());
+        }
+        app.menu.mark_tray();
+        self.update_tray();
+    }
+
+    /// Tepsi widget'ı bardayken simgelerin sahipleri dinlenir.
+    pub fn sync_tray(&self, app: &App) {
+        if !app.board.shows(Kind::Tray) {
+            trayhost::stop();
+            self.tray_live.borrow_mut().clear();
+            return;
+        }
+        let r = app.bar.rect();
+        trayhost::start(RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, |icons| {
+            crate::on_app(move |app| {
+                app.tiles.tray_live.replace(icons);
+                app.tiles.show_tray(app);
+            });
+        });
+        self.update_tray();
+    }
+
+    pub fn tray_menu(&self, app: &App, row: usize) {
+        match self.tray_row(app, row) {
+            Some(tray::Row::Live(live)) => {
+                app.hide_tooltip();
+                trayhost::click(&live, Click::Right);
+            }
+            Some(tray::Row::Known(entry)) => {
+                let icon = icon::fit(&Image::load_from_data(&entry.icon, None).unwrap_or_default(), icon::APP);
+                app.menu.open(app, crate::menu::tray_items(app, &entry.name, icon, entry.path));
+            }
+            None => {}
+        }
+    }
+
+    /// Uygulaması çökmüş simge tıklanınca listeden düşer.
+    fn tray_row(&self, app: &App, row: usize) -> Option<tray::Row> {
+        let found = self.tray_rows.borrow().get(row).cloned()?;
+        if let tray::Row::Live(live) = &found
+            && !live.alive()
+        {
+            self.tray_live.borrow_mut().retain(trayhost::Live::alive);
+            self.show_tray(app);
+            return None;
+        }
+        Some(found)
+    }
+
+    pub fn tray_clicked(&self, app: &App, row: usize) {
+        app.hide_tooltip();
+        match self.tray_row(app, row) {
+            Some(tray::Row::Live(live)) => {
+                // Bazı uygulamalar yalnızca çift tıklamayla açılır.
+                let limit = Duration::from_millis(unsafe { GetDoubleClickTime() } as u64);
+                let double = self.tray_click.replace(Some((row, Instant::now()))).is_some_and(|(r, at)| r == row && at.elapsed() < limit);
+                if double {
+                    self.tray_click.set(None);
+                }
+                trayhost::click(&live, if double { Click::Double } else { Click::Left });
+            }
+            // Açık penceresi varsa öne gelir. Yoksa program bir daha çalıştırılır;
+            // tepside duran uygulamalar buna kendi penceresini açarak cevap verir.
+            Some(tray::Row::Known(entry)) => match crate::apps::window_of(&entry.path) {
+                Some(hwnd) => crate::popup::focus(hwnd),
+                None if tray::is_host(&entry.path) => app.peek_taskbar(),
+                None => launch(&entry.path),
+            },
+            None => {}
+        }
+    }
+
+    /// Kısa bir cevabı gösterir, sonra eski haline döner.
+    fn flash(&self, kind: Kind, shown: Tile) {
+        let Some(before) = self.model.row_data(kind as usize) else { return };
+        // Arka arkaya tıklanırsa geri dönülecek hal bozulmasın.
+        if self.flash_timer.running() {
+            return;
+        }
+        self.set(kind, shown);
+        self.flash_timer.start(TimerMode::SingleShot, FLASH, move || {
+            with_app(|app| app.tiles.set(kind, before.clone()));
+        });
+    }
+
+    fn clicked(&self, app: &App, kind: Kind) {
+        app.hide_tooltip();
+        match kind {
+            Kind::Start => app.search.toggle(app),
+            Kind::Tray => self.toggle_tray(app),
+            Kind::Status | Kind::QuickPanel | Kind::Brightness => app.quick.toggle(app, self.center.get()),
+            Kind::Edit => app.set_editing(!app.bar.editing.get()),
+            // Çalan sayaç önce susar.
+            Kind::Timer if app.island.countdown().is_some_and(|(.., over)| over) => app.island.cancel_timer(),
+            Kind::TaskManager => launch("taskmgr.exe"),
+            Kind::Battery => launch("ms-settings:powersleep"),
+            Kind::Volume => app.quick.toggle_mute(Device::Speaker),
+            Kind::Mic => app.quick.toggle_mute(Device::Microphone),
+            Kind::DarkMode => {
+                quick::toggle_dark();
+                self.levels_changed(app);
+            }
+            Kind::Music => app.island.toggle_music(),
+            Kind::Desktop | Kind::TaskView | Kind::Notifications => {
+                app.make_way();
+                keys::shortcut(&[VK_LWIN, match kind {
+                    Kind::Desktop => VK_D,
+                    Kind::TaskView => VK_TAB,
+                    _ => VK_N,
+                }]);
+            }
+            // İkisi de seçileni klavyenin olduğu pencereye yazar.
+            Kind::Clipboard | Kind::Copied => {
+                app.close_popups();
+                keys::shortcut(&[VK_LWIN, VK_V]);
+            }
+            Kind::Emoji => {
+                app.close_popups();
+                keys::shortcut(&[VK_LWIN, VK_OEM_PERIOD]);
+            }
+            Kind::Explorer => launch("explorer.exe"),
+            Kind::Downloads => launch("shell:Downloads"),
+            Kind::Documents => launch("shell:Personal"),
+            Kind::Pictures => launch("shell:My Pictures"),
+            Kind::Screenshots => launch("shell:Screenshots"),
+            Kind::WindowCount => app.switcher.open_sticky(app),
+            Kind::Settings => launch("ms-settings:"),
+            Kind::Calculator => launch("calc.exe"),
+            Kind::Recycle => launch("shell:RecycleBinFolder"),
+            Kind::Lock => crate::lock(),
+            Kind::Snip => launch("ms-screenclip:"),
+            Kind::Password => match clipboard::set_secret(&password()) {
+                Ok(()) => self.flash(kind, Tile { on: true, ..tile("\u{E73E}", "Kopyalandı") }),
+                Err(e) => crate::log(&format!("şifre kopyalanamadı: {e}")),
+            },
+            Kind::Dice => {
+                self.set(kind, tile("\u{F158}", (random_below(6) + 1).to_string()));
+            }
+            Kind::Coin => self.set(kind, tile("\u{E8C7}", ["Yazı", "Tura"][random_below(2)])),
+            Kind::Decide => self.set(kind, tile("\u{E897}", ["Evet", "Hayır"][random_below(2)])),
+            Kind::Apps | Kind::Island => {}
+            // Kendi işi olmayan her widget kendi kartını açar.
+            _ => self.open_card(app, kind),
+        }
+    }
+
+    /// Widget'ın kart açmadan yaptığı iş: orta tuşta ve sağ tık menüsünde.
+    pub fn quick_action(&self, app: &App, kind: Kind) -> Option<&'static str> {
+        Some(match kind {
+            Kind::Timer if app.island.countdown().is_some_and(|(_, _, over)| over) => "Kapat",
+            Kind::Timer if app.island.countdown_runs() => "Duraklat",
+            Kind::Pomodoro if self.pomodoro_state().2 => "Duraklat",
+            Kind::Stopwatch if self.stopwatch_state().1 => "Durdur",
+            Kind::Timer | Kind::Pomodoro | Kind::Stopwatch => "Başlat",
+            Kind::Alarm => if self.saved.borrow().alarm_at.is_some() { "Alarmı kapat" } else { "Alarmı kur" },
+            Kind::Break => "Ara verdim",
+            Kind::Water => "Bir bardak ekle",
+            Kind::Counter => "Artır",
+            _ => return None,
+        })
+    }
+
+    pub fn pressed(&self, app: &App, kind: Kind) {
+        app.hide_tooltip();
+        match kind {
+            Kind::Timer => self.toggle_timer(app),
+            Kind::Pomodoro => self.toggle_pomodoro(app),
+            Kind::Stopwatch => self.toggle_stopwatch(app),
+            Kind::Alarm => self.toggle_alarm(),
+            Kind::Break => self.took_break(),
+            Kind::Water => self.change_saved(|s| s.water += 1),
+            Kind::Counter => self.change_saved(|s| s.counter += s.counter_step),
+            _ => {}
+        }
+        app.cards.refresh(app);
+    }
+
+    pub fn reset_stopwatch(&self, app: &App) {
+        self.stopwatch.set(Stopwatch::default());
+        self.second(app);
+    }
+
+    pub fn open_card(&self, app: &App, kind: Kind) {
+        if let Some(card) = kind.info().card {
+            cards::prepare(app, kind);
+            let center = app.board.center_of(kind).unwrap_or_else(|| self.center.get());
+            app.island.toggle_card(app, card, center);
+        }
+    }
+
+    fn scrolled(&self, app: &App, kind: Kind, by: i32) {
+        match kind {
+            Kind::Volume | Kind::Status | Kind::QuickPanel => app.quick.change_volume(Device::Speaker, by as f32 * 0.02),
+            Kind::Mic => app.quick.change_volume(Device::Microphone, by as f32 * 0.02),
+            Kind::Brightness => {
+                if let Some(level) = app.quick.screen() {
+                    app.quick.set_brightness(app, level + by as f32 * 0.05);
+                }
+            }
+            Kind::World => self.change_saved(|s| s.city = cards::step(s.city, by, CITIES.len())),
+            Kind::Water => self.change_saved(|s| s.water = s.water.saturating_add_signed(by)),
+            Kind::Counter => self.change_saved(|s| s.counter += by as i64 * s.counter_step),
+            Kind::Music => app.mixer.nudge_music(app, by as f32 * 0.02),
+            Kind::Timer if app.island.countdown().is_none() => {
+                self.change_saved(|s| s.timer = step(s.timer, by));
+                self.timer_changed(app);
+            }
+            // Süren çalışmanın süresi kazara değişmesin.
+            Kind::Pomodoro if !self.pomodoro_state().2 => self.change_pomodoro(app, |s| {
+                let minutes = if self.resting.get() { &mut s.rest } else { &mut s.work };
+                *minutes = step(*minutes, by);
+            }),
+            Kind::Alarm => self.move_alarm(by * 5),
+            Kind::WorkEnd => self.change_saved(|s| s.work_end = (s.work_end as i32 + by * 15).rem_euclid(1440) as u32),
+            Kind::Break => self.change_saved(|s| s.break_after = (s.break_after as i32 + by * 5).clamp(10, 180) as u32),
+            Kind::Stock => {
+                self.change_saved(|s| s.stock = cards::step(s.stock, by, s.stocks.len().max(1)));
+                self.update_feeds(app);
+            }
+            _ if STORIES.contains(&kind) => {
+                let count = cards::topic_of(kind).map_or(0, |t| app.feeds.news(t).len()).max(1);
+                {
+                    let mut stories = self.stories.borrow_mut();
+                    let at = stories.entry(kind as usize).or_default();
+                    *at = cards::step(*at, -by, count);
+                }
+                self.feeds_changed(app);
+            }
+            _ => {}
+        }
+        app.cards.refresh(app);
+    }
+}
+
+/// 1970'ten beri yerel dakika.
+pub fn local_minutes() -> i64 {
+    Date::today().to_days() * DAY + almanac::minute_of_day() as i64
+}
+
+/// Dakika seçimi: 5'e kadar birer, sonra beşer.
+fn step(minutes: u32, by: i32) -> u32 {
+    let next = match (minutes, by > 0) {
+        (0..5, true) => minutes + 1,
+        (_, true) => minutes + 5,
+        (0..=5, false) => minutes.saturating_sub(1),
+        (_, false) => minutes - 5,
+    };
+    next.clamp(1, 180)
+}
+
+fn chime(app: &App) {
+    if app.bar.config().timer_sound {
+        unsafe {
+            let _ = PlaySoundW(w!("Notification.Default"), None, SND_ALIAS | SND_ASYNC);
+        }
+    }
+}
+
+/// Windows'un güvenli rastgele üretecinden, her değer eşit olasılıkla.
+fn random_below(limit: usize) -> usize {
+    let fair = 256 - 256 % limit;
+    loop {
+        let mut byte = [0u8; 1];
+        if unsafe { BCryptGenRandom(None, &mut byte, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.is_err() {
+            return 0;
+        }
+        if (byte[0] as usize) < fair {
+            return byte[0] as usize % limit;
+        }
+    }
+}
+
+/// Karıştırılan harfler (l, I, 1, O, 0) kullanılmaz. Her türden en az bir tane olur.
+fn password() -> String {
+    const SETS: [&[u8]; 4] = [b"abcdefghijkmnpqrstuvwxyz", b"ABCDEFGHJKLMNPQRSTUVWXYZ", b"23456789", b"!@#$%&*+-="];
+    let all = SETS.concat();
+    let mut text: Vec<u8> = SETS.iter().map(|set| set[random_below(set.len())]).collect();
+    text.extend((text.len()..16).map(|_| all[random_below(all.len())]));
+    for i in (1..text.len()).rev() {
+        text.swap(i, random_below(i + 1));
+    }
+    String::from_utf8_lossy(&text).into_owned()
+}
+
+fn tray_icon(row: &tray::Row) -> Image {
+    let image = match row {
+        tray::Row::Known(entry) => Image::load_from_data(&entry.icon, None).unwrap_or_default(),
+        tray::Row::Live(live) => live.pixels.clone().map(|p| Image::from_rgba8_premultiplied(p.0)).unwrap_or_default(),
+    };
+    icon::fit(&image, 16.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn passwords_mix_every_kind_of_character() {
+        let (a, b) = (password(), password());
+        assert_ne!(a, b);
+        for text in [a, b] {
+            assert_eq!(text.len(), 16);
+            assert!(text.chars().any(|c| c.is_ascii_lowercase()));
+            assert!(text.chars().any(|c| c.is_ascii_uppercase()));
+            assert!(text.chars().any(|c| c.is_ascii_digit()));
+            assert!(text.chars().any(|c| c.is_ascii_punctuation()));
+        }
+    }
+
+    #[test]
+    fn dice_reach_every_side() {
+        let mut seen = [false; 6];
+        (0..500).for_each(|_| seen[random_below(6)] = true);
+        assert_eq!(seen, [true; 6]);
+    }
+
+    #[test]
+    fn minutes_step_finely_only_when_short() {
+        assert_eq!([step(1, -1), step(4, 1), step(5, 1), step(10, -1), step(5, -1), step(180, 1)], [1, 5, 10, 5, 4, 180]);
+    }
+
+    #[test]
+    fn alarms_ring_at_the_next_such_time() {
+        let day = 20_000 * DAY;
+        assert_eq!(next_alarm(day + 400, 450), day + 450);
+        assert_eq!(next_alarm(day + 450, 450), day + 450 + DAY);
+    }
+
+    #[test]
+    fn streaks_survive_until_the_day_ends() {
+        let today = Date::new(2027, 1, 1);
+        let mut habit = Habit { name: "x".into(), days: vec!["2026-12-30".into(), "2026-12-31".into()] };
+        assert_eq!(habit.streak(today), 2);
+        habit.toggle(today);
+        assert_eq!(habit.streak(today), 3);
+        habit.toggle(today);
+        assert!(!habit.done(today));
+        assert_eq!(habit.streak(today.add_days(1)), 0);
+    }
+
+    #[test]
+    fn old_files_keep_working() {
+        let saved: Saved = toml::from_str("city = 3\nwater = 2").unwrap();
+        assert_eq!((saved.city, saved.water, saved.alarm, saved.stocks.len()), (3, 2, 450, 10));
+        let text = toml::to_string(&Saved { habits: vec![Habit::default()], ..saved.clone() }).unwrap();
+        assert_eq!(toml::from_str::<Saved>(&text).unwrap().habits.len(), 1);
+    }
+
+    #[test]
+    fn cities_wrap_around() {
+        assert_eq!(cards::step(0, -1, 9), 8);
+        assert_eq!(cards::step(8, 1, 9), 0);
+    }
+
+    #[test]
+    fn stopwatch_keeps_time_across_pauses() {
+        let t = Instant::now();
+        let s = Duration::from_secs;
+        let running = Stopwatch { before: s(10), since: Some(t) };
+        assert_eq!(running.elapsed(t + s(5)), s(15));
+        assert_eq!(Stopwatch { before: s(15), since: None }.elapsed(t + s(99)), s(15));
+    }
+}

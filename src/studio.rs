@@ -1,0 +1,266 @@
+//! Barı düzenleme ekranı: widget rafı, temalar ve davranış. Düzenlerken
+//! yapılan her değişiklik geri alınabilir.
+
+use std::cell::{Cell, RefCell};
+use std::error::Error;
+
+use slint::{ComponentHandle, ModelRc, SharedString};
+use windows::Win32::Foundation::HWND;
+
+use crate::cards::list;
+use crate::config::{Config, Edge, MAX_HEIGHT, MIN_HEIGHT, MIN_SOLID};
+use crate::layout::Layout;
+use crate::themes::{Accent, Shape, Surface, Theme};
+use crate::widgets::{GROUPS, Kind};
+use crate::{App, Bead, Studio, SwitchCard, ThemeCard, change_config, popup, quick, with_app};
+
+const SIZE: (f32, f32) = (960.0, 452.0);
+/// Geri alınabilen adım sayısı.
+const STEPS: usize = 60;
+
+/// Aç kapa ayarları: simge, ad, açıklama, şimdiki hali, değiştiren.
+type Switch = (&'static str, &'static str, &'static str, fn(&Config) -> bool, fn(&mut Config));
+
+const SWITCHES: [Switch; 9] = [
+    ("\u{E74A}", "Bar üstte dursun", "Kapalıyken ekranın altında durur", |c| c.edge == Edge::Top, |c| {
+        c.edge = if c.edge == Edge::Top { Edge::Bottom } else { Edge::Top }
+    }),
+    ("\u{E90E}", "Windows görev çubuğunu gizle", "Solis kapanınca kendiliğinden geri gelir", |c| c.hide_windows_taskbar, |c| {
+        c.hide_windows_taskbar = !c.hide_windows_taskbar
+    }),
+    ("\u{E721}", "Win tuşu Uygulamalar'ı açsın", "Kapalıyken Windows'un Başlat menüsü açılır", |c| c.replace_start, |c| c.replace_start = !c.replace_start),
+    ("\u{E7C4}", "Alt+Tab'ı Solis göstersin", "Arama ve pencere kapatma düğmesiyle", |c| c.replace_alt_tab, |c| c.replace_alt_tab = !c.replace_alt_tab),
+    ("\u{E790}", "Her widget kendi renginde", "Kapalıyken hepsi vurgu renginde olur", |c| c.widget_colors, |c| c.widget_colors = !c.widget_colors),
+    ("\u{E9D9}", "Göstergeler hep canlı kalsın", "Kapalıyken fare barın üstündeyken canlanır", |c| c.live_gauges, |c| c.live_gauges = !c.live_gauges),
+    ("\u{E90D}", "Sağda masaüstü düğmesi", "En sağ uçtaki ince şerit", |c| c.show_desktop, |c| c.show_desktop = !c.show_desktop),
+    ("\u{E767}", "Alarm ve sayaç ses çıkarsın", "Süre bitince kısa bir ses", |c| c.timer_sound, |c| c.timer_sound = !c.timer_sound),
+    ("\u{E7E8}", "Bilgisayarla birlikte açılsın", "Oturum açılınca bar hazır olur", |c| c.start_with_windows, |c| c.start_with_windows = !c.start_with_windows),
+];
+
+#[derive(Clone, PartialEq)]
+struct State {
+    layout: Layout,
+    config: Config,
+}
+
+/// Adımlar ve şu an hangisinde olduğumuz.
+#[derive(Default)]
+struct History {
+    states: Vec<State>,
+    at: usize,
+}
+
+impl History {
+    fn note(&mut self, change: impl FnOnce(&mut State)) {
+        let Some(mut state) = self.states.get(self.at).cloned() else { return };
+        change(&mut state);
+        if state == self.states[self.at] {
+            return;
+        }
+        self.states.truncate(self.at + 1);
+        self.states.push(state);
+        if self.states.len() > STEPS {
+            self.states.remove(0);
+        }
+        self.at = self.states.len() - 1;
+    }
+
+    fn step(&mut self, by: isize) -> Option<State> {
+        let to = self.at.checked_add_signed(by).filter(|to| *to < self.states.len())?;
+        self.at = to;
+        Some(self.states[to].clone())
+    }
+}
+
+pub struct StudioBox {
+    pub ui: Studio,
+    hwnd: HWND,
+    history: RefCell<History>,
+    before: Cell<HWND>,
+}
+
+fn color([r, g, b]: [u8; 3]) -> slint::Color {
+    slint::Color::from_rgb_u8(r, g, b)
+}
+
+fn names<T: Copy>(all: &[T], title: fn(T) -> &'static str) -> ModelRc<SharedString> {
+    list(all.iter().map(|item| title(*item).into()).collect())
+}
+
+fn place<T: PartialEq>(all: &[T], item: T) -> i32 {
+    all.iter().position(|other| *other == item).unwrap_or(0) as i32
+}
+
+/// Grupların boncukları; simge ve renk grubun ilk widget'ından gelir.
+pub fn beads() -> Vec<Bead> {
+    let first = |group| Kind::ALL.iter().map(|k| k.info()).find(|i| i.group == group && i.hue >= 0.0);
+    GROUPS.iter().enumerate().map(|(i, name)| Bead { name: (*name).into(), glyph: first(i).map_or("", |f| f.glyph).into(), hue: first(i).map_or(0.0, |f| f.hue) }).collect()
+}
+
+/// Ayarların ekrandaki karşılığı.
+pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: bool) {
+    let cards = Theme::ALL.iter().map(|theme| {
+        let c = theme.colors(tone, light);
+        ThemeCard { name: theme.title().into(), board: color(c.board), panel: color(c.panel), accent: color(config.accent.apply(c).accent), light: c.light }
+    });
+    ui.set_themes(list(cards.collect()));
+    ui.set_theme(place(Theme::ALL, config.theme));
+    let colors = config.theme.colors(tone, light);
+    ui.set_accents(list(Accent::ALL.iter().map(|a| color(a.apply(colors).accent)).collect()));
+    ui.set_accent_names(names(Accent::ALL, Accent::title));
+    ui.set_accent(place(Accent::ALL, config.accent));
+    ui.set_shapes(names(Shape::ALL, Shape::title));
+    ui.set_shape(place(Shape::ALL, config.shape));
+    ui.set_surfaces(names(Surface::ALL, Surface::title));
+    ui.set_surface(place(Surface::ALL, config.surface));
+    ui.set_least_solid(MIN_SOLID as i32);
+    ui.set_least_size(MIN_HEIGHT as i32);
+    ui.set_most_size(MAX_HEIGHT as i32);
+    ui.set_solid((config.solid - MIN_SOLID) as f32 / (100 - MIN_SOLID) as f32);
+    ui.set_size((config.height - MIN_HEIGHT) as f32 / (MAX_HEIGHT - MIN_HEIGHT) as f32);
+    ui.set_switches(list(
+        SWITCHES.iter().map(|(glyph, name, detail, on, _)| SwitchCard { glyph: (*glyph).into(), name: (*name).into(), detail: (*detail).into(), on: on(config) }).collect(),
+    ));
+}
+
+fn between(share: f32, least: u32, most: u32) -> u32 {
+    least + (share.clamp(0.0, 1.0) * (most - least) as f32).round() as u32
+}
+
+impl StudioBox {
+    pub async fn new() -> Result<Self, Box<dyn Error>> {
+        let ui = Studio::new()?;
+        let hwnd = popup::hwnd(ui.window()).await?;
+        popup::prepare(hwnd, false);
+        ui.set_groups(list(beads()));
+        ui.on_drag_started(|row| _ = with_app(|app| app.board.drag_started(Kind::ALL[row as usize], true)));
+        ui.on_drag_moved(|| _ = with_app(|app| app.board.drag_moved()));
+        ui.on_drag_ended(|| _ = with_app(|app| app.board.drag_ended()));
+        ui.on_filtered(|group, text| _ = with_app(|app| app.studio.ui.set_found(app.board.filter(group as usize, &text))));
+        ui.on_wants_keyboard(|| _ = with_app(|app| app.studio.before.set(popup::take_keyboard(app.studio.hwnd))));
+        ui.on_leave_keyboard(|| _ = with_app(|app| app.studio.leave_keyboard()));
+        ui.on_pick_theme(|i| pick(move |c| c.theme = Theme::ALL[i as usize]));
+        ui.on_pick_accent(|i| pick(move |c| c.accent = Accent::ALL[i as usize]));
+        ui.on_pick_shape(|i| pick(move |c| c.shape = Shape::ALL[i as usize]));
+        ui.on_pick_surface(|i| pick(move |c| c.surface = Surface::ALL[i as usize]));
+        ui.on_set_solid(|to| pick(move |c| c.solid = between(to, MIN_SOLID, 100)));
+        ui.on_set_size(|to| pick(move |c| c.height = between(to, MIN_HEIGHT, MAX_HEIGHT)));
+        ui.on_flip(|i| pick(SWITCHES[i as usize].4));
+        ui.on_undo(|| _ = with_app(|app| app.studio.step(app, -1)));
+        ui.on_redo(|| _ = with_app(|app| app.studio.step(app, 1)));
+        ui.on_new_folder(|| _ = with_app(crate::folders::create));
+        ui.on_open_file(|| _ = with_app(|app| app.edit_file("config.toml")));
+        ui.on_done(|| _ = with_app(|app| app.set_editing(false)));
+        Ok(Self { ui, hwnd, history: RefCell::default(), before: Cell::default() })
+    }
+
+    fn leave_keyboard(&self) {
+        let before = self.before.take();
+        if !before.is_invalid() {
+            popup::return_keyboard(self.hwnd, before);
+        }
+    }
+
+    pub fn opened(&self, app: &App) {
+        let start = State { layout: app.board.layout(), config: app.bar.config() };
+        self.history.replace(History { states: vec![start], at: 0 });
+        self.ui.invoke_reset();
+        self.ui.set_found(app.board.filter(self.ui.get_group() as usize, ""));
+        self.show_steps();
+        self.sync(app);
+        self.place(app);
+    }
+
+    pub fn closed(&self) {
+        self.leave_keyboard();
+        self.history.take();
+        let _ = self.ui.hide();
+    }
+
+    pub fn place(&self, app: &App) {
+        let rect = app.bar.rect();
+        let width = (SIZE.0 * app.scale()) as i32;
+        popup::place(self.hwnd, (rect.left + rect.right - width) / 2, app.beside_bar(SIZE.1, 12.0));
+    }
+
+    /// Ayar, tema ya da duvar kağıdı değişti.
+    pub fn sync(&self, app: &App) {
+        if app.bar.editing.get() {
+            show(&self.ui, &app.bar.config(), app.tone.get(), !quick::is_dark());
+        }
+    }
+
+    pub fn layout_changed(&self, layout: &Layout) {
+        self.note(|state| state.layout = layout.clone());
+    }
+
+    pub fn config_changed(&self, config: Config) {
+        self.note(|state| state.config = config);
+    }
+
+    fn note(&self, change: impl FnOnce(&mut State)) {
+        self.history.borrow_mut().note(change);
+        self.show_steps();
+    }
+
+    fn step(&self, app: &App, by: isize) {
+        let state = self.history.borrow_mut().step(by);
+        if let Some(state) = state {
+            app.board.replace(state.layout);
+            change_config(app, |config| *config = state.config);
+        }
+        self.show_steps();
+    }
+
+    fn show_steps(&self) {
+        let history = self.history.borrow();
+        self.ui.set_can_undo(history.at > 0);
+        self.ui.set_can_redo(history.at + 1 < history.states.len());
+    }
+}
+
+fn pick(change: impl FnOnce(&mut Config)) {
+    with_app(|app| change_config(app, change));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn steps_go_back_and_forth() {
+        let config = Config { height: 40, ..Default::default() };
+        let mut history = History { states: vec![State { layout: Layout::default(), config }], at: 0 };
+        for height in [41, 42, 42] {
+            history.note(|s| s.config.height = height);
+        }
+        assert_eq!(history.states.len(), 3);
+        assert_eq!(history.step(-1).unwrap().config.height, 41);
+        // Geri alınan hali uygulamak yeni bir adım sayılmaz.
+        history.note(|s| s.config.height = 41);
+        assert_eq!(history.step(1).unwrap().config.height, 42);
+        assert!(history.step(1).is_none());
+        history.step(-2);
+        history.note(|s| s.config.height = 50);
+        assert_eq!((history.states.len(), history.at), (2, 1));
+        for height in 0..200 {
+            history.note(|s| s.config.height = height);
+        }
+        assert_eq!((history.states.len(), history.at), (STEPS, STEPS - 1));
+    }
+
+    #[test]
+    fn sliders_reach_both_ends() {
+        assert_eq!((between(0.0, 28, 64), between(1.0, 28, 64), between(0.5, 20, 100)), (28, 64, 60));
+    }
+
+    #[test]
+    fn every_switch_flips_what_it_shows() {
+        for (_, name, _, on, flip) in SWITCHES {
+            let mut config = Config::default();
+            let before = on(&config);
+            flip(&mut config);
+            assert_ne!(before, on(&config), "{name}");
+        }
+    }
+}

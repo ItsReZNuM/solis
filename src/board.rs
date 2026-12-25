@@ -1,0 +1,460 @@
+//! Tahta: yerleşimi arayüze taşır, düzenleme modunda sürüklemeyi yönetir.
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
+
+use crate::layout::{self, Card, Kind, Layout, Switch, Zone};
+use crate::matching::fold;
+use crate::{Bar, CardItem, Data, PaletteItem, PillItem, WidgetItem};
+
+/// Bu kadar uzaklaşınca widget bardan çıkmış sayılır (mantıksal piksel).
+const LEAVE_DISTANCE: f32 = 24.0;
+/// Bundan az oynayan fare sürükleme değil tıklamadır.
+const CLICK_DISTANCE: f32 = 5.0;
+
+struct Drag {
+    kind: Kind,
+    before: Layout,
+    start: (f32, f32),
+    /// Farenin widget'ın sol kenarına uzaklığı.
+    grab: f32,
+    from_palette: bool,
+    moved: bool,
+    x: f32,
+    leaving: bool,
+}
+
+/// Kenarından tutulan widget.
+struct Resize {
+    kind: Kind,
+    before: Layout,
+    start: f32,
+    width: f32,
+    /// Farenin bir pikseli genişliği kaç piksel değiştirir?
+    share: f32,
+}
+
+pub struct Board {
+    ui: slint::Weak<Bar>,
+    file: PathBuf,
+    layout: RefCell<Layout>,
+    widths: Vec<Cell<f32>>,
+    drag: RefCell<Option<Drag>>,
+    resize: RefCell<Option<Resize>>,
+    widgets: Rc<VecModel<WidgetItem>>,
+    palette: Rc<VecModel<PaletteItem>>,
+    cards: Rc<VecModel<CardItem>>,
+    pills: Rc<VecModel<PillItem>>,
+    /// Sağ uçta masaüstü düğmesine ayrılan yer.
+    reserved: Cell<f32>,
+}
+
+fn index(kind: Kind) -> usize {
+    kind as usize
+}
+
+fn item(kind: Kind) -> WidgetItem {
+    WidgetItem { style: kind.info().style, hue: kind.info().hue, x: 0.0, shown: false, ..Default::default() }
+}
+
+fn card(kind: Kind) -> PaletteItem {
+    let info = kind.info();
+    PaletteItem {
+        name: info.title.into(),
+        hint: info.hint.into(),
+        glyph: info.glyph.into(),
+        hue: info.hue,
+        place: -1,
+        on_board: false,
+    }
+}
+
+fn panel_card(card: Card) -> CardItem {
+    let info = card.info();
+    CardItem {
+        kind: info.kind,
+        name: info.title.into(),
+        glyph: info.glyph.into(),
+        hue: info.hue,
+        span: info.span as i32,
+        column: 0,
+        row: 0,
+        shown: false,
+    }
+}
+
+fn update<T: Clone + PartialEq + 'static>(model: &VecModel<T>, row: usize, change: impl FnOnce(&mut T)) {
+    if let Some(old) = model.row_data(row) {
+        let mut new = old.clone();
+        change(&mut new);
+        if new != old {
+            model.set_row_data(row, new);
+        }
+    }
+}
+
+impl Board {
+    pub fn new(ui: &Bar, file: PathBuf) -> Rc<Self> {
+        let layout = Layout::load(&file).unwrap_or_else(|e| {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                crate::log(&format!("yerleşim okunamadı: {e}"));
+                crate::config::set_aside(&file);
+            }
+            Layout::default()
+        });
+        let board = Rc::new(Self {
+            ui: ui.as_weak(),
+            file,
+            layout: RefCell::new(layout),
+            widths: vec![Cell::default(); Kind::ALL.len()],
+            drag: RefCell::default(),
+            resize: RefCell::default(),
+            widgets: Rc::new(Kind::ALL.iter().copied().map(item).collect::<Vec<_>>().into()),
+            palette: Rc::new(Kind::ALL.iter().copied().map(card).collect::<Vec<_>>().into()),
+            cards: Rc::new(Card::ALL.iter().copied().map(panel_card).collect::<Vec<_>>().into()),
+            pills: Rc::default(),
+            reserved: Cell::default(),
+        });
+        ui.set_widgets(board.widgets.clone().into());
+        ui.set_pills(board.pills.clone().into());
+
+        let b = board.clone();
+        ui.on_resized(move || b.refresh());
+        let b = board.clone();
+        ui.on_widget_width(move |row, width| {
+            // Gizlenen widget'ın genişliği 0 gelir; sonraki sürükleme için eskisi kalsın.
+            if width > 0.0 && b.widths[row as usize].replace(width) != width {
+                b.refresh();
+            }
+        });
+        let b = board.clone();
+        ui.on_drag_started(move |row| b.drag_started(Kind::ALL[row as usize], false));
+        let b = board.clone();
+        ui.on_drag_moved(move || b.drag_moved());
+        let b = board.clone();
+        ui.on_drag_ended(move || b.drag_ended());
+        let b = board.clone();
+        ui.on_removed(move |row| b.change(|layout| layout.remove(Kind::ALL[row as usize])));
+        let b = board.clone();
+        ui.on_resize_started(move |row| b.resize_started(Kind::ALL[row as usize]));
+        let b = board.clone();
+        ui.on_resize_moved(move || b.resize_moved());
+        let b = board.clone();
+        ui.on_resize_ended(move || b.resize_ended());
+        let b = board.clone();
+        ui.on_resize_reset(move |row| b.set_limit(Kind::ALL[row as usize], None));
+        board.refresh();
+        board
+    }
+
+    pub fn palette(&self) -> ModelRc<PaletteItem> {
+        self.palette.clone().into()
+    }
+
+    /// Rafta görünecekler: arama boşsa grup, doluysa adı ya da açıklaması uyanlar.
+    pub fn filter(&self, group: usize, text: &str) -> i32 {
+        let query = fold(text.trim());
+        let mut found = 0;
+        for kind in Kind::ALL.iter().copied() {
+            let info = kind.info();
+            let fits = if query.is_empty() { info.group == group } else { fold(info.title).contains(&query) || fold(info.hint).contains(&query) };
+            update(&self.palette, index(kind), |card| card.place = if fits { found } else { -1 });
+            found += fits as i32;
+        }
+        found
+    }
+
+    pub fn layout(&self) -> Layout {
+        self.layout.borrow().clone()
+    }
+
+    pub fn replace(&self, layout: Layout) {
+        self.change(|old| *old = layout);
+    }
+
+    pub fn cards(&self) -> ModelRc<CardItem> {
+        self.cards.clone().into()
+    }
+
+    /// Paneldeki kartlar ve kapladıkları satır.
+    pub fn panel(&self) -> (Vec<Card>, usize) {
+        let cards = self.layout.borrow().panel.clone();
+        let rows = layout::grid(&cards).last().map_or(1, |(_, row)| row + 1);
+        (cards, rows)
+    }
+
+    pub fn switches(&self) -> Vec<Switch> {
+        self.layout.borrow().quick.clone()
+    }
+
+    pub fn toggle_switch(&self, switch: Switch) {
+        self.change(|layout| layout.toggle_switch(switch));
+    }
+
+    pub fn remove(&self, kind: Kind) {
+        self.change(|layout| layout.remove(kind));
+    }
+
+    /// Sağ uçta `width` kadar yer bırakır.
+    pub fn reserve(&self, width: f32) {
+        if self.reserved.replace(width) != width {
+            self.refresh();
+        }
+    }
+
+    /// Farenin altındaki widget.
+    pub fn under_pointer(&self) -> Option<Kind> {
+        let (x, _) = self.pointer()?;
+        self.layout.borrow().at(x, self.total(), self.reserved.get(), |k| self.width(k))
+    }
+
+    /// Widget'ın ortası, bara göre mantıksal piksel.
+    pub fn center_of(&self, kind: Kind) -> Option<f32> {
+        let placed = self.layout.borrow().positions(self.total(), self.reserved.get(), |k| self.width(k));
+        placed.into_iter().find(|(k, _)| *k == kind).map(|(_, x)| x + self.width(kind) / 2.0)
+    }
+
+    /// Kartı panelde sütun ve satırıyla verilen yere taşır.
+    pub fn card_dropped(&self, row: usize, column: f32, line: f32) {
+        let card = Card::ALL[row];
+        let cards: Vec<Card> = self.layout.borrow().panel.iter().copied().filter(|c| *c != card).collect();
+        let slot = layout::grid(&cards)
+            .iter()
+            .zip(&cards)
+            .filter(|((c, r), other)| {
+                let middle = *c as f32 + other.info().span as f32 / 2.0;
+                (*r as f32) < line.floor() || (*r as f32 == line.floor() && middle < column)
+            })
+            .count();
+        self.card_moved(row, slot);
+    }
+
+    pub fn card_moved(&self, row: usize, slot: usize) {
+        let card = Card::ALL[row];
+        let already = {
+            let panel = &self.layout.borrow().panel;
+            panel.get(slot.min(panel.len().saturating_sub(1))) == Some(&card)
+        };
+        if !already {
+            self.change(|layout| layout.put_card(card, slot));
+        }
+    }
+
+    pub fn card_removed(&self, row: usize) {
+        self.change(|layout| layout.remove_card(Card::ALL[row]));
+    }
+
+    pub fn shows(&self, kind: Kind) -> bool {
+        self.layout.borrow().contains(kind)
+    }
+
+    /// Dosya elle değiştirildiyse uygular. Sürüklerken dokunmaz.
+    pub fn reload(&self) {
+        if self.drag.borrow().is_some() || self.resize.borrow().is_some() {
+            return;
+        }
+        if let Ok(layout) = Layout::load(&self.file)
+            && *self.layout.borrow() != layout
+        {
+            self.layout.replace(layout);
+            self.refresh();
+        }
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Layout)) {
+        change(&mut self.layout.borrow_mut());
+        self.save();
+        self.refresh();
+    }
+
+    fn save(&self) {
+        if let Err(e) = self.layout.borrow().save(&self.file) {
+            crate::log(&format!("yerleşim kaydedilemedi: {e}"));
+        }
+        crate::with_app(|app| app.studio.layout_changed(&self.layout()));
+    }
+
+    fn width(&self, kind: Kind) -> f32 {
+        self.widths[index(kind)].get()
+    }
+
+    fn total(&self) -> f32 {
+        self.ui.upgrade().map_or(0.0, |ui| ui.window().size().width as f32 / ui.window().scale_factor())
+    }
+
+    pub fn limit(&self, kind: Kind) -> Option<u32> {
+        self.layout.borrow().limit(kind)
+    }
+
+    pub fn set_limit(&self, kind: Kind, width: Option<u32>) {
+        self.change(|layout| layout.set_limit(kind, width));
+    }
+
+    fn resize_started(&self, kind: Kind) {
+        let (Some((start, _)), Some(zone)) = (self.pointer(), self.layout.borrow().zone(kind)) else { return };
+        // Ortadaki widget iki yana birden büyür, sağdaki soluna doğru.
+        let share = match zone {
+            Zone::Left => 1.0,
+            Zone::Center => 2.0,
+            Zone::Right => -1.0,
+        };
+        let before = self.layout.borrow().clone();
+        self.resize.replace(Some(Resize { kind, before, start, width: self.width(kind), share }));
+    }
+
+    fn resize_moved(&self) {
+        let Some((x, _)) = self.pointer() else { return };
+        {
+            let resize = self.resize.borrow();
+            let Some(resize) = resize.as_ref() else { return };
+            if (x - resize.start).abs() < 2.0 {
+                return;
+            }
+            let width = ((resize.width + (x - resize.start) * resize.share) / 4.0).round().max(0.0) as u32 * 4;
+            let mut layout = self.layout.borrow_mut();
+            let old = layout.limit(resize.kind);
+            layout.set_limit(resize.kind, Some(width));
+            if layout.limit(resize.kind) == old {
+                return;
+            }
+        }
+        self.refresh();
+    }
+
+    fn resize_ended(&self) {
+        let Some(resize) = self.resize.take() else { return };
+        if *self.layout.borrow() != resize.before {
+            self.save();
+        }
+        self.refresh();
+    }
+
+    pub fn drag_started(&self, kind: Kind, from_palette: bool) {
+        let Some(start) = self.pointer() else { return };
+        let x = self.widgets.row_data(index(kind)).map_or(0.0, |item| item.x);
+        self.drag.replace(Some(Drag {
+            kind,
+            before: self.layout.borrow().clone(),
+            start,
+            grab: if from_palette { (self.width(kind) / 2.0).max(30.0) } else { start.0 - x },
+            from_palette,
+            moved: false,
+            x: 0.0,
+            leaving: false,
+        }));
+    }
+
+    pub fn drag_moved(&self) {
+        let Some((x, y)) = self.pointer() else { return };
+        let total = self.total();
+        let height = self.ui.upgrade().map_or(0.0, |ui| ui.window().size().height as f32 / ui.window().scale_factor());
+        {
+            let mut guard = self.drag.borrow_mut();
+            let Some(drag) = guard.as_mut() else { return };
+            if !drag.moved && (x - drag.start.0).hypot(y - drag.start.1) < CLICK_DISTANCE {
+                return;
+            }
+            drag.moved = true;
+            drag.x = x - drag.grab;
+            drag.leaving = y < -LEAVE_DISTANCE || y > height + LEAVE_DISTANCE;
+            let mut layout = self.layout.borrow_mut();
+            if drag.leaving {
+                layout.remove(drag.kind);
+            } else {
+                let (zone, at) = layout.target(drag.kind, x, total, self.reserved.get(), |k| self.width(k));
+                layout.put(drag.kind, zone, at);
+            }
+        }
+        self.refresh();
+    }
+
+    pub fn drag_ended(&self) {
+        let Some(drag) = self.drag.take() else { return };
+        if !drag.moved && drag.from_palette {
+            let mut layout = self.layout.borrow_mut();
+            if layout.contains(drag.kind) {
+                layout.remove(drag.kind);
+            } else {
+                layout.put(drag.kind, Zone::Right, usize::MAX);
+            }
+        }
+        if *self.layout.borrow() != drag.before {
+            self.save();
+        }
+        self.refresh();
+    }
+
+    /// Farenin bara göre yeri, mantıksal piksel. Sürükleme başka pencerede
+    /// başlasa da aynı ölçü geçerli olsun diye doğrudan Windows'tan okunur.
+    fn pointer(&self) -> Option<(f32, f32)> {
+        let scale = self.ui.upgrade()?.window().scale_factor();
+        let (x, y) = crate::with_app(|app| app.bar.cursor())??;
+        Some((x as f32 / scale, y as f32 / scale))
+    }
+
+    pub fn refresh(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let total = self.total();
+        if total <= 0.0 {
+            return;
+        }
+        let layout = self.layout.borrow().clone();
+        let drag = self.drag.borrow();
+        let drag = drag.as_ref().filter(|drag| drag.moved);
+        let resizing = self.resize.borrow().as_ref().map(|resize| resize.kind);
+        let reserved = self.reserved.get();
+        let placed = layout.positions(total, reserved, |k| self.width(k));
+        self.show_pills(layout.pills(&placed, |k| self.width(k)));
+
+        Data::get(&ui).set_apps_max_width(layout.room_for_apps(total, reserved, |k| self.width(k)));
+        ui.set_empty(layout.is_empty());
+        let slot = drag.and_then(|drag| placed.iter().find(|(kind, _)| *kind == drag.kind));
+        ui.set_slot_width(slot.map_or(0.0, |(kind, _)| self.width(*kind)));
+        if let Some((_, x)) = slot {
+            ui.set_slot_x(*x);
+        }
+
+        ui.set_dragged(drag.map_or(-1, |drag| index(drag.kind) as i32));
+        for kind in Kind::ALL.iter().copied() {
+            let place = placed.iter().find(|(k, _)| *k == kind).map(|(_, x)| *x);
+            let dragged = drag.filter(|drag| drag.kind == kind);
+            update(&self.widgets, index(kind), |item| {
+                item.shown = place.is_some() || dragged.is_some_and(|drag| !drag.from_palette);
+                item.dragging = dragged.is_some();
+                item.leaving = dragged.is_some_and(|drag| drag.leaving);
+                item.limit = layout.limit(kind).map_or(0.0, |width| width as f32);
+                item.resizing = resizing == Some(kind);
+                item.handle = match layout.zone(kind) {
+                    Some(zone) if kind.widths().is_some() => if zone == Zone::Right { -1 } else { 1 },
+                    _ => 0,
+                };
+                if let Some(x) = dragged.map(|drag| drag.x).or(place) {
+                    item.x = x;
+                }
+            });
+            update(&self.palette, index(kind), |card| card.on_board = place.is_some());
+        }
+        let grid = layout::grid(&layout.panel);
+        for (row, card) in Card::ALL.iter().enumerate() {
+            let place = layout.panel.iter().position(|c| c == card).map(|slot| grid[slot]);
+            update(&self.cards, row, |item| {
+                item.shown = place.is_some();
+                if let Some((column, line)) = place {
+                    (item.column, item.row) = (column as i32, line as i32);
+                }
+            });
+        }
+        crate::with_app(|app| {
+            app.tiles.sync(app);
+            app.island.cards_changed(app);
+            app.quick.refresh(app);
+        });
+    }
+
+    fn show_pills(&self, pills: Vec<(f32, f32)>) {
+        crate::cards::sync_rows(&self.pills, pills.into_iter().map(|(x, width)| PillItem { x, width }).collect());
+    }
+}

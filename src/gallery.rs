@@ -1,0 +1,615 @@
+//! Bütün ekranları pencere açmadan, örnek verilerle dosyaya çizer. Tasarımı
+//! görmek için: `SOLIS_GALLERY=klasör cargo test gallery -- --ignored`
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType};
+use slint::platform::{Platform, WindowAdapter};
+use slint::{ComponentHandle, Global, Image, PhysicalSize, PlatformError, Rgba8Pixel, SharedPixelBuffer};
+
+use crate::cards::{list, words};
+use crate::layout::Kind;
+use crate::widgets::{Card, GROUPS};
+use crate::*;
+
+struct Paper;
+
+thread_local!(static LAST: std::cell::RefCell<Option<Rc<MinimalSoftwareWindow>>> = const { std::cell::RefCell::new(None) });
+
+impl Platform for Paper {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        LAST.set(Some(window.clone()));
+        Ok(window)
+    }
+
+    fn duration_since_start(&self) -> Duration {
+        // Bütün geçişler bitmiş görünsün.
+        thread_local!(static AT: Cell<u64> = const { Cell::new(0) });
+        AT.set(AT.get() + 2000);
+        Duration::from_millis(AT.get())
+    }
+}
+
+fn icon(r: u8, g: u8, b: u8) -> Image {
+    let mut pixels = SharedPixelBuffer::<Rgba8Pixel>::new(48, 48);
+    for (i, p) in pixels.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = ((i % 48) as i32 - 24, (i / 48) as i32 - 24);
+        let inside = x.abs().max(y.abs()) < 21 && x * x + y * y < 700;
+        *p = Rgba8Pixel::new(r, g, b, if inside { 255 } else { 0 });
+    }
+    Image::from_rgba8(pixels)
+}
+
+fn shoot(name: &str, width: u32, height: u32, show: impl Fn()) {
+    let window = LAST.with_borrow(|w| w.clone()).unwrap();
+    window.set_size(PhysicalSize::new(width, height));
+    show();
+    let mut pixels = vec![PremultipliedRgbaColor::default(); (width * height) as usize];
+    // İkinci çizimde yerleşim ve geçişler oturmuş olur.
+    for _ in 0..4 {
+        slint::platform::update_timers_and_animations();
+        window.request_redraw();
+        pixels.fill(PremultipliedRgbaColor::default());
+        window.draw_if_needed(|r| {
+            r.render(&mut pixels, width as usize);
+        });
+    }
+    let mut out = format!("P6\n{width} {height}\n255\n").into_bytes();
+    for (i, p) in pixels.iter().enumerate() {
+        // Arkada duvar kağıdı varmış gibi yumuşak bir geçiş.
+        let (x, y) = (i as u32 % width, i as u32 / width);
+        let back = [70 + x * 60 / width, 92 + y * 50 / height, 110 + (x + y) * 40 / (width + height)];
+        for (c, b) in [p.red, p.green, p.blue].into_iter().zip(back) {
+            out.push((c as u32 + b * (255 - p.alpha as u32) / 255).min(255) as u8);
+        }
+    }
+    let folder = PathBuf::from(std::env::var("SOLIS_GALLERY").expect("SOLIS_GALLERY"));
+    std::fs::write(folder.join(format!("{name}.ppm")), out).unwrap();
+}
+
+fn line(glyph: &str, title: &str, detail: &str, value: &str, share: f32) -> Line {
+    Line { glyph: glyph.into(), title: title.into(), detail: detail.into(), value: value.into(), share, ..Default::default() }
+}
+
+/// `SOLIS_TEMA=paper` gibi bir ortam değişkeniyle başka bir tema denenir.
+fn tint(theme: Theme<'_>) {
+    let text = std::env::var("SOLIS_TEMA").map(|t| format!("theme = \"{t}\"")).unwrap_or_default();
+    let config = Config { height: 40, ..Config::parse(&text).unwrap() };
+    paint(theme, &config, config.accent.apply(config.theme.colors(Tone { h: 0.62, accent_s: 0.7, surface_s: 0.16 }, false)));
+}
+
+fn data(data: Data<'_>) {
+    data.set_time("18:21".into());
+    data.set_long_date("24 Aralık Perşembe".into());
+    data.set_hour(18);
+    data.set_minute(21);
+    data.set_second(38);
+    data.set_network_glyph("\u{E839}".into());
+    data.set_volume_glyph("\u{E767}".into());
+    data.set_cpu_history(list((0..24).map(|i| 0.2 + 0.6 * ((i * 7 % 11) as f32 / 11.0)).collect()));
+    data.set_hours(list(
+        (0..7)
+            .map(|i| Hour { name: format!("{}", 18 + i).into(), sky: i % 8, degrees: format!("{}°", 9 - i).into(), rain: "%20".into() })
+            .collect(),
+    ));
+    let colors = [(255, 170, 40), (40, 200, 90), (235, 50, 90), (217, 119, 87), (88, 101, 242), (230, 230, 235)];
+    data.set_apps(list(
+        colors
+            .iter()
+            .enumerate()
+            .map(|(i, c)| AppItem { icon: icon(c.0, c.1, c.2), active: i == 5, closed: i == 4, ..Default::default() })
+            .collect(),
+    ));
+    data.set_media_active(true);
+    data.set_media_playing(true);
+    data.set_media_can_next(true);
+    data.set_media_can_previous(true);
+    data.set_media_title("Gece Yarısı".into());
+    data.set_media_artist("Örnek Sanatçı".into());
+    data.set_media_progress(0.4);
+    data.set_media_position("1:24".into());
+    data.set_media_length("3:32".into());
+    data.set_media_has_volume(true);
+    data.set_media_volume(0.6);
+    data.set_media_volume_glyph("\u{E994}".into());
+}
+
+fn tile(kind: Kind) -> Tile {
+    let info = kind.info();
+    if kind == Kind::Agenda {
+        return Tile { text: "25".into(), sub: "CUM".into(), value: 0.42, more: list(vec![0.38, 0.6, 0.75]), names: words(&["Toplantı", "14:30, 2 sa sonra"]), ..Default::default() };
+    }
+    let short = match kind {
+        Kind::Claude | Kind::ChatGpt | Kind::Gemini | Kind::DeepSeek => info.title,
+        Kind::GoogleCalendar => "14:30 Toplantı",
+        Kind::Stripe | Kind::Shopify => "₺4.280,00",
+        Kind::YouTube => "12.480",
+        Kind::Gmail | Kind::GitHub => "3",
+        _ => "",
+    };
+    if !short.is_empty() {
+        return Tile { glyph: info.glyph.into(), text: short.into(), ..Default::default() };
+    }
+    Tile {
+        glyph: info.glyph.into(),
+        text: "%42".into(),
+        sub: "RAM".into(),
+        value: 0.42,
+        more: list(vec![0.3, 0.8, 0.5, 0.95]),
+        names: list(["1", "8", "2", "1"].map(slint::SharedString::from).to_vec()),
+        path: "M 0 30 L 20 22 L 40 28 L 60 12 L 80 18 L 100 4".into(),
+        ..Default::default()
+    }
+}
+
+fn number(name: &str, value: &str) -> Setting {
+    Setting { name: name.into(), value: value.into(), ..Default::default() }
+}
+
+fn state(card: Card) -> CardState {
+    let mut state = CardState { title: "".into(), big: "42".into(), sub: "Bugün".into(), value: 0.42, ..Default::default() };
+    let rows = |rows: Vec<Line>| list(rows);
+    match card {
+        Card::Asset => {
+            state.title = "Bitcoin".into();
+            state.big = "$96.420".into();
+            state.sub = "%2,4".into();
+            state.note = "Bir gün".into();
+            state.path = "M 0 120 L 60 100 L 120 110 L 180 60 L 240 80 L 300 40 L 360 55 L 434 20".into();
+            state.fill = "M 0 120 L 60 100 L 120 110 L 180 60 L 240 80 L 300 40 L 360 55 L 434 20 L 434 160 L 0 160 Z".into();
+            let mut days = ["1 gün", "1 hafta", "1 ay", "1 yıl"].map(|d| line("", d, "", "", -1.0)).to_vec();
+            days[0].on = true;
+            state.lines = rows(days);
+        }
+        Card::Year => {
+            state.title = "2026".into();
+            state.sub = "7 gün kaldı".into();
+            state.value = 358.0;
+        }
+        Card::System => {
+            state.lines = rows(vec![
+                line("", "İşlemci", "3,9 GHz", "%34", 0.34),
+                line("", "Bellek", "12,6 / 16 GB", "%79", 0.79),
+                line("", "Ekran kartı", "RTX", "%12", 0.12),
+                Line { warn: true, ..line("", "Disk", "C:", "%93", 0.93) },
+            ]);
+        }
+        Card::Pomodoro => {
+            state.big = "18:42".into();
+            state.sub = "Çalışma".into();
+            state.settings = list(vec![number("Çalışma", "25 dk"), number("Mola", "5 dk"), Setting { switch: true, on: true, ..number("Kendiliğinden sürsün", "") }]);
+            state.actions = words(&["Duraklat", "Sıfırla"]);
+        }
+        Card::Timer => {
+            state.big = "25:00".into();
+            state.sub = "".into();
+            state.value = 0.0;
+            state.lines = rows(["5", "10", "15", "30", "60"].map(|m| line("", m, "", "", -1.0)).to_vec());
+            state.settings = list(vec![number("Süre", "25 dk")]);
+            state.actions = words(&["Başlat"]);
+        }
+        Card::Alarm => {
+            state.big = "07:30".into();
+            state.sub = "Kurulu".into();
+            state.note = "7 sa 12 dk sonra çalacak".into();
+            state.value = -1.0;
+            state.settings = list(vec![number("Saat", "07"), number("Dakika", "30"), Setting { switch: true, ..number("Her gün çalsın", "") }]);
+            state.actions = words(&["Alarmı kapat"]);
+        }
+        Card::Workend => {
+            state.big = "3 sa 24 dk".into();
+            state.sub = "".into();
+            state.note = "sonra mesai bitiyor".into();
+            state.value = -1.0;
+            state.settings = list(vec![number("Çıkış saati", "18:00")]);
+        }
+        Card::Break => {
+            state.big = "32 dk".into();
+            state.sub = "Bugün 4 sa 12 dk".into();
+            state.settings = list(vec![number("Haber ver", "50 dk")]);
+            state.actions = words(&["Ara verdim"]);
+        }
+        Card::Counter => {
+            state.sub = "".into();
+            state.value = -1.0;
+            state.settings = list(vec![number("Adım", "1")]);
+            state.actions = words(&["Artır", "Azalt", "Sıfırla"]);
+        }
+        Card::Stopwatch => {
+            state.big = "12:41".into();
+            state.sub = "".into();
+            state.value = -1.0;
+            state.actions = words(&["Durdur", "Sıfırla"]);
+        }
+        Card::Water => {
+            state.big = "5".into();
+            state.sub = "/ 8 bardak".into();
+            state.value = 0.62;
+            state.settings = list(vec![number("Günlük hedef", "8")]);
+        }
+        Card::Moon => {
+            state.big = "Dolunay".into();
+            state.value = 0.45;
+            state.lines = rows(vec![line("\u{E708}", "Sonraki yeni ay", "", "8 Oca", -1.0)]);
+        }
+        Card::Agenda => {
+            state.title = "25 Aralık Cuma".into();
+            state.note = "3 iş kaldı".into();
+            state.lines = rows(vec![
+                Line { warn: true, ..line("", "Raporu gönder", "Dün", "", -1.0) },
+                line("", "Toplantı", "", "14:30", 0.604),
+                line("", "Spor", "", "18:00", 0.75),
+                Line { on: true, ..line("", "Kahvaltı", "", "09:00", 0.375) },
+            ]);
+        }
+        Card::Chat => state = chat(0),
+        Card::Limits => {
+            state = CardState { value: -1.0, actions: words(&["Claude bağlantısını kes"]), ..Default::default() };
+            state.lines = rows(vec![
+                line("", "Claude, 5 saat", "2 sa 10 dk sonra sıfırlanır", "%42", 0.42),
+                Line { warn: true, ..line("", "Claude, hafta", "3 gün sonra sıfırlanır", "%93", 0.93) },
+                line("", "ChatGPT, 5 saat", "4 sa sonra sıfırlanır", "%12", 0.12),
+            ]);
+        }
+        Card::Github | Card::Linear => {
+            state = CardState {
+                value: -1.0,
+                mode: 1,
+                note: "GitHub'dan bir erişim anahtarı al. Bildirimleri ve çekme isteklerini okuma izni yeter.".into(),
+                ask: "ghp_… veya github_pat_…".into(),
+                secret: true,
+                actions: words(&["Sayfasını aç"]),
+                ..Default::default()
+            };
+        }
+        Card::Whatsapp | Card::X | Card::Google | Card::Instagram | Card::Tiktok => {
+            let page = crate::shortcuts::page(card).unwrap();
+            state = CardState { value: -1.0, mode: 2, ask: page.ask.into(), ..Default::default() };
+            state.lines = rows(page.rows.iter().map(|r| line(r.0, r.1, "", "", -1.0)).collect());
+        }
+        Card::Gmail | Card::Events | Card::Stripe | Card::Shopify | Card::Youtube | Card::Cursor => {
+            let big = if matches!(card, Card::Stripe | Card::Shopify) { "₺4.280,00" } else { "" };
+            state = CardState { value: -1.0, big: big.into(), sub: "3 okunmamış".into(), actions: words(&["Aç", "Bağlantıyı kes"]), ..Default::default() };
+            state.lines = rows(vec![
+                line("", "Siparişin yola çıktı", "Örnek Mağaza", "", -1.0),
+                line("", "Haftalık özetin ve biraz uzun bir konu", "Bülten", "18:20", -1.0),
+                Line { warn: true, ..line("", "Toplantı notları", "Ada", "Bugün", -1.0) },
+                line("", "Fatura", "Muhasebe", "", -1.0),
+            ]);
+        }
+        Card::Notes => state.note = "Proje notları\n- tasarımı bitir\n- ölçümü yaz".into(),
+        Card::Sun => {
+            state.big = "9 sa 12 dk".into();
+            state.lines = rows(vec![line("\u{E706}", "Gün doğumu", "", "08:21", -1.0), line("\u{E708}", "Gün batımı", "", "17:33", -1.0)]);
+        }
+        _ => {
+            state.lines = rows(vec![
+                line("\u{E774}", "Birinci satır", "Ayrıntısı", "18:21", 0.6),
+                line("\u{E8B7}", "İkinci satır", "Biraz uzunca ayrıntı yazısı", "%42", 0.42),
+                Line { on: true, ..line("\u{E734}", "Üçüncü satır", "Dün", "12 MB", -1.0) },
+                Line { warn: true, ..line("\u{E814}", "Dördüncü satır", "", "%93", 0.93) },
+            ])
+        }
+    }
+    state
+}
+
+fn chat(mode: i32) -> CardState {
+    use crate::ai::Ai;
+    let mut state = CardState {
+        value: Ai::Claude.hue(),
+        sub: "claude-opus-5-6".into(),
+        mode,
+        ask: "Claude'a sor".into(),
+        settings: list(Ai::ALL.map(|a| Setting { name: a.mark().into(), value: a.name().into(), on: a == Ai::Claude, ..Default::default() }).to_vec()),
+        ..Default::default()
+    };
+    match mode {
+        0 => {
+            state.note = "Toplantı perşembe 14:30'a alındı. Sunumu Ada hazırlayacak, bütçe tablosunu çarşambaya kadar göndermemiz gerekiyor.".into();
+            state.actions = words(&["Özetle", "Çevir", "Açıkla", "Düzelt"]);
+        }
+        1 => {
+            state.big = "Bu metni özetle".into();
+            state.note = "Toplantı perşembe 14:30'da.\n\n• Sunum: Ada\n• Bütçe tablosu: çarşambaya kadar\n\nİstersen takvime ekleyebileceğin kısa bir hatırlatma da yazabilirim.".into();
+            state.ask = "Devam et".into();
+            state.actions = words(&["Kopyala", "Yeni konuşma"]);
+        }
+        2 => {
+            state.lines = list(["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"].iter().enumerate().map(|(i, m)| line(if i == 0 { "\u{E73E}" } else { " " }, m, "", "", -1.0)).collect());
+        }
+        _ => {
+            state.sub = "".into();
+            state.note = "Cevaplar bu kartta görünsün istersen Claude API anahtarını yaz. Anahtar Windows'un şifreli kasasında durur, yalnızca Claude sunucusuna gider. API kullanımı aboneliğinden ayrı ücretlendirilir.".into();
+            state.ask = "API anahtarı".into();
+            state.secret = true;
+            state.actions = words(&["Anahtar sayfasını aç"]);
+        }
+    }
+    state
+}
+
+fn panel_data(p: PanelData<'_>) {
+    p.set_weather_city("Ankara".into());
+    p.set_weather_text("Parçalı bulutlu".into());
+    p.set_weather_temperature("9°".into());
+    p.set_weather_feels("Hissedilen 6°".into());
+    p.set_weather_sky(2);
+    p.set_weather_days(list(
+        ["Bugün", "Cuma", "Cumartesi", "Pazar"]
+            .iter()
+            .enumerate()
+            .map(|(i, d)| ForecastDay { name: (*d).into(), sky: i as i32 + 2, high: "11°".into(), low: "3°".into() })
+            .collect(),
+    ));
+    p.set_todos(list(vec![
+        TodoItem { text: "Tasarımı bitir".into(), done: true, ..Default::default() },
+        TodoItem { text: "Ölçümü yaz".into(), day: "Yarın".into(), ..Default::default() },
+        TodoItem { text: "Market".into(), day: "Dün".into(), late: true, ..Default::default() },
+    ]));
+    p.set_month("Aralık 2026".into());
+    p.set_weekdays(list(["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"].map(slint::SharedString::from).to_vec()));
+    p.set_days(list(
+        (0..42)
+            .map(|i: i32| DayCell {
+                number: format!("{}", (i + 29) % 31 + 1).into(),
+                in_month: (1..32).contains(&i),
+                today: i == 24,
+                selected: i == 26,
+                marked: i == 10,
+            })
+            .collect(),
+    ));
+    p.set_week(list((0..7).map(|i: i32| DayCell { number: (21 + i).to_string().into(), in_month: true, today: i == 4, selected: i == 4, marked: i % 3 == 1 }).collect()));
+    p.set_states(list(Card::ALL.iter().map(|c| state(*c)).collect()));
+}
+
+#[test]
+#[ignore = "resim dosyaları yazar"]
+fn gallery() {
+    slint::platform::set_platform(Box::new(Paper)).unwrap();
+
+    let mut boards: Vec<(String, Vec<(Kind, f32)>)> =
+        Kind::ALL.chunks(16).enumerate().map(|(page, kinds)| (format!("bar{page}"), kinds.iter().map(|k| (*k, 0.0)).collect())).collect();
+    use Kind::*;
+    let narrow = [Clock, Todo, Ram, Weather, Tomorrow, Hourly, Dollar, Bars, CpuGraph, Battery, Moon, Music, Headset, Island, Apps, Greeting];
+    for width in [40.0, 84.0, 130.0, 200.0] {
+        let limit = |k: &Kind| k.widths().map_or(0.0, |(least, most)| f32::clamp(width, least as f32, most as f32));
+        boards.push((format!("dar{width}"), narrow.iter().map(|k| (*k, limit(k))).collect()));
+    }
+    boards.push(("edit".into(), [Headset, Tomorrow, Bars, Island, Apps, Explorer, Status, Clock, Tray, Todo].map(|k| (k, 0.0)).to_vec()));
+    for (name, kinds) in boards {
+        let editing = name == "edit";
+        let bar = Bar::new().unwrap();
+        tint(Theme::get(&bar));
+        bar.set_editing(editing);
+        data(Data::get(&bar));
+        Data::get(&bar).set_tiles(list(kinds.iter().map(|(k, _)| tile(*k)).collect()));
+        let widths = Rc::new(std::cell::RefCell::new(vec![100.0f32; kinds.len()]));
+        let seen = widths.clone();
+        bar.on_widget_width(move |i, w| seen.borrow_mut()[i as usize] = w);
+        shoot(&name, 1920, 40, || {
+            for _ in 0..3 {
+                let mut x = 14.0;
+                let mut items = vec![];
+                for ((kind, limit), width) in kinds.iter().zip(widths.borrow().iter()) {
+                    let handle = (editing && kind.widths().is_some()) as i32;
+                    items.push(WidgetItem { style: kind.info().style, hue: kind.info().hue, x, shown: true, limit: *limit, handle, ..Default::default() });
+                    x += width + if editing { 12.0 } else { 4.0 };
+                }
+                bar.set_pills(list(vec![PillItem { x: 8.0, width: x + 2.0 }]));
+                bar.set_widgets(list(items));
+                bar.show().unwrap();
+                let window = LAST.with_borrow(|w| w.clone()).unwrap();
+                let mut scrap = vec![PremultipliedRgbaColor::default(); 1920 * 40];
+                slint::platform::update_timers_and_animations();
+                window.request_redraw();
+                window.draw_if_needed(|r| {
+                    r.render(&mut scrap, 1920);
+                });
+            }
+        });
+    }
+
+    for (page, cards) in Card::ALL.chunks(8).enumerate() {
+        let panel = Panel::new().unwrap();
+        tint(Theme::get(&panel));
+        data(Data::get(&panel));
+        panel_data(PanelData::get(&panel));
+        let (mut column, mut row) = (0, 0);
+        let items = Card::ALL.iter().map(|card| {
+            let info = card.info();
+            let shown = cards.contains(card);
+            if shown && column + info.span as i32 > 4 {
+                (column, row) = (0, row + 1);
+            }
+            let item = CardItem {
+                kind: info.kind,
+                name: info.title.into(),
+                glyph: info.glyph.into(),
+                hue: info.hue,
+                span: info.span as i32,
+                column,
+                row,
+                shown,
+            };
+            if shown {
+                column += info.span as i32;
+            }
+            item
+        });
+        panel.set_cards(list(items.collect()));
+        panel.set_rows(row + 1);
+        panel.set_room(1100.0);
+        panel.set_anchor(488.0);
+        panel.set_open(true);
+        shoot(&format!("panel{page}"), 976, 1100, || panel.show().unwrap());
+    }
+
+    for mode in 0..5 {
+        let panel = Panel::new().unwrap();
+        tint(Theme::get(&panel));
+        let mut states: Vec<CardState> = Card::ALL.iter().map(|c| state(*c)).collect();
+        states[Card::Chat as usize] = if mode == 4 { CardState { note: "".into(), actions: words(&[]), fill: "Soru kendi uygulamasında açılır.".into(), sub: "".into(), ..chat(0) } } else { chat(mode) };
+        PanelData::get(&panel).set_states(list(states));
+        panel.set_cards(list(Card::ALL.iter().map(|card| {
+            let info = card.info();
+            CardItem { kind: info.kind, name: info.title.into(), glyph: info.glyph.into(), hue: info.hue, span: info.span as i32, ..Default::default() }
+        }).collect()));
+        panel.set_solo(Card::Chat as i32);
+        panel.set_room(320.0);
+        panel.set_anchor(488.0);
+        panel.set_open(true);
+        shoot(&format!("sohbet{mode}"), 976, 320, || panel.show().unwrap());
+    }
+
+    let quick = Quick::new().unwrap();
+        tint(Theme::get(&quick));
+    data(Data::get(&quick));
+    let names = [("\u{E839}", "Ethernet", "Bağlı"), ("\u{E702}", "Bluetooth", "Yok"), ("\u{E708}", "Gece ışığı", "Açık"), ("\u{E793}", "Koyu tema", ""), ("\u{E7E8}", "Güç", "Dengeli"), ("\u{E720}", "Mikrofon", "Açık"), ("\u{E722}", "Ekran al", "")];
+    quick.set_tiles(list(
+        names
+            .iter()
+            .enumerate()
+            .map(|(i, (g, n, d))| QuickTile { glyph: (*g).into(), name: (*n).into(), detail: (*d).into(), on: i % 3 != 1, expands: i < 2, ..Default::default() })
+            .collect(),
+    ));
+    quick.set_volume_present(true);
+    quick.set_volume(0.64);
+    quick.set_microphone_present(true);
+    quick.set_microphone(0.9);
+    quick.set_open(true);
+    shoot("quick", 364, 620, || quick.show().unwrap());
+
+    let quick = Quick::new().unwrap();
+        tint(Theme::get(&quick));
+    quick.set_page("Ses çıkışı".into());
+    quick.set_page_has_switch(true);
+    quick.set_page_on(true);
+    quick.set_rows(list(vec![
+        QuickRow { glyph: "\u{E7F5}".into(), title: "Hoparlör".into(), detail: "Kullanılıyor".into(), on: true, clickable: true, asking: false },
+        QuickRow { glyph: "\u{E7F6}".into(), title: "Kulaklık".into(), detail: "Hazır".into(), clickable: true, ..Default::default() },
+    ]));
+    quick.set_open(true);
+    shoot("quick2", 364, 620, || quick.show().unwrap());
+    quick.set_page_has_switch(false);
+    quick.set_page_mixes(true);
+    let voice = |name: &str, volume: f32, muted: bool, i: u8| MixerRow {
+        icon: crate::icon::fit(&icon(90 + i * 40, 200 - i * 40, 120), 20.0),
+        name: name.into(),
+        glyph: if muted { "\u{E74F}" } else { "\u{E994}" }.into(),
+        volume,
+        muted,
+    };
+    quick.set_mixer(list(vec![
+        voice("Discord", 0.8, false, 0),
+        voice("Opera GX Internet Browser", 0.45, false, 1),
+        voice("Oldukça uzun adı olan bir uygulama", 1.0, true, 2),
+        MixerRow { icon: Image::default(), ..voice("Sistem sesleri", 0.3, false, 3) },
+    ]));
+    shoot("mixer", 364, 620, || quick.show().unwrap());
+
+    for grid in [true, false] {
+        let search = Search::new().unwrap();
+        tint(Theme::get(&search));
+        search.set_grid(grid);
+        if !grid {
+            search.set_query("not".into());
+        }
+        let row = |i: u8, size: f32| SearchRow {
+            icon: if i % 5 == 4 { Image::default() } else { crate::icon::fit(&icon(90 + i * 6, 200 - i * 5, 120 + i * 4), size) },
+            glyph: "\u{E8B7}".into(),
+            title: ["Not Defteri", "Ayarlar", "Roblox Studio", "Belgeler"][i as usize % 4].into(),
+            detail: "Uygulama".into(),
+            letter: if i.is_multiple_of(4) { "A" } else { "" }.into(),
+            kind: 1,
+            ..Default::default()
+        };
+        search.set_results(list((0..if grid { 24 } else { 6u8 }).map(|i| row(i, 34.0)).collect()));
+        if grid {
+            search.set_tops(10);
+            search.set_letters(list("#ABCDEFGHIKLMNOPRSTUVWXYZ".chars().map(|c| Letter { name: c.to_string().into(), row: 0 }).collect()));
+            search.set_aside(list((0..14u8).map(|i| SearchRow { detail: "5 dk önce".into(), ..row(i, if i == 0 || i == 9 { 48.0 } else if i > 9 { 24.0 } else { 34.0 }) }).collect()));
+        }
+        search.set_open(true);
+        shoot(if grid { "search" } else { "search2" }, 860, 600, || search.show().unwrap());
+    }
+
+    let menu = Menu::new().unwrap();
+        tint(Theme::get(&menu));
+    let row = |glyph: &str, text: &str| MenuRow { glyph: glyph.into(), text: text.into(), ..Default::default() };
+    menu.set_rows(list(vec![
+        MenuRow { header: true, icon: icon(230, 230, 235), ..row("", "Roblox Studio") },
+        row("\u{E710}", "Yeni pencere"),
+        MenuRow { mark: "\u{E73E}".into(), ..row("\u{E718}", "Çubuğa sabitle") },
+        MenuRow { mark: "\u{E76C}".into(), ..row("\u{E790}", "Renk") },
+        MenuRow { separator: true, ..Default::default() },
+        MenuRow { disabled: true, ..row("\u{E7EF}", "Yönetici olarak aç") },
+        MenuRow { danger: true, ..row("\u{E711}", "Pencereyi kapat") },
+    ]));
+    menu.set_open(true);
+    menu.set_selected(1);
+    shoot("menu", 268, 300, || menu.show().unwrap());
+
+    let tray = Menu::new().unwrap();
+        tint(Theme::get(&tray));
+    tray.set_columns(4);
+    tray.set_rows(list((0..11u8).map(|i| MenuRow { icon: crate::icon::fit(&icon(90 + i * 12, 220 - i * 10, 120), 16.0), ..row("", "Uygulama") }).collect()));
+    tray.set_open(true);
+    tray.set_selected(5);
+    shoot("tray", 268, 160, || tray.show().unwrap());
+
+    for page in 0..3 {
+        let studio = Studio::new().unwrap();
+        tint(Theme::get(&studio));
+        studio.set_groups(list(crate::studio::beads()));
+        let mut place = -1;
+        let group = GROUPS.len() - 1;
+        studio.set_group(group as i32);
+        studio.set_items(list(
+            Kind::ALL
+                .iter()
+                .map(|k| {
+                    let info = k.info();
+                    place += (info.group == group) as i32;
+                    PaletteItem {
+                        name: info.title.into(),
+                        hint: info.hint.into(),
+                        glyph: info.glyph.into(),
+                        hue: info.hue,
+                        place: if info.group == group { place } else { -1 },
+                        on_board: place % 3 == 0,
+                    }
+                })
+                .collect(),
+        ));
+        studio.set_found(place + 1);
+        studio.set_can_undo(true);
+        crate::studio::show(&studio, &crate::config::Config { height: 44, solid: 80, ..Default::default() }, Default::default(), false);
+        studio.set_page(page);
+        shoot(&format!("studio{page}"), 960, 452, || studio.show().unwrap());
+    }
+
+    let notice = Notice::new().unwrap();
+        tint(Theme::get(&notice));
+    notice.set_glyph("\u{E7F6}".into());
+    notice.set_name("Kulaklık".into());
+    notice.set_detail("Bağlandı".into());
+    notice.set_share(0.8);
+    notice.set_open(true);
+    shoot("notice", 340, 84, || notice.show().unwrap());
+
+    let switcher = Switcher::new().unwrap();
+        tint(Theme::get(&switcher));
+    switcher.set_board_width(700.0);
+    switcher.set_board_height(230.0);
+    switcher.set_selected(1);
+    switcher.set_items(list(
+        (0..3)
+            .map(|i| SwitchItem { x: 20.0 + 222.0 * i as f32, y: 20.0, width: 214.0, height: 190.0, icon: icon(90 + 60 * i, 160, 240 - 60 * i), title: "Pencere başlığı".into(), minimized: i == 2, closable: true })
+            .collect(),
+    ));
+    shoot("switcher", 700, 230, || switcher.show().unwrap());
+}

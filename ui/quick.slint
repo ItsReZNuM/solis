@@ -1,0 +1,456 @@
+import { Theme, Motion, Icon, IconButton, Slider, Field, Chip, Toggle, Trail } from "theme.slint";
+import { Data } from "data.slint";
+
+export struct QuickTile {
+    glyph: string,
+    name: string,
+    detail: string,
+    on: bool,
+    // Yanındaki okla ayrıntısı açılır.
+    expands: bool,
+    // Bu bilgisayarda yok.
+    missing: bool,
+    // Düzenlerken: panelde duruyor mu?
+    chosen: bool,
+}
+
+// Ayrıntı sayfasının satırı: bir ağ, bir cihaz veya bir bilgi.
+export struct QuickRow {
+    glyph: string,
+    title: string,
+    detail: string,
+    on: bool,
+    // Altında parola kutusu açık.
+    asking: bool,
+    clickable: bool,
+}
+
+// Ses çıkaran bir uygulama ve kendi sesi.
+export struct MixerRow {
+    icon: image,
+    name: string,
+    glyph: string,
+    volume: float,
+    muted: bool,
+}
+
+// Hızlı ayarların kendi rengi: koyu kahve.
+global Warm {
+    out property <float> hue: 55;
+    out property <color> tint: Theme.tint(55);
+    out property <color> on-tint: Theme.on-tint(55);
+}
+
+component Switch inherits Rectangle {
+    in property <QuickTile> tile;
+    in property <bool> editing;
+    callback clicked();
+    callback expanded();
+    callback menu();
+    height: 56px;
+    property <bool> lit: root.tile.on && !root.editing;
+    border-radius: root.lit ? 20px : 16px;
+    background: root.lit ? (touch.has-hover ? Warm.tint.brighter(8%) : Warm.tint) : touch.has-hover ? Theme.hover : Theme.pill;
+    opacity: root.editing ? (root.tile.chosen ? 1 : 0.5) : root.tile.missing ? 0.5 : 1;
+    animate background { duration: 140ms; }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.menu(); }
+        }
+    }
+    Rectangle {
+        x: 11px;
+        width: 34px;
+        height: 34px;
+        border-radius: 17px;
+        background: root.lit ? Warm.on-tint.with-alpha(16%) : Theme.pill;
+        animate background { duration: 160ms; }
+        Icon { text: root.tile.glyph; font-size: 16px; color: root.lit ? Warm.on-tint : Theme.text; }
+    }
+    VerticalLayout {
+        x: 54px;
+        width: parent.width - (root.tile.expands || root.editing ? 84px : 62px);
+        alignment: center;
+        Text { text: root.tile.name; color: root.lit ? Warm.on-tint : Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+        if root.tile.detail != "": Text { text: root.tile.detail; color: root.lit ? Warm.on-tint.with-alpha(75%) : Theme.muted; font-size: 11px; overflow: elide; }
+    }
+    if root.editing: Icon {
+        x: parent.width - 28px;
+        width: 18px;
+        text: root.tile.chosen ? "\u{E73E}" : "\u{E710}";
+        font-size: 12px;
+        color: root.tile.chosen ? Warm.tint : Theme.muted;
+    }
+    if root.tile.expands && !root.editing: Rectangle {
+        x: parent.width - 30px;
+        width: 26px;
+        height: 100%;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 8px;
+            background: arrow.has-hover ? (root.lit ? Warm.on-tint.with-alpha(18%) : Theme.hover) : transparent;
+            Icon { text: "\u{E76C}"; font-size: 10px; color: root.lit ? Warm.on-tint : Theme.muted; }
+        }
+        arrow := TouchArea { clicked => { root.expanded(); } }
+    }
+}
+
+component Level inherits HorizontalLayout {
+    in property <string> glyph;
+    in property <float> value;
+    in property <bool> muted;
+    in property <bool> can-mute: true;
+    callback mute();
+    callback moved <=> slider.moved;
+    height: 34px;
+    spacing: 10px;
+    VerticalLayout {
+        alignment: center;
+        IconButton {
+            size: 32px;
+            glyph: root.glyph;
+            tint: root.muted ? Theme.muted : Warm.tint;
+            clicked => { if (root.can-mute) { root.mute(); } }
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        slider := Slider { value: root.value; muted: root.muted; accent: Warm.tint; }
+    }
+    Text {
+        width: 34px;
+        text: root.muted ? "Kapalı" : round(root.value * 100);
+        color: Theme.muted;
+        font-size: root.muted ? 10px : 12px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+component Voice inherits Rectangle {
+    in property <MixerRow> app;
+    callback muted <=> mute.clicked;
+    callback moved <=> slider.moved;
+    height: 58px;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        spacing: 12px;
+        if root.app.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Image { width: 20px; height: 20px; source: root.app.icon; opacity: root.app.muted ? 0.45 : 1; }
+        }
+        if root.app.icon.width == 0: Icon { width: 20px; text: "\u{E7F4}"; font-size: 16px; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                Text { horizontal-stretch: 1; min-width: 0px; text: root.app.name; color: Theme.text; font-size: 12px; font-weight: 500; overflow: elide; }
+                Text { text: root.app.muted ? "Kapalı" : round(root.app.volume * 100); color: Theme.muted; font-size: 11px; horizontal-alignment: right; }
+            }
+            slider := Slider { wheel: false; accent: Warm.tint; value: root.app.volume; muted: root.app.muted; }
+        }
+        VerticalLayout {
+            alignment: center;
+            mute := IconButton { size: 32px; glyph: root.app.glyph; tint: root.app.muted ? Theme.muted : Warm.tint; }
+        }
+    }
+}
+
+// Hızlı ayarlar. Her kutu yerinde çalışır; Windows ayarı sağ tıkta.
+export component Quick inherits Window {
+    in property <bool> open;
+    in property <bool> at-top;
+    // Düzenlerken bütün kutular, yoksa seçili olanlar.
+    in property <[QuickTile]> tiles;
+    in property <[QuickRow]> rows;
+    // Satırlardan biri parola istiyor.
+    in property <bool> asking;
+    in-out property <bool> editing;
+    // Boş değilse ayrıntı sayfası görünür.
+    in property <string> page;
+    in property <string> page-status;
+    in property <bool> page-has-switch;
+    in property <bool> page-on;
+    // Sayfanın altındaki düğme, boşsa yok.
+    in property <string> page-action;
+
+    // Sayfanın altında uygulamaların sesi de var mı?
+    in property <bool> page-mixes;
+    in property <[MixerRow]> mixer;
+    callback voice-moved(int, float);
+    callback voice-muted(int);
+
+    in property <float> volume;
+    in property <bool> volume-present;
+    in property <bool> volume-muted;
+    in property <float> microphone;
+    in property <bool> microphone-present;
+    in property <bool> microphone-muted;
+    in property <float> brightness;
+    in property <bool> brightness-present;
+
+    callback tile-clicked(int);
+    callback tile-expanded(int);
+    callback tile-menu(int);
+    callback row-clicked(int);
+    callback row-menu(int);
+    callback password-given(int, string);
+    callback page-switched();
+    callback page-acted();
+    callback page-settings();
+    callback back();
+    callback edit-toggled();
+    callback set-volume(float);
+    callback mute-volume();
+    callback set-microphone(float);
+    callback mute-microphone();
+    callback set-brightness(float);
+    callback open-settings();
+    callback lock();
+    callback escaped();
+    callback shaped(length, length);
+
+    property <int> levels: (root.volume-present ? 1 : 0) + (root.microphone-present ? 1 : 0) + (root.brightness-present ? 1 : 0);
+    property <int> lines: min(root.editing ? 8 : 5, ceil(root.tiles.length / 2));
+    property <length> tiles-height: root.lines * 64px - 8px;
+    // Sayfa içeriği kadar uzar; parola istenirken en uzun haline gelir.
+    property <length> page-height: root.asking ? 440px
+        : 74px + (root.page-status != "" ? 42px : 0px) + root.rows.length * 50px + (root.page-action != "" ? 42px : 0px)
+            + (root.page-mixes ? 42px + max(34px, root.mixer.length * 60px) : 0px);
+    property <length> full-height: root.page != "" ? clamp(root.page-height, 176px, 464px)
+        : 32px + root.tiles-height + (root.levels > 0 && !root.editing ? 14px + root.levels * 40px - 6px : 0px) + 52px;
+    public function report-shape() {
+        root.shaped(root.at-top ? 0px : root.height - root.full-height, root.full-height);
+    }
+    public function reset() { keys.focus(); }
+    changed full-height => { root.report-shape(); }
+
+    title: "Solis hızlı ayarlar";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: 364px;
+    height: 620px;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (root.page != "") { root.back(); } else { root.escaped(); }
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        y: (root.at-top ? 0px : root.height - root.full-height) + (root.open ? 0px : root.at-top ? -16px : 16px);
+        height: root.full-height;
+        opacity: root.open ? 1 : 0;
+        border-radius: 28px;
+        background: Theme.calm(Warm.hue);
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        animate y { duration: 200ms; easing: Motion.ease; }
+        animate opacity { duration: 120ms; }
+
+        if root.page == "": VerticalLayout {
+            padding: 16px;
+            padding-bottom: 10px;
+            spacing: 14px;
+            alignment: start;
+
+            Flickable {
+                height: root.tiles-height;
+                interactive: false;
+                content-height: max(self.height, ceil(root.tiles.length / 2) * 64px - 8px);
+                for tile[i] in root.tiles: Switch {
+                    x: mod(i, 2) * 170px;
+                    y: floor(i / 2) * 64px;
+                    width: 162px;
+                    tile: tile;
+                    editing: root.editing;
+                    clicked => { root.tile-clicked(i); }
+                    expanded => { root.tile-expanded(i); }
+                    menu => { root.tile-menu(i); }
+                }
+            }
+
+            if root.levels > 0 && !root.editing: VerticalLayout {
+                spacing: 6px;
+                if root.volume-present: Level {
+                    glyph: Data.volume-glyph;
+                    value: root.volume;
+                    muted: root.volume-muted;
+                    mute => { root.mute-volume(); }
+                    moved(to) => { root.set-volume(to); }
+                }
+                if root.microphone-present: Level {
+                    glyph: root.microphone-muted ? "\u{F781}" : "\u{E720}";
+                    value: root.microphone;
+                    muted: root.microphone-muted;
+                    mute => { root.mute-microphone(); }
+                    moved(to) => { root.set-microphone(to); }
+                }
+                if root.brightness-present: Level {
+                    glyph: "\u{E706}";
+                    can-mute: false;
+                    value: root.brightness;
+                    moved(to) => { root.set-brightness(to); }
+                }
+            }
+
+            HorizontalLayout {
+                height: 34px;
+                spacing: 4px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.editing ? "Göstermek istediklerini seç"
+                        : Data.battery-present ? "Pil %" + Data.battery-percent + (Data.battery-charging ? ", şarj oluyor" : "") : Data.long-date;
+                    color: Theme.muted;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if root.editing: VerticalLayout {
+                    alignment: center;
+                    Chip { text: "Bitti"; filled: true; accent: Warm.tint; on-accent: Warm.on-tint; clicked => { root.edit-toggled(); } }
+                }
+                if !root.editing: IconButton { size: 34px; glyph: "\u{E72E}"; clicked => { root.lock(); } }
+                if !root.editing: IconButton { size: 34px; glyph: "\u{E70F}"; clicked => { root.edit-toggled(); } }
+                if !root.editing: IconButton { size: 34px; glyph: "\u{E713}"; clicked => { root.open-settings(); } }
+            }
+        }
+
+        if root.page != "": Rectangle {
+            VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                HorizontalLayout {
+                    height: 34px;
+                    spacing: 8px;
+                    IconButton { size: 34px; glyph: "\u{E72B}"; clicked => { root.back(); } }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.page;
+                        color: Theme.text;
+                        font-size: 15px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    if root.page-has-switch: VerticalLayout {
+                        alignment: center;
+                        Toggle {
+                            on: root.page-on;
+                            accent: Warm.tint;
+                            on-accent: Warm.on-tint;
+                            TouchArea { clicked => { root.page-switched(); } }
+                        }
+                    }
+                    IconButton { size: 34px; glyph: "\u{E713}"; tint: Theme.muted; clicked => { root.page-settings(); } }
+                }
+                pages := Flickable {
+                    vertical-stretch: 1;
+                    interactive: false;
+                    content-height: max(self.height, list.preferred-height);
+                    animate content-y { duration: self.jumping ? 260ms : 0ms; easing: Motion.ease; }
+                    property <bool> jumping;
+                    list := VerticalLayout {
+                        alignment: start;
+                        spacing: 2px;
+                        if root.page-status != "": Text {
+                            height: 40px;
+                            text: root.page-status;
+                            color: Theme.muted;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        for row[i] in root.rows: Rectangle {
+                            border-radius: 12px;
+                            background: row.on ? Warm.tint.with-alpha(18%) : line.has-hover && row.clickable ? Theme.pill : transparent;
+                            VerticalLayout {
+                                Rectangle {
+                                    height: 48px;
+                                    line := TouchArea {
+                                        enabled: row.clickable;
+                                        clicked => { root.row-clicked(i); }
+                                        pointer-event(event) => {
+                                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.row-menu(i); }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 12px;
+                                        Icon { width: 20px; text: row.glyph; font-size: 16px; color: row.on ? Warm.tint : Theme.text; }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            alignment: center;
+                                            Text { text: row.title; color: Theme.text; font-size: 13px; font-weight: 500; overflow: elide; }
+                                            if row.detail != "": Text { text: row.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                                        }
+                                        if row.on: Icon { text: "\u{E73E}"; font-size: 12px; color: Warm.tint; }
+                                    }
+                                }
+                                if row.asking: HorizontalLayout {
+                                    padding: 8px;
+                                    spacing: 6px;
+                                    secret := Field {
+                                        horizontal-stretch: 1;
+                                        accent: Warm.tint;
+                                        placeholder: "Ağ parolası";
+                                        input-type: InputType.password;
+                                        accepted(text) => { root.password-given(i, text); }
+                                        escaped => { root.back(); }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Chip { text: "Bağlan"; filled: true; accent: Warm.tint; on-accent: Warm.on-tint; clicked => { root.password-given(i, secret.text); } }
+                                    }
+                                }
+                            }
+                        }
+                        mixer-top := Rectangle {
+                            height: root.page-mixes ? 40px : 0px;
+                            visible: root.page-mixes;
+                            Text { x: 12px; y: 16px; text: "Uygulamalar"; color: Theme.muted; font-size: 12px; font-weight: 600; }
+                        }
+                        if root.page-mixes && root.mixer.length == 0: Rectangle {
+                            height: 32px;
+                            Text { x: 12px; text: "Şu an ses çıkaran uygulama yok."; color: Theme.muted; font-size: 12px; }
+                        }
+                        for voice[i] in root.page-mixes ? root.mixer : []: Voice {
+                            app: voice;
+                            moved(to) => { root.voice-moved(i, to); }
+                            muted => { root.voice-muted(i); }
+                        }
+                    }
+                }
+                if root.page-action != "": Chip { text: root.page-action; clicked => { root.page-acted(); } }
+            }
+            Trail { x: parent.width - 6px; top: pages.y; view: pages.height; full: pages.content-height; at: pages.content-y; }
+            // Uygulama sesleri aşağıda kaldıysa oraya götürür.
+            if root.page-mixes && mixer-top.y + pages.content-y > pages.height - 50px: Chip {
+                x: (parent.width - self.width) / 2;
+                y: parent.height - self.height - 14px;
+                width: self.min-width;
+                text: "Uygulama sesleri";
+                filled: true;
+                accent: Warm.tint;
+                on-accent: Warm.on-tint;
+                clicked => {
+                    pages.jumping = true;
+                    pages.content-y = max(pages.height - pages.content-height, -mixer-top.y);
+                    pages.jumping = false;
+                }
+            }
+        }
+    }
+}

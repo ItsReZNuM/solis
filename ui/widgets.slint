@@ -1,0 +1,914 @@
+import { Theme, Motion, Icon, IconButton, Badge, Ring, ClockFace, MoonFace } from "theme.slint";
+import { Data, AppItem, Tile, Hour, Equalizer } from "data.slint";
+import { SkyIcon } from "sky.slint";
+
+export enum WidgetStyle {
+    apps, island, tile, button, ring, analog, date, graph, net, battery,
+    music, controls, weather, moon, separator, space, status, tray,
+    flip, binary, hours, quote, bars, quick, agenda
+}
+
+export struct WidgetItem {
+    style: WidgetStyle,
+    // Renk tonu, eksiyse renksiz.
+    hue: float,
+    x: length,
+    shown: bool,
+    dragging: bool,
+    // Bırakılırsa bardan kaldırılacak.
+    leaving: bool,
+    // Kullanıcının seçtiği genişlik, 0 ise içeriğe göre.
+    limit: length,
+    // Genişlik tutamağı: 1 sağ kenarda, -1 sol kenarda, 0 yok.
+    handle: int,
+    resizing: bool,
+}
+
+// Yan yana duran widget'ların ortak koyu zemini.
+export struct PillItem {
+    x: length,
+    width: length,
+}
+
+component Label inherits Text {
+    // Genişliği kullanıcı seçtiyse yazı sığmayınca kısalır.
+    in property <bool> tight;
+    overflow: root.tight ? TextOverflow.elide : TextOverflow.clip;
+    color: Theme.text;
+    font-size: 13px;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+component Small inherits Label {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+// Bütün sade widget'ların zemini: kutusuz, üstüne gelince hafifçe belirir.
+component Cell inherits Rectangle {
+    in property <int> index;
+    in property <float> hue: -1;
+    out property <color> tint: Theme.tint(root.hue);
+    in property <length> pad: 8px;
+    in property <length> gap: 7px;
+    // Seçilen genişlik daraldıkça önce ikinci yazı, sonra yazının tamamı gider.
+    in property <length> limit;
+    out property <bool> tight: root.limit > 0px;
+    out property <bool> brief: root.tight && root.limit < 116px;
+    out property <bool> bare: root.tight && root.limit < 64px;
+    out property <bool> has-hover: touch.has-hover;
+    border-radius: Theme.inner;
+    background: touch.pressed ? root.tint.with-alpha(10%) : touch.has-hover ? root.tint.with-alpha(16%) : transparent;
+    animate background { duration: 120ms; }
+    touch := TouchArea {
+        clicked => { Data.tile-clicked(root.index); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.middle && event.kind == PointerEventKind.up && self.has-hover) { Data.tile-pressed(root.index); }
+        }
+        changed has-hover => {
+            Data.tile-hovered(self.has-hover ? root.index : -1, root.absolute-position.x + root.width / 2);
+        }
+        scroll-event(event) => {
+            if (event.delta-y != 0) { Data.tile-scrolled(root.index, event.delta-y > 0 ? 1 : -1); }
+            accept
+        }
+    }
+    HorizontalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        spacing: root.gap;
+        alignment: center;
+        @children
+    }
+}
+
+component TileWidget inherits Cell {
+    in property <Tile> tile;
+    // Simgesiz widget'larda (saat, tarih, hafta) yazılar üst üste durur.
+    property <bool> stacked: tile.glyph == "" && tile.sub != "" && tile.text != "";
+    if tile.glyph != "": VerticalLayout {
+        alignment: center;
+        Badge { glyph: tile.glyph; tint: tile.warn ? Theme.warning : root.tint; on-tint: Theme.on-tint(root.hue); filled: tile.on; }
+    }
+    if root.stacked: VerticalLayout {
+        alignment: center;
+        Text {
+            text: tile.text;
+            min-width: root.tight ? 0px : tile.chars * 7.8px;
+            overflow: root.tight ? TextOverflow.elide : TextOverflow.clip;
+            color: tile.warn ? Theme.warning : Theme.text;
+            font-size: 13px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: tile.sub;
+            overflow: root.tight ? TextOverflow.elide : TextOverflow.clip;
+            color: root.tint;
+            font-size: 10px;
+            font-weight: 500;
+            horizontal-alignment: center;
+        }
+    }
+    if tile.text != "" && !root.stacked && !(root.bare && tile.glyph != ""): Label {
+        text: tile.text;
+        min-width: root.tight ? 0px : tile.chars * 7.8px;
+        max-width: root.tight ? 1000px : 220px;
+        overflow: elide;
+        color: tile.warn ? Theme.warning : Theme.text;
+    }
+    if tile.sub != "" && !root.stacked && !root.brief: Small { text: tile.sub; tight: root.tight; }
+}
+
+component ButtonWidget inherits Cell {
+    in property <Tile> tile;
+    pad: 6px;
+    VerticalLayout {
+        alignment: center;
+        Badge { glyph: tile.glyph; tint: tile.warn ? Theme.warning : root.tint; }
+    }
+    if tile.text != "": Label { text: tile.text; }
+}
+
+component RingWidget inherits Cell {
+    in property <Tile> tile;
+    VerticalLayout {
+        alignment: center;
+        Ring { size: 20px; thickness: 3; value: tile.value; tint: tile.warn ? Theme.warning : root.tint; }
+    }
+    if !root.bare: Label { text: tile.text; tight: root.tight; min-width: root.tight ? 0px : tile.chars * 7.8px; }
+    if tile.sub != "" && !root.brief: Small { text: tile.sub; tight: root.tight; }
+}
+
+component AnalogWidget inherits Cell {
+    pad: 6px;
+    VerticalLayout {
+        alignment: center;
+        ClockFace { hour: Data.hour; minute: Data.minute; tint: root.tint; }
+    }
+}
+
+// Çevrilen yapraklı saat: her rakam kendi yaprağında.
+component FlipWidget inherits Cell {
+    in property <Tile> tile;
+    pad: 6px;
+    gap: 2px;
+    for digit[i] in tile.names: HorizontalLayout {
+        padding-left: i == 2 ? 8px : 0px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 17px;
+                height: 25px;
+                border-radius: 4px;
+                background: @linear-gradient(180deg, root.tint.with-alpha(26%) 0%, root.tint.with-alpha(26%) 50%, root.tint.with-alpha(14%) 50%, root.tint.with-alpha(14%) 100%);
+                Text { text: digit; color: Theme.text; font-size: 16px; font-weight: 700; }
+                Rectangle { height: 1px; background: Theme.panel; }
+            }
+        }
+    }
+}
+
+// Saat ve dakikanın dört rakamı, her biri dört ışık: 8, 4, 2, 1.
+component BinaryWidget inherits Cell {
+    in property <Tile> tile;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 38px;
+            height: 26px;
+            for lit[i] in tile.more: Rectangle {
+                x: floor(i / 4) * 9px + (i >= 8 ? 5px : 0px);
+                y: mod(i, 4) * 7px;
+                width: 5px;
+                height: 5px;
+                border-radius: 2.5px;
+                background: lit > 0 ? root.tint : Theme.hover;
+            }
+        }
+    }
+}
+
+component HoursWidget inherits Cell {
+    in property <Tile> tile;
+    gap: 10px;
+    property <int> count: root.tight ? clamp(floor((root.limit - 6px) / 66px), 1, 4) : 4;
+    if Data.hours.length == 0: Icon { text: "\u{E9CA}"; color: root.tint; }
+    if Data.hours.length == 0 && !root.brief: Small { text: tile.sub; }
+    for i in min(root.count, Data.hours.length): HorizontalLayout {
+        property <Hour> hour: Data.hours[i];
+        spacing: 3px;
+        Small { text: hour.name; font-size: 10px; }
+        VerticalLayout { alignment: center; SkyIcon { sky: hour.sky; width: 18px; height: 18px; } }
+        Label { text: hour.degrees; font-size: 12px; }
+    }
+}
+
+component QuoteWidget inherits Cell {
+    in property <Tile> tile;
+    property <color> direction: tile.warn ? Theme.bad : Theme.good;
+    if !root.bare: Text { text: tile.sub; color: root.tint; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+    if tile.path != "" && !root.brief: VerticalLayout {
+        alignment: center;
+        Path {
+            width: 34px;
+            height: 14px;
+            viewbox-width: 100;
+            viewbox-height: 40;
+            commands: tile.path;
+            stroke: root.direction;
+            stroke-width: 1.5px;
+        }
+    }
+    Label { text: tile.text; tight: root.tight; }
+    if tile.on && !root.bare: Text {
+        text: tile.glyph;
+        color: root.direction;
+        font-size: 11px;
+        vertical-alignment: center;
+    }
+}
+
+component BarsWidget inherits Cell {
+    in property <Tile> tile;
+    gap: 6px;
+    for value[i] in tile.more: HorizontalLayout {
+        spacing: 3px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 5px;
+                height: 22px;
+                border-radius: 2.5px;
+                background: Theme.hover;
+                Rectangle {
+                    y: parent.height - self.height;
+                    height: max(3px, parent.height * clamp(value, 0, 1));
+                    border-radius: 2.5px;
+                    background: value >= 0.9 ? Theme.warning : root.tint;
+                    animate height { duration: 300ms; easing: ease-out; }
+                }
+            }
+        }
+        if !root.brief: Text { text: tile.names[i]; color: Theme.muted; font-size: 9px; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
+// Takvim yaprağı: üstte gün adı, altta sayı.
+component DateWidget inherits Cell {
+    in property <Tile> tile;
+    VerticalLayout {
+        alignment: center;
+        Text { text: tile.sub; color: root.tint; font-size: 9px; font-weight: 700; horizontal-alignment: center; }
+        Text { text: tile.text; color: Theme.text; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+    }
+}
+
+component GraphWidget inherits Cell {
+    in property <Tile> tile;
+    if !root.tight || root.limit >= 92px: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 71px;
+            height: 20px;
+            for sample[i] in Data.cpu-history: Rectangle {
+                x: i * 3px;
+                y: parent.height - self.height;
+                width: 2px;
+                height: max(1px, parent.height * sample);
+                border-radius: 1px;
+                background: sample >= 0.85 ? Theme.warning : root.tint.with-alpha(30% + 70% * sample);
+            }
+        }
+    }
+    if !root.tight || root.limit < 92px || root.limit >= 128px: Label { text: tile.text; min-width: 34px; }
+}
+
+component NetWidget inherits Cell {
+    in property <Tile> tile;
+    VerticalLayout {
+        alignment: center;
+        spacing: 1px;
+        for line in [{ glyph: "\u{E74B}", text: tile.text }, { glyph: "\u{E74A}", text: tile.sub }]: HorizontalLayout {
+            spacing: 5px;
+            Icon { text: line.glyph; font-size: 8px; color: root.tint; }
+            Text { text: line.text; width: 56px; color: Theme.text; font-size: 11px; vertical-alignment: center; }
+        }
+    }
+}
+
+component BatteryGlyph inherits Rectangle {
+    in property <color> tint: Theme.accent;
+    width: 24px;
+    height: 12px;
+    Rectangle {
+        x: 0;
+        width: 21px;
+        border-radius: 3.5px;
+        border-width: 1px;
+        border-color: Theme.muted;
+        if Data.battery-present: Rectangle {
+            x: 2px;
+            y: 2px;
+            width: (parent.width - 4px) * clamp(Data.battery-percent, 0, 100) / 100;
+            height: parent.height - 4px;
+            border-radius: 2px;
+            background: Data.battery-charging ? root.tint : Data.battery-percent <= 20 ? Theme.warning : Theme.text;
+        }
+    }
+    Rectangle { x: 22px; width: 2px; height: 4px; border-radius: 1px; background: Theme.muted; }
+}
+
+component BatteryWidget inherits Cell {
+    VerticalLayout { alignment: center; BatteryGlyph { tint: root.tint; } }
+    if Data.battery-present && !root.bare: Label { text: "%" + Data.battery-percent; }
+    if !Data.battery-present && !root.bare: Small { text: "Pil yok"; tight: root.tight; }
+}
+
+component MusicWidget inherits Cell {
+    if Data.media-active: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            clip: true;
+            background: Theme.pill;
+            if Data.media-cover-small.width > 0: Image { width: 100%; height: 100%; source: Data.media-cover-small; image-fit: cover; }
+            if Data.media-cover-small.width == 0: Icon { text: "\u{E8D6}"; font-size: 12px; }
+        }
+    }
+    if Data.media-active && !root.bare: Label { text: Data.media-title; max-width: root.tight ? 1000px : 150px; overflow: elide; }
+    // Dar yerde sanatçı, parça adını iki harfe düşürmesin.
+    if Data.media-active && (!root.tight || root.limit >= 180px): Small { text: Data.media-artist; max-width: root.tight ? 1000px : 110px; overflow: elide; }
+    if !Data.media-active: VerticalLayout { alignment: center; Badge { glyph: "\u{E8D6}"; tint: root.tint; } }
+    if !Data.media-active && !root.bare: Small { text: "Müzik yok"; tight: root.tight; }
+}
+
+component ControlsWidget inherits HorizontalLayout {
+    in property <color> tint;
+    spacing: 2px;
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            spacing: 2px;
+            IconButton { tint: root.tint; glyph: "\u{E892}"; enabled: Data.media-active && Data.media-can-previous; clicked => { Data.media-previous(); } }
+            IconButton { tint: root.tint; glyph: Data.media-playing ? "\u{E769}" : "\u{E768}"; enabled: Data.media-active; clicked => { Data.media-toggle(); } }
+            IconButton { tint: root.tint; glyph: "\u{E893}"; enabled: Data.media-active && Data.media-can-next; clicked => { Data.media-next(); } }
+        }
+    }
+}
+
+component WeatherWidget inherits Cell {
+    in property <Tile> tile;
+    if tile.on: VerticalLayout { alignment: center; SkyIcon { sky: tile.value; width: 22px; height: 22px; } }
+    if !tile.on: VerticalLayout { alignment: center; Badge { glyph: "\u{E753}"; tint: root.tint; } }
+    if !root.bare: Label { text: tile.text; tight: root.tight; }
+    if tile.sub != "" && !root.brief: Small { text: tile.sub; max-width: root.tight ? 1000px : 130px; overflow: elide; }
+}
+
+component MoonWidget inherits Cell {
+    in property <Tile> tile;
+    VerticalLayout { alignment: center; MoonFace { width: 18px; height: 18px; phase: tile.value; } }
+    if !root.bare: Label { text: tile.text; tight: root.tight; }
+}
+
+component SeparatorWidget inherits HorizontalLayout {
+    padding-left: 4px;
+    padding-right: 4px;
+    VerticalLayout { alignment: center; Rectangle { width: 1px; height: 16px; background: Theme.muted.with-alpha(35%); } }
+}
+
+component StatusWidget inherits Cell {
+    gap: 12px;
+    Icon { text: Data.network-glyph; color: root.tint; }
+    Icon { text: Data.volume-glyph; color: root.tint; }
+    if Data.battery-present: VerticalLayout { alignment: center; BatteryGlyph { tint: root.tint; } }
+}
+
+// Hızlı panelin kendi işareti: iki sürgü, biri açık biri kapalı. Üstüne
+// gelince düğmeleri yer değiştirir.
+component QuickWidget inherits Cell {
+    pad: 7px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 26px;
+            height: 24px;
+            Rectangle {
+                y: 0;
+                height: 11px;
+                border-radius: 5.5px;
+                background: root.tint;
+                Rectangle {
+                    x: root.has-hover ? 2px : 17px;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 3.5px;
+                    background: Theme.on-tint(root.hue);
+                    animate x { duration: 200ms; easing: Motion.ease; }
+                }
+            }
+            Rectangle {
+                y: 13px;
+                height: 11px;
+                border-radius: 5.5px;
+                background: root.tint.with-alpha(22%);
+                border-width: 1px;
+                border-color: root.tint.with-alpha(60%);
+                Rectangle {
+                    x: root.has-hover ? 17px : 2px;
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 3.5px;
+                    background: root.tint;
+                    animate x { duration: 200ms; easing: Motion.ease; }
+                }
+            }
+        }
+    }
+}
+
+// Takvim yaprağı, sıradaki iş ve günün saatleri.
+component AgendaWidget inherits Cell {
+    in property <Tile> tile;
+    gap: 9px;
+    pad: 5px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: root.tint.with-alpha(18%);
+            clip: true;
+            Rectangle { y: 0; height: 11px; background: root.tint; }
+            Text { y: 0px; height: 11px; text: tile.sub; color: Theme.on-tint(root.hue); font-size: 8px; font-weight: 700; vertical-alignment: center; }
+            Text { y: 11px; height: 18px; text: tile.text; color: Theme.text; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+        }
+    }
+    if !root.bare: VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        width: root.tight ? root.limit - 49px : 156px;
+        HorizontalLayout {
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: tile.names[0]; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+            if !root.tight || root.limit >= 170px: Text { max-width: 96px; text: tile.names[1]; color: Theme.muted; font-size: 10px; vertical-alignment: center; overflow: elide; }
+        }
+        Rectangle {
+            height: 6px;
+            Rectangle { height: 4px; border-radius: 2px; background: Theme.hover; }
+            for mark in tile.more: Rectangle {
+                x: clamp(parent.width * mark, 0px, parent.width - 8px);
+                width: 8px;
+                height: 4px;
+                border-radius: 2px;
+                background: root.tint;
+            }
+            Rectangle { x: parent.width * tile.value; width: 2px; height: 6px; border-radius: 1px; background: Theme.bad; }
+        }
+    }
+}
+
+// Tepsi: yalnızca ok. Arka plandaki uygulamaların simgeleri okun arkasında açılır.
+component TrayWidget inherits Cell {
+    pad: 8px;
+    Icon { text: "\u{E70E}"; font-size: 12px; color: Theme.muted; }
+}
+
+// Uygulamanın simgesi; klasörse küçük simgelerin arkasında ince bir kutu.
+component AppFace inherits Rectangle {
+    in property <AppItem> app;
+    if app.folder: Rectangle {
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
+        background: Theme.pill;
+        border-width: 1px;
+        border-color: Theme.line;
+    }
+    if app.icon.width > 0: Image {
+        width: 22px;
+        height: 22px;
+        source: app.icon;
+        image-rendering: smooth;
+        opacity: app.minimized ? 0.55 : app.closed && !app.folder ? 0.8 : 1;
+    }
+    if app.icon.width == 0: Icon { text: app.folder ? "\u{E8B7}" : "\u{E737}"; font-size: app.folder ? 14px : 16px; color: app.folder ? Theme.muted : Theme.text; }
+}
+
+component AppButton inherits Rectangle {
+    in property <AppItem> app;
+    // Sürüklenirken yeri boş görünür, simgeyi üstteki kopyası gösterir.
+    in property <bool> lifted;
+    // Üstüne bırakılırsa klasör olacak.
+    in property <bool> joining;
+    callback clicked();
+    callback hover-changed(bool);
+    callback another();
+    // Farenin düğme içindeki yeri; ilk basılan yer.
+    callback pressed(length);
+    callback moved(length);
+    callback released();
+
+    Rectangle {
+        x: 1.5px;
+        width: parent.width - 3px;
+        visible: !root.lifted;
+        border-radius: Theme.inner;
+        background: root.joining ? Theme.accent.with-alpha(30%) : touch.pressed ? Theme.pill : touch.has-hover ? Theme.hover : app.active ? Theme.accent.with-alpha(16%) : transparent;
+        border-width: root.joining ? 1.5px : 0px;
+        border-color: Theme.accent;
+        animate background { duration: 120ms; }
+
+        AppFace { app: root.app; }
+
+        if !app.closed: Rectangle {
+            y: parent.height - self.height - 1px;
+            width: app.active ? 14px : 4px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: app.active ? Theme.accent : Theme.muted;
+            animate width { duration: 180ms; easing: ease-out; }
+        }
+    }
+
+    touch := TouchArea {
+        changed has-hover => { root.hover-changed(self.has-hover); }
+        clicked => { root.clicked(); }
+        moved => { root.moved(self.mouse-x); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.middle && event.kind == PointerEventKind.up) { root.another(); }
+            if (event.button == PointerEventButton.left) {
+                if (event.kind == PointerEventKind.down) { root.pressed(self.mouse-x); }
+                if (event.kind == PointerEventKind.up) { root.released(); }
+            }
+            if (event.kind == PointerEventKind.cancel) { root.released(); }
+        }
+    }
+}
+
+component AppsWidget inherits Rectangle {
+    property <length> button: 42px;
+    // Kullanıcının seçtiği en büyük genişlik, 0 ise yer yettiğince.
+    in property <length> limit;
+    property <length> room: root.limit > 0px ? min(Data.apps-max-width, max(1, floor(root.limit / root.button)) * root.button) : Data.apps-max-width;
+    property <length> wanted: Data.apps.length * root.button;
+    preferred-width: Data.apps.length == 0 ? 132px : min(root.wanted, max(root.button, root.room));
+    clip: true;
+
+    // Sürüklenen simge ve basıldığından beri kaydığı yol. Tıklama ile
+    // karışmasın diye birkaç nokta oynamadan sürükleme başlamaz.
+    property <int> from: -1;
+    property <length> grabbed;
+    property <length> shift;
+    property <bool> dragging;
+    // Sürüklenenin ortası, simge sırası cinsinden.
+    property <float> place: clamp(root.from + root.shift / root.button, 0, Data.apps.length - 1);
+    // Bir komşu, ortası dörtte bir kadar geçilince kenara çekilir.
+    // Tam üstünde bırakılırsa onun yerine geçilir.
+    property <int> to: root.place >= root.from ? root.from + max(0, floor(root.place - root.from - 0.25))
+        : root.from - max(0, floor(root.from - root.place - 0.25));
+    // Tam üstünde durulan simge. Biraz beklenirse ikisi klasör olur.
+    property <int> under: round(root.place);
+    property <bool> over: root.dragging && root.under != root.from && abs(root.place - root.under) < 0.25 && !Data.apps[root.from].folder;
+    property <int> join: -1;
+    changed under => { root.join = -1; }
+    changed over => { root.join = root.over && Data.apps[root.under].folder ? root.under : -1; }
+    Timer {
+        interval: 420ms;
+        running: root.over && root.join < 0;
+        triggered => { root.join = root.under; }
+    }
+    function finish() {
+        if (root.dragging) {
+            if (root.join >= 0) { Data.app-joined(root.from, root.join); }
+            else if (root.over) { Data.app-moved(root.from, root.under); }
+            else if (root.to != root.from) { Data.app-moved(root.from, root.to); }
+            else { Data.app-drag(false); }
+        }
+        root.dragging = false;
+        root.join = -1;
+        root.shift = 0px;
+        root.from = -1;
+    }
+
+    if Data.apps.length == 0: Text {
+        text: "Açık pencere yok";
+        color: Theme.muted;
+        font-size: 12px;
+    }
+
+    // Sığmazsa fare tekerleğiyle kayar.
+    list := Flickable {
+        interactive: false;
+        content-width: root.wanted;
+        content-height: self.height;
+        for app[i] in Data.apps: button := AppButton {
+            // Aradaki simgeler sürüklenene yer açar.
+            x: (i + (!root.dragging || i == root.from ? 0 : i > root.from && i <= root.to ? -1 : i < root.from && i >= root.to ? 1 : 0)) * root.button;
+            animate x { duration: root.dragging ? 160ms : 0ms; easing: ease-out; }
+            y: 0;
+            width: root.button;
+            height: root.height;
+            app: app;
+            lifted: root.dragging && i == root.from;
+            joining: root.join == i;
+            // Sürükleyip bırakmak tıklamak değildir.
+            clicked => { if (!root.dragged) { Data.app-clicked(i); } }
+            another => { Data.app-another(i); }
+            hover-changed(on) => {
+                if (!root.dragging) { Data.app-hovered(on ? i : -1, button.absolute-position.x + button.width / 2); }
+            }
+            pressed(x) => {
+                root.dragged = false;
+                root.from = i;
+                root.grabbed = x;
+                root.shift = 0px;
+            }
+            moved(x) => {
+                if (root.from == i) {
+                    root.shift = x - root.grabbed;
+                    if (!root.dragging && abs(root.shift / 1px) > 5 && Data.apps.length > 1) {
+                        root.dragged = true;
+                        root.dragging = true;
+                        Data.app-hovered(-1, 0px);
+                        Data.app-drag(true);
+                    }
+                }
+            }
+            released => { root.finish(); }
+        }
+    }
+    // Son basışta sürükleme oldu mu? Tıklama haberi bırakmadan sonra da gelebilir.
+    property <bool> dragged;
+
+    if root.dragging: Rectangle {
+        x: list.content-x + clamp(root.from * root.button + root.shift, 0px, root.wanted - root.button) + 1.5px;
+        y: root.join >= 0 ? 2px : 0px;
+        width: root.button - 3px;
+        height: parent.height;
+        opacity: root.join >= 0 ? 0.75 : 1;
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 10px;
+            background: Theme.hover;
+        }
+        AppFace { app: Data.apps[root.from]; }
+    }
+}
+
+// Ada: boştayken saat, müzik çalarken kapak ve kontroller, sayaç varken kalan süre.
+component IslandWidget inherits Rectangle {
+    in property <color> tint: Theme.accent;
+    in property <brush> surface: Theme.island;
+    // Kullanıcının seçtiği en büyük genişlik, 0 ise kendi ölçüsü.
+    in property <length> limit;
+    property <bool> buttons: Data.media-active && !Data.timer-over && !(root.limit > 0px && root.limit < 132px);
+    // Parça adına kalan yer: kapak, dalga, düğmeler, sayaç ve aralar çıkınca.
+    property <length> title-room: root.limit > 0px
+        ? root.limit - (root.buttons ? 144px : 76px) - (Data.timer-active ? 34px + Data.timer-text.character-count * 8px : 0px)
+        : 170px;
+    property <bool> hovered: touch.has-hover || toggle.has-hover || next.has-hover;
+    preferred-width: content.preferred-width + (root.hovered ? 10px : 0px);
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: self.height / 2;
+        background: Data.timer-over ? Theme.accent : root.surface;
+        border-width: 1px;
+        border-color: root.hovered ? Theme.hover : Theme.line;
+        clip: true;
+        animate border-color { duration: 200ms; }
+
+        touch := TouchArea {
+            clicked => { if (Data.timer-over) { Data.timer-cancel(); } }
+            scroll-event(event) => {
+                if (Data.media-active && event.delta-y != 0) {
+                    Data.media-volume-scrolled(event.delta-y > 0 ? 1 : -1);
+                    return accept;
+                }
+                reject
+            }
+        }
+
+        content := HorizontalLayout {
+            width: self.preferred-width;
+            x: (parent.width - self.width) / 2;
+            padding-left: Data.media-active && !Data.timer-over ? 5px : 16px;
+            padding-right: Data.media-active && !Data.timer-over ? 6px : 16px;
+            spacing: 9px;
+
+            if Data.timer-over: Label { text: "Süre doldu"; color: Theme.on-accent; }
+
+            if !Data.timer-over && Data.media-active: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 12px;
+                    clip: true;
+                    background: Theme.pill;
+                    if Data.media-cover-small.width > 0: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: Data.media-cover-small;
+                        image-fit: cover;
+                    }
+                    if Data.media-cover-small.width == 0: Icon { text: "\u{E8D6}"; font-size: 12px; }
+                }
+            }
+            if !Data.timer-over && Data.media-active && root.title-room >= 30px: Text {
+                max-width: root.title-room;
+                text: Data.media-title;
+                overflow: elide;
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            if !Data.timer-over && Data.media-active: VerticalLayout {
+                alignment: center;
+                Equalizer { playing: Data.media-playing; tint: root.tint; }
+            }
+            if !Data.timer-over && Data.timer-active: VerticalLayout {
+                alignment: center;
+                Ring { thickness: 2.5; value: Data.timer-progress; tint: Data.timer-running ? root.tint : Theme.muted; }
+            }
+            // Sabit genişlik: rakam değiştikçe ada saniyede bir oynamasın.
+            if !Data.timer-over && Data.timer-active: Label {
+                width: Data.timer-text.character-count * 8px;
+                horizontal-alignment: center;
+                text: Data.timer-text;
+            }
+            if !Data.timer-over && !Data.media-active && !Data.timer-active: Label { text: Data.time; }
+            if root.buttons: Rectangle { width: 58px; }
+        }
+
+        // Düğmeler içeriğin üstünde dursun ki tıklamayı alsın.
+        toggle := TouchArea {
+            x: parent.width - 62px;
+            y: (parent.height - 26px) / 2;
+            width: 28px;
+            height: 26px;
+            enabled: root.buttons;
+            visible: self.enabled;
+            clicked => { Data.media-toggle(); }
+            Rectangle {
+                border-radius: 13px;
+                background: toggle.has-hover ? Theme.hover : transparent;
+                Icon { text: Data.media-playing ? "\u{E769}" : "\u{E768}"; font-size: 12px; }
+            }
+        }
+        next := TouchArea {
+            x: parent.width - 34px;
+            y: (parent.height - 26px) / 2;
+            width: 28px;
+            height: 26px;
+            enabled: root.buttons;
+            visible: self.enabled;
+            clicked => { Data.media-next(); }
+            Rectangle {
+                border-radius: 13px;
+                background: next.has-hover ? Theme.hover : transparent;
+                Icon { text: "\u{E893}"; font-size: 12px; opacity: Data.media-can-next ? 1 : 0.35; }
+            }
+        }
+    }
+
+    changed hovered => {
+        Data.island-hovered(self.hovered, self.absolute-position.x + self.width / 2, self.width);
+    }
+}
+
+// Bir widget'ı tahtadaki yerinde gösterir, düzenleme modunda sürükletir.
+export component WidgetHost inherits Rectangle {
+    in property <WidgetItem> item;
+    in property <int> index;
+    in property <bool> editing;
+    // Sürüklenen widget'ın en üstte çizilen kopyası.
+    in property <bool> ghost: false;
+    callback width-changed(length);
+    callback drag-started();
+    callback drag-moved();
+    callback drag-ended();
+    callback removed();
+    callback resize-started();
+    callback resize-moved();
+    callback resize-ended();
+    callback resize-reset();
+
+    x: item.x;
+    y: 4px;
+    // Dörder piksellik adımlar: rakam değişti diye bütün çubuk kaymasın.
+    // Pencere listesiyle ada seçilen genişliği aşmaz ama içi boşsa daralır; diğerleri tam o kadar olur.
+    property <length> target: item.limit > 0px && item.style != WidgetStyle.apps && item.style != WidgetStyle.island
+        ? item.limit : ceil(content.preferred-width / 4px) * 4px;
+    // Genişlik ve yer aynı eğriyle değişir, böylece ortadaki widget ortada kalarak büyür.
+    width: self.target;
+    // Yükseklik ve yatay yer tahtadan gelir.
+    // Aslı görünmez ama fareyi tutmaya devam eder.
+    opacity: item.dragging && !root.ghost ? 0 : item.leaving ? 0.3 : 1;
+    background: root.ghost ? Theme.panel : transparent;
+    border-radius: 8px;
+    visible: item.shown;
+    animate x { duration: item.dragging || item.resizing ? 0ms : 280ms; easing: Motion.ease; }
+    animate width { duration: item.resizing ? 0ms : 280ms; easing: Motion.ease; }
+
+    changed target => { root.width-changed(self.target); }
+    init => { root.width-changed(self.target); }
+
+    content := HorizontalLayout {
+        if item.shown && item.style == WidgetStyle.apps: AppsWidget { limit: item.limit; }
+        if item.shown && item.style == WidgetStyle.island: IslandWidget { limit: item.limit; tint: Theme.tint(item.hue); surface: Theme.surface(item.hue); }
+        if item.shown && item.style == WidgetStyle.tile: TileWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.button: ButtonWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.ring: RingWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.date: DateWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.graph: GraphWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.net: NetWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.weather: WeatherWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.moon: MoonWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.flip: FlipWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.binary: BinaryWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.quote: QuoteWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.bars: BarsWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.analog: AnalogWidget { index: root.index; hue: item.hue; }
+        if item.shown && item.style == WidgetStyle.battery: BatteryWidget { index: root.index; limit: item.limit; hue: item.hue; }
+        if item.shown && item.style == WidgetStyle.music: MusicWidget { index: root.index; limit: item.limit; hue: item.hue; }
+        if item.shown && item.style == WidgetStyle.status: StatusWidget { index: root.index; hue: item.hue; }
+        if item.shown && item.style == WidgetStyle.quick: QuickWidget { index: root.index; hue: item.hue; }
+        if item.shown && item.style == WidgetStyle.agenda: AgendaWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.hours: HoursWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.controls: ControlsWidget { tint: Theme.tint(item.hue); }
+        if item.shown && item.style == WidgetStyle.separator: SeparatorWidget { }
+        if item.shown && item.style == WidgetStyle.space: Rectangle { width: item.limit > 0px ? item.limit : 28px; }
+        if item.shown && item.style == WidgetStyle.tray: TrayWidget { index: root.index; hue: item.hue; }
+    }
+
+    if editing: Rectangle {
+        border-radius: 8px;
+        border-width: 1.5px;
+        border-color: root.ghost || drag.has-hover ? Theme.accent : Theme.accent.with-alpha(45%);
+
+        drag := TouchArea {
+            mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+            pointer-event(event) => {
+                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                    root.drag-started();
+                } else if event.kind == PointerEventKind.cancel
+                    || (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                    root.drag-ended();
+                }
+            }
+            moved => { root.drag-moved(); }
+        }
+
+        // Genişlik tutamağı. Çift tıklayınca kendi ölçüsüne döner.
+        if !item.dragging && item.handle != 0: Rectangle {
+            x: item.handle > 0 ? parent.width - self.width + 2px : -2px;
+            width: 10px;
+            Rectangle {
+                width: 4px;
+                height: 16px;
+                border-radius: 2px;
+                background: grip.has-hover || grip.pressed ? Theme.accent : Theme.muted;
+            }
+            grip := TouchArea {
+                mouse-cursor: ew-resize;
+                pointer-event(event) => {
+                    if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                        root.resize-started();
+                    } else if event.kind == PointerEventKind.cancel
+                        || (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                        root.resize-ended();
+                    }
+                }
+                moved => { root.resize-moved(); }
+                double-clicked => { root.resize-reset(); }
+            }
+        }
+
+        if !item.dragging: Rectangle {
+            x: item.handle < 0 ? -3px : parent.width - self.width + 3px;
+            y: -3px;
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            background: remove.has-hover ? Theme.warning : Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            Icon {
+                text: "\u{E8BB}";
+                font-size: 8px;
+                color: remove.has-hover ? Theme.panel : Theme.text;
+            }
+            remove := TouchArea { clicked => { root.removed(); } }
+        }
+    }
+}

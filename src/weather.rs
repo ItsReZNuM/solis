@@ -1,0 +1,326 @@
+//! Hava durumu, open-meteo.com'dan (anahtar istemez). İnternete yalnızca
+//! kullanıcının yazdığı şehir adı ve o şehrin koordinatı gider.
+
+use std::thread;
+
+use serde::{Deserialize, Serialize};
+use crate::calendar::Date;
+use crate::http;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Place {
+    pub name: String,
+    pub latitude: f64,
+    pub longitude: f64,
+    /// Aynı adlı şehirleri ayırt etmek için: il ve ülke.
+    #[serde(default)]
+    pub region: String,
+}
+
+/// Arayüzdeki simge numaraları.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sky {
+    Clear = 0,
+    Night = 1,
+    Partly = 2,
+    Cloudy = 3,
+    Fog = 4,
+    Rain = 5,
+    Snow = 6,
+    Storm = 7,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Day {
+    pub date: Date,
+    pub sky: Sky,
+    pub high: i32,
+    pub low: i32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hour {
+    /// "14:00".
+    pub time: String,
+    pub sky: Sky,
+    pub degrees: i32,
+    /// Yağış ihtimali, yüzde.
+    pub rain: i32,
+}
+
+/// Avrupa hava kalitesi endeksi ve başlıca kirleticiler (µg/m³).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Air {
+    pub index: i32,
+    pub fine: f32,
+    pub coarse: f32,
+    pub ozone: f32,
+}
+
+impl Air {
+    pub fn text(&self) -> &'static str {
+        match self.index {
+            ..=20 => "İyi",
+            21..=40 => "Makul",
+            41..=60 => "Orta",
+            61..=80 => "Kötü",
+            81..=100 => "Çok kötü",
+            _ => "Tehlikeli",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Forecast {
+    pub temperature: i32,
+    pub feels_like: i32,
+    pub sky: Sky,
+    pub text: &'static str,
+    pub days: Vec<Day>,
+    pub hours: Vec<Hour>,
+    pub humidity: i32,
+    /// km/sa.
+    pub wind: i32,
+    pub wind_from: &'static str,
+    pub uv: f32,
+    /// Bugünün ve yarının gün doğumu ve batımı, gece yarısından beri dakika.
+    pub sun: Vec<(u32, u32)>,
+    /// Ayrı bir servisten gelir, alınamamış olabilir.
+    pub air: Option<Air>,
+}
+
+type Done<T> = Box<dyn FnOnce(Result<T, String>) + Send>;
+
+/// `done` ayrı iş parçacığında çağrılır.
+pub fn find_places(name: &str, done: Done<Vec<Place>>) {
+    let path = format!("/v1/search?name={}&count=4&language=tr", http::encode(name.trim()));
+    thread::spawn(move || done(http::get("geocoding-api.open-meteo.com", &path).and_then(|body| parse_places(&body))));
+}
+
+pub fn fetch(place: &Place, done: Done<Forecast>) {
+    let path = format!(
+        "/v1/forecast?latitude={:.2}&longitude={:.2}\
+         &current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m\
+         &hourly=temperature_2m,precipitation_probability,weather_code,is_day&forecast_hours=12\
+         &daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max&timezone=auto&forecast_days=5",
+        place.latitude, place.longitude
+    );
+    let air = format!(
+        "/v1/air-quality?latitude={:.2}&longitude={:.2}&current=european_aqi,pm2_5,pm10,ozone",
+        place.latitude, place.longitude
+    );
+    thread::spawn(move || {
+        let forecast = http::get("api.open-meteo.com", &path).and_then(|body| parse_forecast(&body)).map(|forecast| {
+            let air = http::get("air-quality-api.open-meteo.com", &air).and_then(|body| parse_air(&body));
+            Forecast { air: air.inspect_err(|e| crate::log(&format!("hava kalitesi alınamadı: {e}"))).ok(), ..forecast }
+        });
+        done(forecast);
+    });
+}
+
+fn parse_places(body: &str) -> Result<Vec<Place>, String> {
+    #[derive(Deserialize)]
+    struct Answer {
+        #[serde(default)]
+        results: Vec<Found>,
+    }
+    #[derive(Deserialize)]
+    struct Found {
+        name: String,
+        latitude: f64,
+        longitude: f64,
+        admin1: Option<String>,
+        country: Option<String>,
+    }
+    let answer: Answer = serde_json::from_str(body).map_err(|e| e.to_string())?;
+    Ok(answer
+        .results
+        .into_iter()
+        .map(|f| Place {
+            region: [f.admin1.filter(|a| *a != f.name), f.country].into_iter().flatten().collect::<Vec<_>>().join(", "),
+            name: f.name,
+            latitude: f.latitude,
+            longitude: f.longitude,
+        })
+        .collect())
+}
+
+fn parse_air(body: &str) -> Result<Air, String> {
+    #[derive(Deserialize)]
+    struct Answer {
+        current: Current,
+    }
+    #[derive(Deserialize)]
+    struct Current {
+        european_aqi: f32,
+        #[serde(default)]
+        pm2_5: Option<f32>,
+        #[serde(default)]
+        pm10: Option<f32>,
+        #[serde(default)]
+        ozone: Option<f32>,
+    }
+    let Answer { current: c } = serde_json::from_str(body).map_err(|e| e.to_string())?;
+    Ok(Air {
+        index: c.european_aqi.round() as i32,
+        fine: c.pm2_5.unwrap_or(0.0),
+        coarse: c.pm10.unwrap_or(0.0),
+        ozone: c.ozone.unwrap_or(0.0),
+    })
+}
+
+/// "2026-12-24T07:09" biçimindeki zamanın gün içindeki dakikası.
+fn minutes(time: &str) -> Option<u32> {
+    let (hour, minute) = time.split_once('T')?.1.split_once(':')?;
+    Some(hour.parse::<u32>().ok()? * 60 + minute.parse::<u32>().ok()?)
+}
+
+/// Rüzgarın estiği yön.
+fn compass(degrees: f32) -> &'static str {
+    ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][((degrees / 45.0).round() as i32).rem_euclid(8) as usize]
+}
+
+fn parse_forecast(body: &str) -> Result<Forecast, String> {
+    #[derive(Deserialize)]
+    struct Answer {
+        current: Current,
+        daily: Daily,
+        #[serde(default)]
+        hourly: Hourly,
+    }
+    #[derive(Default, Deserialize)]
+    struct Hourly {
+        time: Vec<String>,
+        temperature_2m: Vec<Option<f32>>,
+        precipitation_probability: Vec<Option<f32>>,
+        weather_code: Vec<Option<u32>>,
+        is_day: Vec<Option<u8>>,
+    }
+    #[derive(Deserialize)]
+    struct Current {
+        temperature_2m: f32,
+        apparent_temperature: f32,
+        weather_code: u32,
+        is_day: u8,
+        #[serde(default)]
+        relative_humidity_2m: f32,
+        #[serde(default)]
+        wind_speed_10m: f32,
+        #[serde(default)]
+        wind_direction_10m: f32,
+    }
+    #[derive(Deserialize)]
+    struct Daily {
+        time: Vec<String>,
+        weather_code: Vec<u32>,
+        temperature_2m_max: Vec<f32>,
+        temperature_2m_min: Vec<f32>,
+        #[serde(default)]
+        sunrise: Vec<String>,
+        #[serde(default)]
+        sunset: Vec<String>,
+        #[serde(default)]
+        uv_index_max: Vec<Option<f32>>,
+    }
+    let Answer { current, daily, hourly } = serde_json::from_str(body).map_err(|e| e.to_string())?;
+    let days = daily
+        .time
+        .iter()
+        .zip(daily.weather_code)
+        .zip(daily.temperature_2m_max.iter().zip(daily.temperature_2m_min))
+        .filter_map(|((time, code), (high, low))| {
+            Some(Day { date: Date::parse(time)?, sky: sky(code, true).0, high: high.round() as i32, low: low.round() as i32 })
+        })
+        .collect();
+    let hours = (0..hourly.time.len())
+        .filter_map(|i| {
+            let code = (*hourly.weather_code.get(i)?)?;
+            let day = hourly.is_day.get(i).copied().flatten() != Some(0);
+            Some(Hour {
+                time: hourly.time[i].split_once('T')?.1.to_owned(),
+                sky: sky(code, day).0,
+                degrees: (*hourly.temperature_2m.get(i)?)?.round() as i32,
+                rain: hourly.precipitation_probability.get(i).copied().flatten().unwrap_or(0.0).round() as i32,
+            })
+        })
+        .collect();
+    let sun = daily.sunrise.iter().zip(&daily.sunset).filter_map(|(up, down)| Some((minutes(up)?, minutes(down)?))).collect();
+    let (sky, text) = sky(current.weather_code, current.is_day == 1);
+    Ok(Forecast {
+        temperature: current.temperature_2m.round() as i32,
+        feels_like: current.apparent_temperature.round() as i32,
+        sky,
+        text,
+        days,
+        hours,
+        humidity: current.relative_humidity_2m.round() as i32,
+        wind: current.wind_speed_10m.round() as i32,
+        wind_from: compass(current.wind_direction_10m),
+        uv: daily.uv_index_max.first().copied().flatten().unwrap_or(0.0),
+        sun,
+        air: None,
+    })
+}
+
+/// WMO hava durumu kodları.
+fn sky(code: u32, day: bool) -> (Sky, &'static str) {
+    match code {
+        0 if day => (Sky::Clear, "Güneşli"),
+        0 => (Sky::Night, "Açık"),
+        1 | 2 if day => (Sky::Partly, "Parçalı bulutlu"),
+        1 | 2 => (Sky::Night, "Az bulutlu"),
+        3 => (Sky::Cloudy, "Bulutlu"),
+        45 | 48 => (Sky::Fog, "Sisli"),
+        51..=57 => (Sky::Rain, "Çisenti"),
+        61..=67 => (Sky::Rain, "Yağmurlu"),
+        71..=77 | 85 | 86 => (Sky::Snow, "Karlı"),
+        80..=82 => (Sky::Rain, "Sağanak yağışlı"),
+        95..=99 => (Sky::Storm, "Fırtınalı"),
+        _ => (Sky::Cloudy, "Bulutlu"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forecast_is_read() {
+        let body = r#"{"current":{"time":"2026-12-24T01:15","temperature_2m":2.4,"apparent_temperature":-0.6,"weather_code":3,"is_day":0},
+            "daily":{"time":["2026-12-24","2026-12-25"],"weather_code":[3,80],"temperature_2m_max":[11.1,14.6],"temperature_2m_min":[2.1,-4.8]}}"#;
+        let forecast = parse_forecast(body).unwrap();
+        assert_eq!((forecast.temperature, forecast.feels_like, forecast.text), (2, -1, "Bulutlu"));
+        assert_eq!(forecast.days[1], Day { date: Date::new(2026, 12, 25), sky: Sky::Rain, high: 15, low: -5 });
+    }
+
+    #[test]
+    fn hours_sun_and_air_are_read() {
+        let body = r#"{"current":{"temperature_2m":2.4,"apparent_temperature":-0.6,"weather_code":3,"is_day":0,
+            "relative_humidity_2m":81,"wind_speed_10m":12.6,"wind_direction_10m":350},
+            "hourly":{"time":["2026-12-24T14:00","2026-12-24T15:00"],"temperature_2m":[7.6,null],
+            "precipitation_probability":[35,null],"weather_code":[61,3],"is_day":[1,1]},
+            "daily":{"time":["2026-12-24"],"weather_code":[3],"temperature_2m_max":[11.1],"temperature_2m_min":[2.1],
+            "sunrise":["2026-12-24T07:09"],"sunset":["2026-12-24T16:31"],"uv_index_max":[1.6]}}"#;
+        let f = parse_forecast(body).unwrap();
+        assert_eq!(f.hours, [Hour { time: "14:00".into(), sky: Sky::Rain, degrees: 8, rain: 35 }]);
+        assert_eq!((f.humidity, f.wind, f.wind_from, f.uv), (81, 13, "K", 1.6));
+        assert_eq!(f.sun, [(429, 991)]);
+        let air = parse_air(r#"{"current":{"european_aqi":42,"pm2_5":18.3,"pm10":null}}"#).unwrap();
+        assert_eq!((air.index, air.text(), air.coarse), (42, "Orta", 0.0));
+    }
+
+    #[test]
+    fn places_are_told_apart_by_region() {
+        let body = r#"{"results":[{"name":"Ankara","latitude":39.9,"longitude":32.8,"admin1":"Ankara","country":"Türkiye"},
+            {"name":"Ankaran","latitude":45.5,"longitude":13.7,"country":"Slovenya"}]}"#;
+        let places = parse_places(body).unwrap();
+        assert_eq!(places[0].region, "Türkiye");
+        assert_eq!(places[1].region, "Slovenya");
+        assert!(parse_places(r#"{"generationtime_ms":0.1}"#).unwrap().is_empty());
+    }
+
+    #[test]
+    fn turkish_names_are_encoded() {
+        assert_eq!(http::encode("İzmir a"), "%C4%B0zmir%20a");
+    }
+}

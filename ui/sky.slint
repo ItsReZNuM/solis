@@ -1,0 +1,13 @@
+// Gökyüzü simgesi, sıra `weather.rs` içindeki Sky ile aynı.
+export component SkyIcon inherits Image {
+    in property <int> sky;
+    image-fit: contain;
+    source: sky == 0 ? @image-url("icons/clear.svg")
+        : sky == 1 ? @image-url("icons/night.svg")
+        : sky == 2 ? @image-url("icons/partly.svg")
+        : sky == 4 ? @image-url("icons/fog.svg")
+        : sky == 5 ? @image-url("icons/rain.svg")
+        : sky == 6 ? @image-url("icons/snow.svg")
+        : sky == 7 ? @image-url("icons/storm.svg")
+        : @image-url("icons/cloudy.svg");
+}

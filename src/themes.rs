@@ -1,0 +1,199 @@
+//! Hazır temalar, vurgu renkleri ve barın biçimi. Kullanıcı bunları düzenleme
+//! ekranından ya da `config.toml` içinden seçer.
+
+use serde::Deserialize;
+
+use crate::palette::{Colors, Tone};
+
+/// Ayar dosyasında adıyla duran seçenekler. İlki varsayılandır.
+macro_rules! choices {
+    ($(#[$doc:meta])* $name:ident { $($kind:ident $id:literal $title:literal;)* }) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+        #[serde(rename_all = "kebab-case")]
+        pub enum $name { $($kind),* }
+
+        impl $name {
+            pub const ALL: &'static [Self] = &[$(Self::$kind),*];
+
+            pub fn id(self) -> &'static str {
+                match self { $(Self::$kind => $id),* }
+            }
+
+            pub fn title(self) -> &'static str {
+                match self { $(Self::$kind => $title),* }
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self::ALL[0]
+            }
+        }
+    };
+}
+
+choices!(Theme {
+    Wallpaper "wallpaper" "Duvar kağıdı";
+    WallpaperLight "wallpaper-light" "Duvar kağıdı, açık";
+    System "system" "Windows'a uyan";
+    Graphite "graphite" "Grafit";
+    Black "black" "Tam siyah";
+    Midnight "midnight" "Gece mavisi";
+    Forest "forest" "Orman";
+    Plum "plum" "Mürdüm";
+    Coffee "coffee" "Kahve";
+    Cherry "cherry" "Vişne";
+    Paper "paper" "Kâğıt";
+    Cloud "cloud" "Bulut";
+    Mint "mint" "Nane";
+    Lavender "lavender" "Lavanta";
+    Peach "peach" "Şeftali";
+    Rose "rose" "Gül";
+});
+
+choices!(Accent {
+    Auto "auto" "Temanınki";
+    Blue "blue" "Mavi";
+    Teal "teal" "Turkuaz";
+    Green "green" "Yeşil";
+    Yellow "yellow" "Sarı";
+    Orange "orange" "Turuncu";
+    Red "red" "Kırmızı";
+    Pink "pink" "Pembe";
+    Violet "violet" "Mor";
+    Plain "plain" "Renksiz";
+});
+
+choices!(
+    /// Köşelerin yuvarlaklığı.
+    Shape {
+        Soft "soft" "Yumuşak";
+        Round "round" "Yuvarlak";
+        Sharp "sharp" "Köşeli";
+    }
+);
+
+choices!(
+    /// Widget'ların arkasındaki zemin.
+    Surface {
+        Islands "islands" "Adacıklar";
+        Strip "strip" "Tek şerit";
+        Bare "bare" "Zeminsiz";
+    }
+);
+
+const fn hex(rgb: u32) -> [u8; 3] {
+    [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]
+}
+
+const fn dark(board: u32, panel: u32, accent: u32) -> Colors {
+    Colors { light: false, board: hex(board), panel: hex(panel), accent: hex(accent), on_accent: hex(0x101114) }
+}
+
+const fn light(board: u32, panel: u32, accent: u32) -> Colors {
+    Colors { light: true, board: hex(board), panel: hex(panel), accent: hex(accent), on_accent: hex(0xffffff) }
+}
+
+impl Theme {
+    /// Renkleri duvar kağıdından mı gelir?
+    pub fn follows_wallpaper(self) -> bool {
+        matches!(self, Self::Wallpaper | Self::WallpaperLight | Self::System)
+    }
+
+    /// `tone`: duvar kağıdının tonu, `system_light`: Windows açık temada mı?
+    pub fn colors(self, tone: Tone, system_light: bool) -> Colors {
+        match self {
+            Self::Wallpaper => tone.dark(),
+            Self::WallpaperLight => tone.light(),
+            Self::System if system_light => tone.light(),
+            Self::System => tone.dark(),
+            Self::Graphite => dark(0x111215, 0x1b1c20, 0xe4e6ec),
+            Self::Black => dark(0x000000, 0x000000, 0xffffff),
+            Self::Midnight => dark(0x0a1020, 0x131b30, 0x8ab4ff),
+            Self::Forest => dark(0x0b1410, 0x14211b, 0x7fdcab),
+            Self::Plum => dark(0x150d1b, 0x20162a, 0xd6a8ff),
+            Self::Coffee => dark(0x16100c, 0x231a14, 0xf2b98c),
+            Self::Cherry => dark(0x190c10, 0x27141a, 0xff9fb2),
+            Self::Paper => light(0xefeae0, 0xfbf8f2, 0xa8502c),
+            Self::Cloud => light(0xe6eaf2, 0xf8faff, 0x2a62e0),
+            Self::Mint => light(0xdcebe3, 0xf3faf6, 0x0f7550),
+            Self::Lavender => light(0xe6def3, 0xf8f4fe, 0x7246c8),
+            Self::Peach => light(0xf5e0d2, 0xfff6f0, 0xb84a20),
+            Self::Rose => light(0xf5dde3, 0xfff4f6, 0xb8325a),
+        }
+    }
+}
+
+impl Accent {
+    /// Koyu ve açık zeminde okunan iki hali.
+    fn pair(self) -> Option<[u32; 2]> {
+        Some(match self {
+            Self::Auto => return None,
+            Self::Blue => [0x8ab4ff, 0x2a62e0],
+            Self::Teal => [0x6fdbe0, 0x0d7280],
+            Self::Green => [0x86dd9a, 0x1f7a3c],
+            Self::Yellow => [0xf0d060, 0x7f6200],
+            Self::Orange => [0xffb27a, 0xb04a10],
+            Self::Red => [0xff9a94, 0xc02f2c],
+            Self::Pink => [0xffa3cf, 0xb4307c],
+            Self::Violet => [0xcdb0ff, 0x7246c8],
+            Self::Plain => [0xf0f1f5, 0x33363f],
+        })
+    }
+
+    pub fn apply(self, colors: Colors) -> Colors {
+        match self.pair() {
+            Some([_, bright]) if colors.light => Colors { accent: hex(bright), on_accent: hex(0xffffff), ..colors },
+            Some([soft, _]) => Colors { accent: hex(soft), on_accent: hex(0x101114), ..colors },
+            None => colors,
+        }
+    }
+}
+
+impl Shape {
+    /// `height` boyundaki bir kutunun köşesi.
+    pub fn radius(self, height: f32) -> f32 {
+        match self {
+            Self::Soft => (height * 0.41).min(18.0),
+            Self::Round => height / 2.0,
+            Self::Sharp => 5.0,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::palette::contrast;
+
+    #[test]
+    fn everything_is_readable_in_every_theme() {
+        for tone in [Tone::default(), Tone { h: 0.15, accent_s: 0.85, surface_s: 0.16 }, Tone { h: 0.66, accent_s: 0.6, surface_s: 0.16 }] {
+            for theme in Theme::ALL {
+                for accent in Accent::ALL {
+                    let c = accent.apply(theme.colors(tone, true));
+                    let text = if c.light { [26, 27, 32] } else { [242, 243, 247] };
+                    let of = |a, b| contrast(a, b);
+                    assert!(of(text, c.panel) > 10.0, "{theme:?}");
+                    assert!(of(c.accent, c.panel) > 4.5, "{theme:?} {accent:?}: {}", of(c.accent, c.panel));
+                    assert!(of(c.accent, c.on_accent) > 4.5, "{theme:?} {accent:?}: {}", of(c.accent, c.on_accent));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn names_are_the_ones_in_the_file() {
+        fn all<T: serde::de::DeserializeOwned + PartialEq + Copy + std::fmt::Debug>(list: &[T], id: fn(T) -> &'static str) {
+            for item in list {
+                let read: std::collections::HashMap<String, T> = toml::from_str(&format!("a = \"{}\"", id(*item))).unwrap();
+                assert_eq!(read["a"], *item);
+            }
+        }
+        all(Theme::ALL, Theme::id);
+        all(Accent::ALL, Accent::id);
+        all(Shape::ALL, Shape::id);
+        all(Surface::ALL, Surface::id);
+    }
+}

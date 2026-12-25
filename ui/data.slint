@@ -1,0 +1,207 @@
+// Rust tarafından doldurulan canlı veriler. Her pencerenin kendi kopyası var.
+
+export struct AppItem {
+    icon: image,
+    active: bool,
+    minimized: bool,
+    // Çubuğa sabitlenmiş ama açık değil.
+    closed: bool,
+    // İçinde başka uygulamalar duran klasör.
+    folder: bool,
+}
+
+// Bir widget'ın o an gösterdikleri. Hangisinin kullanıldığı görünüşüne bağlı.
+export struct Tile {
+    glyph: string,
+    text: string,
+    sub: string,
+    // 0 ile 1 arası.
+    value: float,
+    // Sistem çubukları, saatlik hava gibi birkaç değerli görünüşler için.
+    more: [float],
+    names: [string],
+    // Çizgi grafiğin yolu, 100x40'lık alanda.
+    path: string,
+    on: bool,
+    warn: bool,
+    // Rakam değiştikçe genişlik oynamasın diye en az bu kadar harf yeri.
+    chars: int,
+}
+
+export struct TodoItem {
+    text: string,
+    done: bool,
+    day: string,
+    late: bool,
+}
+
+export struct DayCell {
+    number: string,
+    in-month: bool,
+    today: bool,
+    selected: bool,
+    marked: bool,
+}
+
+export struct ForecastDay {
+    name: string,
+    sky: int,
+    high: string,
+    low: string,
+}
+
+// Kartlardaki satırların ortak biçimi. Boş alan çizilmez.
+export struct Line {
+    icon: image,
+    glyph: string,
+    title: string,
+    detail: string,
+    value: string,
+    // Eksi değilse altında oran çubuğu çıkar.
+    share: float,
+    on: bool,
+    warn: bool,
+}
+
+// Kartın içinden değiştirilen bir ayar: sayı, ya da açık ve kapalı.
+export struct Setting {
+    name: string,
+    value: string,
+    switch: bool,
+    on: bool,
+}
+
+// Bir kartın o an gösterdikleri.
+export struct CardState {
+    title: string,
+    big: string,
+    sub: string,
+    note: string,
+    value: float,
+    warn: bool,
+    lines: [Line],
+    settings: [Setting],
+    // Alttaki düğmeler; ilki öne çıkar.
+    actions: [string],
+    // Çizgi grafiğin ve altındaki dolgunun yolu, 434x160'lık alanda.
+    path: string,
+    fill: string,
+    // Alttaki yazı alanının açıklaması; boşsa alan yoktur.
+    ask: string,
+    secret: bool,
+    // Birden çok görünüşü olan kartlarda hangisi.
+    mode: int,
+}
+
+export struct Hour {
+    name: string,
+    sky: int,
+    degrees: string,
+    rain: string,
+}
+
+export struct PlaceItem {
+    name: string,
+    region: string,
+}
+
+export global Data {
+    in property <[AppItem]> apps;
+    // Bar tam ekran bir uygulamanın arkasında: hiçbir şey oynamasın.
+    in property <bool> asleep;
+    in property <length> apps-max-width: 600px;
+    callback app-clicked(int);
+    // Sıra -1 ise fare hiçbir pencerenin üstünde değil.
+    callback app-hovered(int, length);
+    // Orta tuş: yeni pencere.
+    callback app-another(int);
+    // Simge sürükleniyor: sıra o sırada dışarıdan değişmesin.
+    callback app-drag(bool);
+    callback app-moved(int, int);
+    // Simge bir başkasının ya da klasörün üstüne bırakıldı.
+    callback app-joined(int, int);
+    callback show-desktop();
+    callback desktop-hovered(bool);
+
+    // Sıra, widget listesindeki sıradır.
+    in property <[Tile]> tiles;
+    callback tile-clicked(int);
+    // Orta tuş: kartı açmadan widget'ın asıl işi.
+    callback tile-pressed(int);
+    // 1 yukarı, -1 aşağı.
+    callback tile-scrolled(int, int);
+    callback tile-hovered(int, length);
+    in property <[float]> cpu-history;
+    in property <[Hour]> hours;
+
+    in property <string> time;
+    in property <string> long-date;
+    in property <int> hour;
+    in property <int> minute;
+    in property <int> second;
+    in property <string> network-glyph;
+    in property <string> volume-glyph;
+    in property <bool> battery-present;
+    in property <bool> battery-charging;
+    in property <int> battery-percent;
+
+    // Fare adanın üstünde mi, adanın ortası nerede ve ne kadar geniş?
+    callback island-hovered(bool, length, length);
+
+    in property <bool> media-active;
+    in property <bool> media-playing;
+    in property <bool> media-can-next;
+    in property <bool> media-can-previous;
+    in property <string> media-title;
+    in property <string> media-artist;
+    // Aynı kapak üç boyda; çizici küçültürken bozmasın.
+    in property <image> media-cover;
+    in property <image> media-cover-middle;
+    in property <image> media-cover-small;
+    in property <float> media-progress;
+    in property <string> media-position;
+    in property <string> media-length;
+    callback media-toggle();
+    callback media-next();
+    callback media-previous();
+    callback media-seek(float);
+    // Çalan uygulamanın kendi sesi. Bulunamadıysa sürgüsü gösterilmez.
+    in property <bool> media-has-volume;
+    in property <float> media-volume;
+    in property <bool> media-muted;
+    in property <string> media-volume-glyph;
+    callback media-volume-set(float);
+    callback media-mute();
+    callback media-volume-scrolled(int);
+
+    in property <bool> timer-active;
+    in property <bool> timer-running;
+    in property <bool> timer-over;
+    in property <string> timer-text;
+    in property <float> timer-progress;
+    callback timer-cancel();
+}
+
+// Müzik çalarken oynayan üç çubuk. Her kare barın baştan çizilmesi demek, bu
+// yüzden ekran hızında değil saniyede dört adımla oynar. Durunca hiç çizilmez.
+export component Equalizer inherits Rectangle {
+    in property <bool> playing;
+    in property <color> tint;
+    property <int> step;
+    property <[length]> heights: [5px, 9px, 13px, 11px, 7px, 12px, 8px, 14px, 10px, 6px, 11px];
+    width: 13px;
+    height: 14px;
+    Timer {
+        interval: 250ms;
+        running: root.playing && !Data.asleep;
+        triggered => { root.step = mod(root.step + 1, 11); }
+    }
+    for i in 3: Rectangle {
+        x: i * 5px;
+        width: 3px;
+        height: root.playing ? root.heights[mod(root.step * (i + 1) + i * 4, 11)] : 4px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 1.5px;
+        background: root.tint;
+    }
+}

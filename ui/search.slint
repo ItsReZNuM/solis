@@ -1,0 +1,394 @@
+import { Theme, Motion, Icon, IconButton, Badge, Chip, Trail } from "theme.slint";
+
+export struct SearchRow {
+    icon: image,
+    // Resmi olmayan sonuçlar için simge yazı tipinden bir harf.
+    glyph: string,
+    title: string,
+    detail: string,
+    // Alfabetik listede harfin ilk uygulamasıysa o harf.
+    letter: string,
+    // Klasöre seçerken: uygulama klasörde.
+    on: bool,
+    // 0 diğer, 1 uygulama, 2 dosya.
+    kind: int,
+}
+
+export struct Letter { name: string, row: int }
+
+component Face inherits Rectangle {
+    in property <SearchRow> item;
+    in property <length> size: 34px;
+    width: root.size;
+    height: root.size;
+    if root.item.icon.width > 0: Image { width: 100%; height: 100%; source: root.item.icon; image-rendering: smooth; }
+    if root.item.icon.width == 0: Badge { size: root.size; glyph: root.item.glyph; }
+}
+
+component Tick inherits Rectangle {
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.accent;
+    Icon { text: "\u{E73E}"; font-size: 10px; color: Theme.on-accent; }
+}
+
+component Caption inherits Text {
+    color: Theme.muted;
+    font-size: 12px;
+    font-weight: 600;
+    height: 20px;
+    horizontal-alignment: left;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+// Win tuşunun ekranı. Boş arama: solda çok kullanılanların mozaiği ve son
+// dosyalar, sağda harf cetvelli uygulama listesi. Dolu arama: sonuçlar ve seçilenin ayrıntısı.
+export component Search inherits Window {
+    in property <bool> open;
+    in property <bool> at-top;
+    in property <bool> grid;
+    // Sıra tektir: önce mozaik, sonra son dosyalar, sonra liste.
+    in property <[SearchRow]> aside;
+    in property <int> tops;
+    in property <[SearchRow]> results;
+    in property <[Letter]> letters;
+    // Klasöre uygulama seçiliyorsa klasörün adı.
+    in property <string> picking;
+    in-out property <int> selected;
+    in-out property <string> query <=> input.text;
+    // Onay bekleyen güç düğmesi, yoksa -1.
+    in-out property <int> confirming: -1;
+
+    callback edited(string);
+    callback chosen(int, bool);
+    // Seçilenin yan düğmeleri: 0 bara sabitle, 1 klasörünü göster.
+    callback aside-action(int, int);
+    callback dismissed();
+    callback power(int);
+
+    public function reset() {
+        input.text = "";
+        root.selected = 0;
+        root.confirming = -1;
+        list.content-y = 0px;
+        input.focus();
+    }
+    public function rewind() { list.content-y = 0px; }
+
+    property <int> base: root.aside.length;
+    property <int> total: root.base + root.results.length;
+    property <int> columns: root.grid ? 2 : 1;
+    property <length> line: root.grid ? 46px : 54px;
+    // Fare mozaiğin üstündeyken adı başlıkta görünür.
+    property <int> pointed: -1;
+    property <SearchRow> current: root.results[max(0, root.selected - root.base)];
+    function reveal() {
+        if (root.selected >= root.base) {
+            if (floor((root.selected - root.base) / root.columns) * root.line < -list.content-y) {
+                list.content-y = -floor((root.selected - root.base) / root.columns) * root.line;
+            } else if ((floor((root.selected - root.base) / root.columns) + 1) * root.line > list.height - list.content-y) {
+                list.content-y = list.height - (floor((root.selected - root.base) / root.columns) + 1) * root.line;
+            }
+        }
+    }
+    function step(by: int) {
+        if (root.total > 0) {
+            root.selected = clamp(root.selected + by, 0, root.total - 1);
+            root.reveal();
+        }
+    }
+    function down(by: int) {
+        if (root.selected < root.base) {
+            // Sol sütunda aşağı ve yukarı, sıradakine geçer.
+            root.selected = clamp(root.selected + by, 0, root.base - 1);
+        } else {
+            root.selected = clamp(root.selected + by * root.columns, root.base, root.total - 1);
+            root.reveal();
+        }
+    }
+    function sideways(by: int) {
+        if (root.selected < root.base) {
+            if (by > 0 && root.results.length > 0) { root.selected = root.base; root.reveal(); }
+        } else if (by < 0 && mod(root.selected - root.base, 2) == 0 && root.base > 0) {
+            root.selected = 0;
+        } else {
+            root.step(by);
+        }
+    }
+    function jump(at: float) {
+        if (root.letters.length > 0) {
+            list.content-y = -min(max(0px, list.content-height - list.height),
+                floor(root.letters[clamp(floor(at * root.letters.length), 0, root.letters.length - 1)].row / 2) * root.line);
+        }
+    }
+
+    title: "Solis araması";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: 860px;
+    height: 600px;
+
+    Rectangle {
+        y: root.open ? 0px : root.at-top ? -24px : 24px;
+        height: 100%;
+        opacity: root.open ? 1 : 0;
+        border-radius: 28px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        animate y { duration: 200ms; easing: Motion.ease; }
+        animate opacity { duration: 120ms; }
+
+        board := Rectangle {
+            x: 20px;
+            y: root.at-top ? 82px : 16px;
+            width: parent.width - 40px;
+            height: 502px;
+
+            // Sol sütun.
+            if root.grid: Rectangle {
+                x: 0px;
+                width: 292px;
+                Caption {
+                    y: 0px;
+                    width: 100%;
+                    text: root.pointed >= 0 && root.pointed < root.tops ? root.aside[root.pointed].title
+                        : root.selected < root.tops && root.selected > 0 ? root.aside[root.selected].title : "En çok kullandıkların";
+                }
+                for tile[i] in root.aside: Rectangle {
+                    // İki büyük kutu çaprazda durur, küçükler aralarını doldurur.
+                    property <bool> top: i < root.tops;
+                    property <bool> large: i == 0 || i == 9;
+                    x: !self.top ? 0px : i == 0 ? 0px : i == 9 ? 150px : i < 5 ? 150px + mod(i - 1, 2) * 75px : mod(i - 5, 2) * 75px;
+                    y: !self.top ? 354px + (i - root.tops) * 37px
+                        : i == 0 ? 28px : i == 9 ? 178px : i < 5 ? 28px + floor((i - 1) / 2) * 75px : 178px + floor((i - 5) / 2) * 75px;
+                    width: !self.top ? 292px : self.large ? 142px : 67px;
+                    height: !self.top ? 35px : self.large ? 142px : 67px;
+                    border-radius: !self.top ? 12px : self.large ? 26px : 18px;
+                    background: i == root.selected ? Theme.accent.with-alpha(26%) : over.has-hover ? Theme.hover
+                        : !self.top ? transparent : self.large ? Theme.accent.with-alpha(12%) : Theme.pill;
+                    if self.top: Face {
+                        y: parent.large ? 32px : (parent.height - self.height) / 2;
+                        size: parent.large ? 48px : 34px;
+                        item: tile;
+                    }
+                    if self.large && self.top: Text {
+                        x: 10px;
+                        y: 98px;
+                        width: parent.width - 20px;
+                        text: tile.title;
+                        color: Theme.text;
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                    if !self.top: HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; Face { size: 24px; item: tile; } }
+                        Text { horizontal-stretch: 1; text: tile.title; color: Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                        Text { text: tile.detail; color: Theme.muted; font-size: 11px; vertical-alignment: center; }
+                    }
+                    if tile.on: Tick { x: parent.width - 20px; y: 2px; }
+                    over := TouchArea {
+                        changed has-hover => {
+                            if (self.has-hover) { root.pointed = i; } else if (root.pointed == i) { root.pointed = -1; }
+                        }
+                        clicked => { root.chosen(i, false); }
+                    }
+                }
+                if root.base > root.tops: Caption { x: 0px; y: 330px; width: 100%; text: "Son dosyalar"; }
+            }
+
+            // Sağ sütun: bütün uygulamalar ya da sonuçlar.
+            Caption {
+                visible: root.grid;
+                x: 316px;
+                y: 0px;
+                width: 480px;
+                text: root.picking != "" ? "“" + root.picking + "” içine koymak istediklerine tıkla" : "Bütün uygulamalar";
+                color: root.picking != "" ? Theme.accent : Theme.muted;
+            }
+            if root.results.length == 0: Text { text: root.grid ? "" : "Sonuç yok"; color: Theme.muted; font-size: 13px; }
+            list := Flickable {
+                x: root.grid ? 316px : 0px;
+                y: root.grid ? 28px : 0px;
+                width: root.grid ? 474px : 530px;
+                height: parent.height - self.y;
+                interactive: false;
+                content-width: self.width;
+                content-height: max(self.height, ceil(root.results.length / root.columns) * root.line);
+                for result[i] in root.results: Rectangle {
+                    property <bool> chosen: i + root.base == root.selected;
+                    x: mod(i, root.columns) * list.width / root.columns;
+                    y: floor(i / root.columns) * root.line;
+                    width: list.width / root.columns;
+                    height: root.line;
+                    Rectangle {
+                        x: 0px;
+                        y: 1px;
+                        width: parent.width - 6px;
+                        height: parent.height - 2px;
+                        border-radius: 14px;
+                        background: parent.chosen ? Theme.accent.with-alpha(20%) : touch.has-hover ? Theme.pill : transparent;
+                    }
+                    if root.grid && result.letter != "": Text {
+                        x: 0px;
+                        width: 24px;
+                        text: result.letter;
+                        color: Theme.accent;
+                        font-size: 12px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                    }
+                    Face { x: root.grid ? 26px : 12px; size: 34px; item: result; }
+                    if root.grid: Text {
+                        x: 70px;
+                        width: parent.width - 70px - (result.on ? 34px : 14px);
+                        text: result.title;
+                        color: Theme.text;
+                        font-size: 13px;
+                        horizontal-alignment: left;
+                        overflow: elide;
+                    }
+                    if !root.grid: VerticalLayout {
+                        x: 62px;
+                        width: parent.width - 98px;
+                        alignment: center;
+                        Text { text: result.title; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
+                        Text { text: result.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                    }
+                    if result.on: Tick { x: parent.width - 32px; }
+                    touch := TouchArea { clicked => { root.chosen(i + root.base, false); } }
+                }
+            }
+
+            // Harf cetveli.
+            if root.grid && root.letters.length > 3: Rectangle {
+                x: parent.width - 22px;
+                y: 28px;
+                width: 22px;
+                height: parent.height - 28px;
+                for letter[i] in root.letters: Text {
+                    y: (i + 0.5) * parent.height / root.letters.length - self.height / 2;
+                    width: 100%;
+                    height: 14px;
+                    text: letter.name;
+                    color: rail.has-hover ? Theme.text : Theme.muted;
+                    font-size: 10px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                rail := TouchArea {
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.down) { root.jump(self.mouse-y / self.height); }
+                    }
+                    moved => { if (self.pressed) { root.jump(self.mouse-y / self.height); } }
+                }
+            }
+
+            if !root.grid: Trail { x: 536px; view: list.height; full: list.content-height; at: list.content-y; }
+
+            // Seçilen sonucun ayrıntısı.
+            if !root.grid && root.results.length > 0: Rectangle {
+                x: 550px;
+                width: parent.width - 550px;
+                border-radius: 24px;
+                background: Theme.pill;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 8px;
+                    alignment: center;
+                    Rectangle { height: 52px; Face { size: 34px; item: root.current; } }
+                    Text { text: root.current.title; color: Theme.text; font-size: 17px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; max-height: 70px; overflow: elide; }
+                    Text { text: root.current.detail; color: Theme.muted; font-size: 11px; horizontal-alignment: center; wrap: char-wrap; max-height: 60px; overflow: elide; }
+                    Rectangle { height: 10px; }
+                    Chip { text: root.picking != "" ? (root.current.on ? "Klasörden çıkar" : "Klasöre ekle") : root.current.kind > 0 ? "Aç" : "Uygula"; filled: true; clicked => { root.chosen(root.selected, false); } }
+                    if root.current.kind == 1 && root.picking == "": Chip { text: "Yönetici olarak aç"; clicked => { root.chosen(root.selected, true); } }
+                    if root.current.kind == 1 && root.picking == "": Chip { text: "Bara sabitle"; clicked => { root.aside-action(root.selected, 0); } }
+                    if root.current.kind == 2: Chip { text: "Klasörünü göster"; clicked => { root.aside-action(root.selected, 1); } }
+                }
+            }
+        }
+
+        // Arama alanı barın tarafında durur, güç düğmeleri yanında.
+        Rectangle {
+            x: 14px;
+            y: root.at-top ? 14px : parent.height - 68px;
+            width: parent.width - 28px;
+            height: 54px;
+            border-radius: 18px;
+            background: Theme.pill;
+            Icon { x: 18px; width: 20px; text: "\u{E721}"; font-size: 18px; color: Theme.accent; }
+            if input.text == "" || root.confirming >= 0: Text {
+                x: 52px;
+                width: parent.width - 230px;
+                text: root.confirming == 2 ? "Yeniden başlatılsın mı? Bir daha tıkla."
+                    : root.confirming == 3 ? "Kapatılsın mı? Bir daha tıkla."
+                    : root.picking != "" ? "Uygulama ara" : "Uygulama, dosya, ayar ara veya hesap yap";
+                color: root.confirming >= 0 ? Theme.warning : Theme.muted;
+                font-size: 17px;
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+            input := TextInput {
+                x: 52px;
+                width: parent.width - 230px;
+                height: 100%;
+                opacity: root.confirming >= 0 ? 0 : 1;
+                vertical-alignment: center;
+                single-line: true;
+                color: Theme.text;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.on-accent;
+                font-size: 17px;
+                edited => { root.edited(self.text); }
+                accepted => {
+                    // Kapatma onayı beklerken görünmeyen bir satır açılmasın.
+                    if (root.confirming >= 0) { root.confirming = -1; } else { root.chosen(root.selected, false); }
+                }
+                key-pressed(event) => {
+                    if (root.confirming >= 0 && (event.text == Key.Escape || event.text == Key.Return)) { root.confirming = -1; return accept; }
+                    if (event.text == Key.Escape) { root.dismissed(); return accept; }
+                    if (event.text == Key.DownArrow) { root.down(1); return accept; }
+                    if (event.text == Key.UpArrow) { root.down(-1); return accept; }
+                    if (root.grid && event.text == Key.RightArrow) { root.sideways(1); return accept; }
+                    if (root.grid && event.text == Key.LeftArrow) { root.sideways(-1); return accept; }
+                    if (event.text == Key.Tab) { root.step(1); return accept; }
+                    if (event.text == Key.Backtab) { root.step(-1); return accept; }
+                    if (event.text == Key.Return && event.modifiers.control) {
+                        root.chosen(root.selected, true);
+                        return accept;
+                    }
+                    reject
+                }
+            }
+            if root.picking != "": Chip { x: parent.width - 96px; width: 84px; text: "Bitti"; filled: true; clicked => { root.dismissed(); } }
+            if root.picking == "": HorizontalLayout {
+                x: parent.width - self.width - 10px;
+                width: 4 * 34px + 3 * 4px;
+                spacing: 4px;
+                for glyph[i] in ["\u{E72E}", "\u{E708}", "\u{E777}", "\u{E7E8}"]: VerticalLayout {
+                    alignment: center;
+                    IconButton {
+                        size: 34px;
+                        glyph: glyph;
+                        tint: root.confirming == i ? Theme.warning : Theme.text;
+                        clicked => {
+                            // Yeniden başlatma ve kapatma ikinci tıklamayı bekler.
+                            if (i >= 2 && root.confirming != i) { root.confirming = i; }
+                            else { root.power(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

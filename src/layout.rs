@@ -1,0 +1,472 @@
+//! Tahtanın yerleşimi: hangi widget hangi bölgede, hangi sırada. Win32 ve
+//! arayüz içermez. Dosyası `%USERPROFILE%\.solis\layout.toml`.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::io;
+
+use serde::{Deserialize, Serialize};
+
+pub use crate::widgets::{Card, Kind};
+
+/// Barın kenarındaki boşluk.
+pub const EDGE: f32 = 8.0;
+/// Gruplar arası boşluk, grubun iç payı ve grubun içindeki widget'ların arası.
+const BETWEEN: f32 = 8.0;
+const PAD: f32 = 5.0;
+const INNER: f32 = 1.0;
+
+/// Ada panelinin sütun sayısı.
+pub const COLUMNS: usize = 4;
+
+fn first_cards() -> Vec<Card> {
+    vec![Card::Hourly, Card::Calendar, Card::Todos]
+}
+
+/// Hızlı ayarların kutuları.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Switch {
+    Network,
+    Bluetooth,
+    Output,
+    Power,
+    Dark,
+    Night,
+    Awake,
+    Mic,
+    Capture,
+    Project,
+    Focus,
+    Icons,
+    ScreenOff,
+    Desktop,
+    Lock,
+    Files,
+}
+
+impl Switch {
+    pub const ALL: [Switch; 16] = [
+        Switch::Network,
+        Switch::Bluetooth,
+        Switch::Output,
+        Switch::Power,
+        Switch::Dark,
+        Switch::Night,
+        Switch::Awake,
+        Switch::Mic,
+        Switch::Capture,
+        Switch::Project,
+        Switch::Focus,
+        Switch::Icons,
+        Switch::ScreenOff,
+        Switch::Desktop,
+        Switch::Lock,
+        Switch::Files,
+    ];
+}
+
+fn first_switches() -> Vec<Switch> {
+    Switch::ALL[..8].iter().copied().filter(|s| *s != Switch::Mic).chain([Switch::Capture]).collect()
+}
+
+/// Kendi zemini olan veya tek başına duran widget'lar komşularıyla gruplanmaz.
+fn alone(kind: Kind) -> bool {
+    matches!(kind, Kind::Apps | Kind::Island | Kind::Space | Kind::Space2)
+}
+
+/// Bu widget'ın arkasına koyu zemin çizilir mi?
+fn has_pill(kind: Kind) -> bool {
+    !matches!(kind, Kind::Island | Kind::Space | Kind::Space2)
+}
+
+fn pad(kind: Kind) -> f32 {
+    if has_pill(kind) { PAD } else { 0.0 }
+}
+
+fn gap(left: Kind, right: Kind) -> f32 {
+    if alone(left) || alone(right) { pad(left) + BETWEEN + pad(right) } else { INNER }
+}
+
+fn drop_repeats<T: Copy + PartialEq>(items: &mut Vec<T>, seen: &mut Vec<T>) {
+    items.retain(|item| {
+        let new = !seen.contains(item);
+        seen.push(*item);
+        new
+    });
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Zone {
+    Left,
+    Center,
+    Right,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Layout {
+    #[serde(default)]
+    pub left: Vec<Kind>,
+    #[serde(default)]
+    pub center: Vec<Kind>,
+    #[serde(default)]
+    pub right: Vec<Kind>,
+    /// Ada panelindeki kartlar, soldan sağa ve yukarıdan aşağı.
+    #[serde(default = "first_cards")]
+    pub panel: Vec<Card>,
+    /// Hızlı ayarların kutuları.
+    #[serde(default = "first_switches")]
+    pub quick: Vec<Switch>,
+    /// Kullanıcının seçtiği genişlikler, mantıksal piksel. Yazılmayanlar içeriğine göre.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub widths: BTreeMap<Kind, u32>,
+}
+
+impl Default for Layout {
+    /// Açık pencereler hazır gelir, geri kalanı kullanıcıya kalmış.
+    fn default() -> Self {
+        Self { left: vec![], center: vec![Kind::Apps], right: vec![], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new() }
+    }
+}
+
+impl Layout {
+    pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
+        let mut layout: Self = toml::from_str(text)?;
+        // Elle düzenlenmiş dosyada iki kez yazılan widget'ın ilki geçerli.
+        let mut seen = Vec::new();
+        for zone in [&mut layout.left, &mut layout.center, &mut layout.right] {
+            drop_repeats(zone, &mut seen);
+        }
+        drop_repeats(&mut layout.panel, &mut Vec::new());
+        drop_repeats(&mut layout.quick, &mut Vec::new());
+        Ok(layout)
+    }
+
+    pub fn load(path: &Path) -> io::Result<Self> {
+        Self::parse(&crate::config::read(path)?).map_err(io::Error::other)
+    }
+
+    pub fn save(&self, path: &Path) -> io::Result<()> {
+        let body = toml::to_string(self).map_err(io::Error::other)?;
+        fn names<T: std::fmt::Debug>(all: &[T]) -> String {
+            let names: Vec<String> = all.iter().map(|item| format!("{item:?}").to_lowercase()).collect();
+            names.chunks(10).map(|row| format!("#   {}\n", row.join(", "))).collect()
+        }
+        crate::config::write(
+            path,
+            &format!(
+                "# Barın yerleşimi. Sağ tık > Düzenle bu dosyayı yazar.\n# Widget'lar:\n{}\
+                 # Ada panelinin kartları (panel):\n{}# Hızlı ayarların kutuları (quick):\n{}\
+                 # Widget genişlikleri (piksel): [widths] altına todo = 120 gibi.\n\n{body}",
+                names(Kind::ALL),
+                names(Card::ALL),
+                names(&Switch::ALL),
+            ),
+        )
+    }
+
+    /// Seçilen genişlik; seçilmediyse yok.
+    pub fn limit(&self, kind: Kind) -> Option<u32> {
+        let (least, most) = kind.widths()?;
+        self.widths.get(&kind).map(|width| (*width).clamp(least, most))
+    }
+
+    pub fn set_limit(&mut self, kind: Kind, width: Option<u32>) {
+        match (width, kind.widths()) {
+            (Some(width), Some((least, most))) => drop(self.widths.insert(kind, width.clamp(least, most))),
+            _ => drop(self.widths.remove(&kind)),
+        }
+    }
+
+    pub fn zone(&self, kind: Kind) -> Option<Zone> {
+        let zones = [Zone::Left, Zone::Center, Zone::Right];
+        self.zones().iter().zip(zones).find(|(members, _)| members.contains(&kind)).map(|(_, zone)| zone)
+    }
+
+    pub fn contains(&self, kind: Kind) -> bool {
+        self.zones().iter().any(|zone| zone.contains(&kind))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.zones().iter().all(|zone| zone.is_empty())
+    }
+
+    pub fn remove(&mut self, kind: Kind) {
+        for zone in [&mut self.left, &mut self.center, &mut self.right] {
+            zone.retain(|k| *k != kind);
+        }
+    }
+
+    /// Widget'ı taşır veya ekler.
+    pub fn put(&mut self, kind: Kind, zone: Zone, index: usize) {
+        self.remove(kind);
+        let zone = match zone {
+            Zone::Left => &mut self.left,
+            Zone::Center => &mut self.center,
+            Zone::Right => &mut self.right,
+        };
+        zone.insert(index.min(zone.len()), kind);
+    }
+
+    /// Panel kartını verilen sıraya koyar, yoksa ekler.
+    pub fn put_card(&mut self, card: Card, index: usize) {
+        self.remove_card(card);
+        self.panel.insert(index.min(self.panel.len()), card);
+    }
+
+    pub fn remove_card(&mut self, card: Card) {
+        self.panel.retain(|c| *c != card);
+    }
+
+    fn zones(&self) -> [&Vec<Kind>; 3] {
+        [&self.left, &self.center, &self.right]
+    }
+
+    /// Her widget'ın sol kenarı. Orta bölge ortalanır, yanlara taşacaksa kayar.
+    /// `reserved`: sağ uçta masaüstü düğmesine ayrılan yer.
+    pub fn positions(&self, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> Vec<(Kind, f32)> {
+        let zone_width = |zone: &[Kind]| match (zone.first(), zone.last()) {
+            (Some(first), Some(last)) => {
+                let gaps: f32 = zone.windows(2).map(|pair| gap(pair[0], pair[1])).sum();
+                pad(*first) + zone.iter().map(|k| width(*k)).sum::<f32>() + gaps + pad(*last)
+            }
+            _ => 0.0,
+        };
+        let after_left = EDGE + if self.left.is_empty() { 0.0 } else { zone_width(&self.left) + BETWEEN };
+        let right = total - EDGE - reserved - zone_width(&self.right);
+        let before_right = if self.right.is_empty() { right } else { right - BETWEEN };
+        let center_width = zone_width(&self.center);
+        let center = ((total - center_width) / 2.0).min(before_right - center_width).max(after_left);
+
+        let mut placed = Vec::new();
+        for (zone, start) in [(&self.left, EDGE), (&self.center, center), (&self.right, right)] {
+            let mut x = start + zone.first().map_or(0.0, |k| pad(*k));
+            for (i, &kind) in zone.iter().enumerate() {
+                placed.push((kind, x));
+                x += width(kind) + zone.get(i + 1).map_or(0.0, |next| gap(kind, *next));
+            }
+        }
+        placed
+    }
+
+    /// Yan yana duran widget'ların ortak zeminleri: sol kenar ve genişlik.
+    pub fn pills(&self, placed: &[(Kind, f32)], width: impl Fn(Kind) -> f32) -> Vec<(f32, f32)> {
+        let at = |kind: Kind| placed.iter().find(|(k, _)| *k == kind).map_or(0.0, |(_, x)| *x);
+        let mut pills = Vec::new();
+        for zone in self.zones() {
+            let mut open: Option<f32> = None;
+            for (i, &kind) in zone.iter().enumerate() {
+                if !has_pill(kind) {
+                    continue;
+                }
+                let start = *open.get_or_insert(at(kind) - PAD);
+                if zone.get(i + 1).is_none_or(|next| alone(kind) || alone(*next)) {
+                    pills.push((start, at(kind) + width(kind) + PAD - start));
+                    open = None;
+                }
+            }
+        }
+        pills
+    }
+
+    /// `x` noktasındaki widget.
+    pub fn at(&self, x: f32, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> Option<Kind> {
+        let placed = self.positions(total, reserved, &width);
+        placed.into_iter().find(|(kind, left)| (*left..left + width(*kind)).contains(&x)).map(|(kind, _)| kind)
+    }
+
+    /// `kind` widget'ı `x` noktasına bırakılırsa nereye girer?
+    pub fn target(&self, kind: Kind, x: f32, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> (Zone, usize) {
+        let mut others = self.clone();
+        others.remove(kind);
+        let (zone, members) = if x < total / 3.0 {
+            (Zone::Left, &others.left)
+        } else if x < total * 2.0 / 3.0 {
+            (Zone::Center, &others.center)
+        } else {
+            (Zone::Right, &others.right)
+        };
+        let index = others
+            .positions(total, reserved, &width)
+            .iter()
+            .filter(|(k, left)| members.contains(k) && left + width(*k) / 2.0 < x)
+            .count();
+        (zone, index)
+    }
+
+    /// Diğer widget'lardan sonra pencere listesine kalan genişlik.
+    pub fn room_for_apps(&self, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> f32 {
+        let others: f32 = self
+            .zones()
+            .into_iter()
+            .filter(|zone| !zone.is_empty())
+            .map(|zone| {
+                let gaps: f32 = zone.windows(2).map(|pair| gap(pair[0], pair[1])).sum();
+                let widths: f32 = zone.iter().filter(|k| **k != Kind::Apps).map(|k| width(*k)).sum();
+                widths + gaps + pad(zone[0]) + pad(zone[zone.len() - 1])
+            })
+            .sum();
+        (total - 2.0 * (EDGE + BETWEEN) - reserved - others).max(0.0)
+    }
+
+    pub fn toggle_switch(&mut self, switch: Switch) {
+        match self.quick.iter().position(|s| *s == switch) {
+            Some(at) => drop(self.quick.remove(at)),
+            None => self.quick.push(switch),
+        }
+    }
+}
+
+/// Kartların panelde oturduğu sütun ve satır. Sığmayan geniş kart alta iner.
+pub fn grid(cards: &[Card]) -> Vec<(usize, usize)> {
+    let (mut column, mut row) = (0, 0);
+    cards
+        .iter()
+        .map(|card| {
+            let span = card.info().span;
+            if column + span > COLUMNS {
+                (column, row) = (0, row + 1);
+            }
+            let at = (column, row);
+            column += span;
+            at
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Kind::*;
+
+    fn hundred(_: Kind) -> f32 {
+        100.0
+    }
+
+    fn sample() -> Layout {
+        Layout { left: vec![Clock], center: vec![Apps], right: vec![Ram, Battery], ..Layout::default() }
+    }
+
+    #[test]
+    fn open_windows_are_on_the_board_by_default() {
+        assert!(Layout::default().contains(Apps));
+        assert!(!Layout::default().contains(Clock));
+    }
+
+    #[test]
+    fn zones_are_laid_out_from_their_edges() {
+        assert_eq!(
+            sample().positions(1000.0, 0.0, hundred),
+            [(Clock, 13.0), (Apps, 450.0), (Ram, 786.0), (Battery, 887.0)]
+        );
+        assert_eq!(sample().positions(1000.0, 10.0, hundred)[3], (Battery, 877.0));
+    }
+
+    #[test]
+    fn neighbours_share_a_background_and_apps_stand_alone() {
+        let layout = Layout { left: vec![Clock, Ram, Apps, Island, Battery], center: vec![], right: vec![], ..Layout::default() };
+        let placed = layout.positions(2000.0, 0.0, hundred);
+        // Saat ile RAM birlikte, pencereler ayrı, ada kendi zeminini çizer, pil ayrı.
+        assert_eq!(layout.pills(&placed, hundred), [(8.0, 211.0), (227.0, 110.0), (453.0, 110.0)]);
+        assert_eq!(layout.at(placed[1].1 + 50.0, 2000.0, 0.0, hundred), Some(Ram));
+        assert_eq!(layout.at(1900.0, 2000.0, 0.0, hundred), None);
+    }
+
+    #[test]
+    fn wide_center_moves_away_from_the_sides() {
+        let width = |k| if k == Apps { 600.0 } else { 100.0 };
+        let layout = Layout { left: vec![], center: vec![Apps], right: vec![Clock, Ram, Battery], ..Layout::default() };
+        let placed = layout.positions(1000.0, 0.0, width);
+        assert_eq!(placed[0].1 + 600.0 + PAD + BETWEEN + PAD, placed[1].1);
+    }
+
+    #[test]
+    fn drop_point_picks_zone_and_order() {
+        let layout = sample();
+        let target = |x| layout.target(Clock, x, 1000.0, 0.0, hundred);
+        assert_eq!(target(300.0), (Zone::Left, 0));
+        assert_eq!(target(440.0), (Zone::Center, 0));
+        assert_eq!(target(560.0), (Zone::Center, 1));
+        assert_eq!(target(880.0), (Zone::Right, 1));
+        assert_eq!(target(990.0), (Zone::Right, 2));
+    }
+
+    #[test]
+    fn wide_cards_wrap_to_the_next_row() {
+        use Card::*;
+        assert_eq!(grid(&[Hourly, Clock, News, Clock]), [(0, 0), (2, 0), (0, 1), (2, 1)]);
+        assert_eq!(grid(&[Clock, Clock, Clock, Clock, Clock]).last(), Some(&(0, 1)));
+    }
+
+    #[test]
+    fn putting_an_existing_widget_moves_it() {
+        let mut layout = sample();
+        layout.put(Clock, Zone::Right, 1);
+        assert_eq!(layout, Layout { left: vec![], center: vec![Apps], right: vec![Ram, Clock, Battery], ..Layout::default() });
+    }
+
+    #[test]
+    fn removing_everything_leaves_an_empty_board() {
+        let mut layout = sample();
+        for kind in Kind::ALL {
+            layout.remove(*kind);
+        }
+        assert!(layout.is_empty());
+        assert_eq!(Layout::parse(&toml::to_string(&layout).unwrap()).unwrap(), layout);
+    }
+
+    #[test]
+    fn every_widget_name_in_the_file_comment_is_accepted() {
+        for kind in Kind::ALL {
+            let layout = Layout::parse(&format!("left = [\"{}\"]", format!("{kind:?}").to_lowercase())).unwrap();
+            assert_eq!(layout.left, [*kind]);
+        }
+    }
+
+    #[test]
+    fn duplicates_in_the_file_are_dropped() {
+        let layout = Layout::parse("left = [\"clock\"]\nright = [\"clock\", \"ram\"]").unwrap();
+        assert_eq!(layout, Layout { left: vec![Clock], center: vec![], right: vec![Ram], ..Layout::default() });
+    }
+
+    #[test]
+    fn panel_cards_move_and_leave() {
+        let mut layout = Layout::parse("panel = [\"todos\", \"timer\", \"todos\"]").unwrap();
+        assert_eq!(layout.panel, [Card::Todos, Card::Timer]);
+        layout.put_card(Card::Todos, 1);
+        layout.put_card(Card::Calendar, 9);
+        assert_eq!(layout.panel, [Card::Timer, Card::Todos, Card::Calendar]);
+        layout.remove_card(Card::Timer);
+        assert_eq!(layout.panel, [Card::Todos, Card::Calendar]);
+    }
+
+    #[test]
+    fn apps_get_the_remaining_room() {
+        let layout = sample();
+        let room = layout.room_for_apps(1000.0, 0.0, hundred);
+        let width = |k| if k == Apps { room } else { 100.0 };
+        let placed = layout.positions(1000.0, 0.0, width);
+        assert!((placed[1].1 + room + 2.0 * PAD + BETWEEN - placed[2].1).abs() < 0.01, "{placed:?}");
+    }
+
+    #[test]
+    fn chosen_widths_are_kept_within_reason() {
+        let mut layout = sample();
+        layout.set_limit(Ram, Some(3));
+        layout.set_limit(Clock, Some(96));
+        layout.set_limit(Separator, Some(50));
+        assert_eq!((layout.limit(Ram), layout.limit(Clock), layout.limit(Separator)), (Some(40), Some(96), None));
+        assert_eq!(Layout::parse(&toml::to_string(&layout).unwrap()).unwrap(), layout);
+        layout.set_limit(Ram, None);
+        assert_eq!((layout.limit(Ram), layout.zone(Ram), layout.zone(Gpu)), (None, Some(Zone::Right), None));
+    }
+
+    #[test]
+    fn quick_switches_come_and_go() {
+        let mut layout = Layout::default();
+        layout.toggle_switch(Switch::Lock);
+        assert_eq!(layout.quick.last(), Some(&Switch::Lock));
+        layout.toggle_switch(Switch::Lock);
+        assert_eq!(layout.quick, first_switches());
+    }
+}

@@ -1,0 +1,851 @@
+#![windows_subsystem = "windows"]
+
+mod ai;
+mod almanac;
+mod appbar;
+mod appearance;
+mod apps;
+mod audio;
+mod autostart;
+mod bluetooth;
+mod board;
+mod brightness;
+mod calculator;
+mod calendar;
+mod cards;
+mod catalog;
+mod chat;
+mod clipboard;
+mod config;
+mod countdown;
+mod facts;
+mod feeds;
+mod files;
+mod finance;
+mod folders;
+#[cfg(test)]
+mod gallery;
+mod gauges;
+mod geometry;
+mod gmail;
+mod guard;
+mod headset;
+mod habits;
+mod http;
+mod ical;
+mod icon;
+mod island;
+mod keys;
+mod layout;
+mod limits;
+mod marks;
+mod matching;
+mod media;
+mod menu;
+mod meters;
+mod mixer;
+mod moment;
+mod network;
+mod news;
+mod notice;
+mod palette;
+mod popup;
+mod privilege;
+mod quick;
+mod recent;
+mod registry;
+mod screen;
+mod search;
+mod services;
+mod shortcuts;
+mod studio;
+mod switcher;
+mod system;
+mod taskbar;
+mod themes;
+mod tiles;
+mod todos;
+mod tray;
+mod trayhost;
+mod vault;
+mod watch;
+mod weather;
+mod widgets;
+mod wifi;
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::error::Error;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::Duration;
+
+use slint::{ComponentHandle, Global, Timer, TimerMode};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND};
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{VK_D, VK_LWIN};
+use windows::core::w;
+
+use appbar::{AppBar, Event};
+use apps::Apps;
+use bluetooth::Bluetooth;
+use board::Board;
+use cards::Cards;
+use config::{Config, Edge};
+use facts::Facts;
+use feeds::Feeds;
+use island::Island;
+use layout::Kind;
+use menu::MenuBox;
+use mixer::Mixer;
+use notice::{News, NoticeBox};
+use palette::Tone;
+use quick::QuickBox;
+use search::SearchBox;
+use studio::StudioBox;
+use switcher::WindowSwitcher;
+use tiles::Tiles;
+use wifi::Wifi;
+
+slint::include_modules!();
+
+const TOOLTIP_DELAY: Duration = Duration::from_millis(350);
+/// Duvar kağıdı değişirken art arda gelen haberler tek seferde işlenir.
+const APPEARANCE_DELAY: Duration = Duration::from_millis(700);
+const PEEK_CHECK: Duration = Duration::from_millis(400);
+/// Etiket şeridinin boyu.
+const LABEL: f32 = 36.0;
+/// Sağ uçtaki masaüstü düğmesinin eni.
+const CORNER: f32 = 12.0;
+
+struct App {
+    ui: Bar,
+    bar: &'static AppBar,
+    board: Rc<Board>,
+    apps: Rc<Apps>,
+    island: Island,
+    search: SearchBox,
+    switcher: WindowSwitcher,
+    quick: QuickBox,
+    tiles: Tiles,
+    cards: Cards,
+    facts: Facts,
+    feeds: Feeds,
+    bluetooth: Bluetooth,
+    wifi: Wifi,
+    mixer: Mixer,
+    menu: MenuBox,
+    notice: NoticeBox,
+    config_path: PathBuf,
+    charging: Cell<Option<bool>>,
+    /// Duvar kağıdının en son okunan tonu.
+    tone: Cell<Tone>,
+    tooltip: Tooltip,
+    tooltip_hwnd: HWND,
+    studio: StudioBox,
+    clock_timer: Timer,
+    appearance_timer: Timer,
+    peek_timer: Timer,
+    tooltip_timer: Timer,
+    /// Sol tuşa basıldığında açık bir kutu vardı ve ona daha dokunulmadı.
+    armed: Cell<bool>,
+    /// Bekçi ayakta mı? Değilse görev çubuğu gizlenmez.
+    guarded: Cell<bool>,
+}
+
+thread_local! {
+    static APP: OnceCell<App> = const { OnceCell::new() };
+}
+
+type Job = Box<dyn FnOnce()>;
+
+thread_local! {
+    /// Kurulum sürerken arka plandan gelen haberler; kaybolmasın diye bekler.
+    static WAITING: RefCell<Vec<Job>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Başka iş parçacığından arayüze iş gönderir.
+pub fn on_ui(work: impl FnOnce() + Send + 'static) {
+    let _ = slint::invoke_from_event_loop(move || {
+        if with_app(|_| ()).is_some() {
+            work();
+        } else {
+            WAITING.with_borrow_mut(|jobs| jobs.push(Box::new(work)));
+        }
+    });
+}
+
+/// `on_ui`, uygulamanın kendisiyle.
+fn on_app(work: impl FnOnce(&App) + Send + 'static) {
+    on_ui(move || _ = with_app(work));
+}
+
+/// Kurulum bitmeden çağrılırsa hiçbir şey yapmaz.
+fn with_app<T>(action: impl FnOnce(&App) -> T) -> Option<T> {
+    APP.with(|cell| cell.get().map(action))
+}
+
+/// `%USERPROFILE%\.solis\solis.log` dosyasına bir satır ekler.
+pub fn log(message: &str) {
+    let Ok(dir) = config::dir() else { return };
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("solis.log")) {
+        let _ = writeln!(file, "{message}");
+    }
+}
+
+/// Günlük büyüdüyse eskisi kenara alınır, bir öncekinin yerine geçer.
+fn trim_log() {
+    let Ok(path) = config::dir().map(|dir| dir.join("solis.log")) else { return };
+    if path.metadata().is_ok_and(|m| m.len() > 1 << 20) {
+        let _ = std::fs::rename(&path, path.with_extension("eski.log"));
+    }
+}
+
+fn main() {
+    trim_log();
+    if let Err(e) = run() {
+        log(&format!("başlatılamadı: {e}"));
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    if limits::run_if_requested() || guard::run_if_requested()? || autostart::is_refused() {
+        return Ok(());
+    }
+
+    // Tek kopya. Tutamak kapatılmaz, süreç bitince Windows bırakır.
+    // Deneme kopyası, kullanılan barla yan yana çalışabilsin.
+    let name = if autostart::testing() { w!("Local\\SolisBarTest") } else { w!("Local\\SolisBar") };
+    let _instance = unsafe { CreateMutexW(None, false, name)? };
+    if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+        return Ok(());
+    }
+
+    let dir = config::dir()?;
+    if let Some(old) = config::old_dir()
+        && let Err(e) = config::bring_old_files(&old, &dir)
+    {
+        log(&format!("eski ayarlar taşınamadı: {e}"));
+    }
+    slint::BackendSelector::new().backend_name("winit".into()).select()?;
+
+    let setup_dir = dir.clone();
+    slint::spawn_local(async move {
+        if let Err(e) = setup(setup_dir).await {
+            log(&format!("bar açılamadı: {e}"));
+            let _ = slint::quit_event_loop();
+        }
+    })?;
+
+    let config_path = dir.join("config.toml");
+    // Günlük ve `write`ın taslakları da bu klasörde.
+    watch::directory(&dir, |name| name.ends_with(".toml") || name.ends_with(".txt"), move || {
+        // Yarım yazılmış veya hatalı dosyada son geçerli ayar kalır.
+        let config = Config::load(&config_path).ok();
+        on_app(move |app| app.files_changed(config));
+    });
+
+    let result = slint::run_event_loop_until_quit();
+    restore_taskbar();
+    screen::restore();
+    with_app(|app| app.bar.remove());
+    Ok(result?)
+}
+
+async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
+    let config_path = dir.join("config.toml");
+    let config = Config::load_or_create(&config_path);
+
+    let ui = Bar::new()?;
+    ui.set_at_top(config.edge == Edge::Top);
+    ui.window().on_close_requested(|| {
+        let _ = slint::quit_event_loop();
+        slint::CloseRequestResponse::HideWindow
+    });
+
+    // Önce yerine oturt, sonra göster: bar yanlış yerde belirmez, odağı da almaz.
+    let hwnd = popup::hwnd(ui.window()).await?;
+    let bar = AppBar::attach(hwnd, config, Box::new(on_event));
+
+    keys::stop_raw_input();
+
+    let tooltip = Tooltip::new()?;
+    let tooltip_hwnd = popup::hwnd(tooltip.window()).await?;
+    popup::prepare(tooltip_hwnd, true);
+    let studio = StudioBox::new().await?;
+
+    let apps = Apps::start(&dir);
+    let data = Data::get(&ui);
+    data.set_apps(apps.model());
+    data.on_app_clicked(|row| {
+        with_app(|app| {
+            app.hide_tooltip();
+            match app.apps.folder(row as usize) {
+                Some(folder) => folders::open(app, &folder),
+                None => {
+                    app.make_way();
+                    app.apps.click(row as usize);
+                }
+            }
+        });
+    });
+    data.on_app_hovered(|row, center| {
+        with_app(|app| app.app_hovered(usize::try_from(row).ok(), center));
+    });
+
+    data.on_app_another(|row| {
+        with_app(|app| {
+            if let Some(program) = app.apps.program(row as usize) {
+                launch(&program);
+            }
+        });
+    });
+    data.on_app_drag(|on| {
+        with_app(|app| {
+            app.hide_tooltip();
+            app.apps.hold(on);
+        });
+    });
+    data.on_app_moved(|from, to| {
+        with_app(|app| app.apps.move_slot(from as usize, to as usize));
+    });
+    data.on_app_joined(|from, into| {
+        with_app(|app| folders::join(app, from as usize, into as usize));
+    });
+    data.on_show_desktop(|| {
+        with_app(|app| app.hide_tooltip());
+        keys::shortcut(&[VK_LWIN, VK_D]);
+    });
+    data.on_desktop_hovered(|on| {
+        with_app(|app| app.desktop_hovered(on));
+    });
+
+    let board = Board::new(&ui, dir.join("layout.toml"));
+    studio.ui.set_items(board.palette());
+    let island = Island::new(&ui, &dir).await?;
+    island.panel().set_cards(board.cards());
+    let cards = Cards::new();
+    cards::connect(island.panel(), &cards);
+
+    let search = SearchBox::new(&dir).await?;
+    let switcher = WindowSwitcher::new().await?;
+    let mixer = Mixer::new();
+    let quick = QuickBox::new().await?;
+    quick.ui.set_mixer(mixer.rows());
+    let menu = MenuBox::new().await?;
+    let notice = NoticeBox::new().await?;
+    let tiles = Tiles::new(&dir);
+    tiles.connect(&data);
+
+    let app = App {
+        ui,
+        bar,
+        board,
+        apps,
+        island,
+        search,
+        switcher,
+        quick,
+        tiles,
+        cards,
+        facts: Facts::new(),
+        feeds: Feeds::default(),
+        bluetooth: Bluetooth::start(),
+        wifi: Wifi::new(),
+        mixer,
+        menu,
+        notice,
+        config_path,
+        charging: Cell::default(),
+        tone: Cell::default(),
+        tooltip,
+        tooltip_hwnd,
+        studio,
+        clock_timer: Timer::default(),
+        appearance_timer: Timer::default(),
+        peek_timer: Timer::default(),
+        tooltip_timer: Timer::default(),
+        armed: Cell::default(),
+        guarded: Cell::new(false),
+    };
+    APP.with(|cell| {
+        let _ = cell.set(app);
+    });
+    with_app(|app| {
+        app.update_clock();
+        app.update_battery();
+        app.sync_keys();
+        app.sync_corner();
+        app.sync_autostart();
+        app.tiles.devices_changed(app);
+        app.island.update_todos();
+        app.island.show_place();
+        app.update_colors();
+        app.show_bar()?;
+        app.board.refresh();
+        Ok::<_, slint::PlatformError>(())
+    })
+    .transpose()?;
+    WAITING.take().into_iter().for_each(|work| work());
+
+    // Windows, işlenmiş duvar kağıdını bu klasörde tutar. Spotlight resmi
+    // değiştirdiğinde ayrıca mesaj gelmeyebiliyor.
+    if let Some(data) = std::env::var_os("APPDATA") {
+        watch::directory(&Path::new(&data).join("Microsoft\\Windows\\Themes"), |_| true, || {
+            on_ui(|| {
+                with_app(|app| app.appearance_changed());
+            });
+        });
+    }
+
+    guard::keep_alive(|alive| {
+        on_app(move |app| {
+            app.guarded.set(alive);
+            app.sync_taskbar();
+        });
+    });
+    Ok(())
+}
+
+impl App {
+    fn files_changed(&self, config: Option<Config>) {
+        if let Some(config) = config.filter(|config| *config != self.bar.config()) {
+            let start = self.bar.config().start_with_windows != config.start_with_windows;
+            // Dosyada elle yapılan değişiklik de geri alınabilsin, geri alırken ezilmesin.
+            self.studio.config_changed(config);
+            self.ui.set_at_top(config.edge == Edge::Top);
+            self.bar.apply(config);
+            self.sync_taskbar();
+            self.sync_keys();
+            self.sync_corner();
+            if start {
+                self.sync_autostart();
+            }
+            self.update_colors();
+        }
+        self.board.reload();
+        self.tiles.reload(self);
+        self.tiles.update_note();
+        self.island.reload_todos();
+    }
+
+    /// Windows görev çubuğunu ayara ve bekçinin durumuna uydurur.
+    fn sync_taskbar(&self) {
+        if self.bar.config().hide_windows_taskbar && self.guarded.get() {
+            if let Err(e) = taskbar::hide() {
+                log(&format!("görev çubuğu gizlenemedi: {e}"));
+            }
+        } else {
+            restore_taskbar();
+        }
+    }
+
+    fn sync_corner(&self) {
+        let width = if self.bar.config().show_desktop { CORNER } else { 0.0 };
+        self.ui.set_desktop_width(width);
+        self.board.reserve(width);
+    }
+
+    fn sync_autostart(&self) {
+        let on = self.bar.config().start_with_windows;
+        catalog::worker(move || autostart::sync(on));
+    }
+
+    /// Kullanıcının elle değiştirebildiği dosyalardan birini açar.
+    fn edit_file(&self, name: &str) {
+        let path = self.config_path.with_file_name(name);
+        if let Err(e) = std::process::Command::new("notepad.exe").arg(path).spawn() {
+            log(&format!("dosya açılamadı: {e}"));
+        }
+    }
+
+    fn sync_keys(&self) {
+        let config = self.bar.config();
+        keys::configure(config.replace_start, config.replace_alt_tab);
+    }
+
+    /// Klavyeyi almış bir pencere açık mı?
+    fn has_open_box(&self) -> bool {
+        self.search.is_open() || self.quick.is_open() || self.menu.is_open() || self.switcher.is_sticky() || self.island.holds_keyboard()
+    }
+
+    /// Bardan açılmış ne varsa kapatır. Klavye önce kullanıcının penceresine
+    /// döner ki sıradaki açılan, kapanınca onu nereye vereceğini bilsin.
+    fn close_popups(&self) {
+        self.hide_tooltip();
+        self.island.close();
+        self.close_boxes(true);
+    }
+
+    /// Başka bir pencere öne geçmek üzere: kutular kapanır ama klavye eski
+    /// pencereye dönmez, yoksa yeni pencere arkada kalırdı.
+    fn make_way(&self) {
+        self.island.forget_keyboard();
+        self.close_boxes(false);
+    }
+
+    fn close_boxes(&self, give_back: bool) {
+        self.armed.set(false);
+        self.switcher.dismiss(give_back);
+        // Menü hızlı ayarların içinden de açılır, önce o kapanmalı.
+        self.menu.close(give_back);
+        self.quick.close(give_back);
+        self.search.close(give_back);
+    }
+
+    /// Bir sonraki dakikaya kurulur, arada çalışmaz.
+    fn update_clock(&self) {
+        let clock = system::clock();
+        let long_date: slint::SharedString = calendar::Date::today().format("d MMMM dddd").into();
+        // Gece yarısı geçtiyse "bugün" de değişti.
+        if Data::get(self.island.panel()).get_long_date() != long_date {
+            self.island.update_todos();
+        }
+        let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+        self.each_data(|data| {
+            data.set_time(clock.time.as_str().into());
+            data.set_long_date(long_date.clone());
+            data.set_hour(now.wHour as i32);
+            data.set_minute(now.wMinute as i32);
+            data.set_second(now.wSecond as i32);
+        });
+        self.tiles.minute(self);
+        self.clock_timer.start(TimerMode::SingleShot, clock.next, || {
+            with_app(|app| app.update_clock());
+        });
+    }
+
+    fn update_battery(&self) {
+        let battery = system::battery();
+        self.each_data(|data| {
+            data.set_battery_present(battery.present);
+            data.set_battery_charging(battery.charging);
+            data.set_battery_percent(battery.percent);
+        });
+        let before = self.charging.replace(Some(battery.charging));
+        if battery.present && before.is_some_and(|before| before != battery.charging) {
+            self.notice.show(self, News {
+                glyph: if battery.charging { "\u{EBB5}" } else { "\u{E83F}" },
+                name: if battery.charging { "Şarj oluyor" } else { "Pille çalışıyor" }.into(),
+                detail: "Pil".into(),
+                hue: 145.0,
+                share: Some(battery.percent as f32 / 100.0),
+                ..Default::default()
+            });
+        }
+    }
+
+    /// Aynı veriyi gösteren her pencereye yazar.
+    fn each_data(&self, set: impl Fn(&Data)) {
+        set(&Data::get(&self.ui));
+        set(&Data::get(self.island.panel()));
+        set(&self.quick.data());
+    }
+
+    fn appearance_changed(&self) {
+        self.appearance_timer.start(TimerMode::SingleShot, APPEARANCE_DELAY, || {
+            with_app(|app| {
+                app.update_colors();
+                app.tiles.levels_changed(app);
+            });
+        });
+    }
+
+    fn update_colors(&self) {
+        // Seçilen tema hemen görünsün, duvar kağıdının tonu arkadan gelir.
+        self.apply_colors();
+        if self.bar.config().theme.follows_wallpaper() {
+            catalog::worker(|| {
+                let tone = appearance::from_wallpaper().unwrap_or_default();
+                on_app(move |app| {
+                    app.tone.set(tone);
+                    app.apply_colors();
+                });
+            });
+        }
+    }
+
+    fn apply_colors(&self) {
+        let config = self.bar.config();
+        let colors = config.accent.apply(config.theme.colors(self.tone.get(), !quick::is_dark()));
+        for theme in [
+            Theme::get(&self.ui),
+            Theme::get(&self.tooltip),
+            Theme::get(&self.studio.ui),
+            Theme::get(self.island.panel()),
+            Theme::get(self.search.ui()),
+            Theme::get(self.switcher.ui()),
+            Theme::get(&self.quick.ui),
+            Theme::get(&self.menu.ui),
+            Theme::get(&self.notice.ui),
+        ] {
+            paint(theme, &config, colors);
+        }
+        self.studio.sync(self);
+    }
+
+    /// Windows'un görev çubuğunu, dolayısıyla asıl tepsiyi kısa süre gösterir.
+    /// Kullanıcı başka yere geçince bar geri gelir.
+    fn peek_taskbar(&self) {
+        if !self.bar.config().hide_windows_taskbar || self.peek_timer.running() {
+            return;
+        }
+        self.close_popups();
+        self.bar.step_aside(true);
+        taskbar::peek();
+        self.peek_timer.start(TimerMode::Repeated, PEEK_CHECK, || {
+            with_app(|app| {
+                if !taskbar::in_use() {
+                    app.peek_timer.stop();
+                    app.sync_taskbar();
+                    app.bar.step_aside(false);
+                }
+            });
+        });
+    }
+
+    fn desktop_hovered(&self, on: bool) {
+        self.hide_tooltip();
+        if on {
+            self.tooltip_timer.start(TimerMode::SingleShot, TOOLTIP_DELAY, || {
+                with_app(|app| {
+                    app.show_label("Masaüstünü göster".into(), app.bar_width());
+                });
+            });
+        }
+    }
+
+    fn tile_hovered(&self, kind: Option<Kind>, center: f32) {
+        self.hide_tooltip();
+        let Some(kind) = kind else { return };
+        self.tiles.center.set(center);
+        self.tooltip_timer.start(TimerMode::SingleShot, TOOLTIP_DELAY, move || {
+            with_app(|app| app.show_label(kind.info().hint.into(), center));
+        });
+    }
+
+    fn app_hovered(&self, row: Option<usize>, center: f32) {
+        self.bar.hovered.set(row);
+        if row.is_some() {
+            self.bar.hover_center.set(center);
+            self.bar.hover_row.set(row.unwrap_or_default());
+        }
+        self.hide_tooltip();
+        let Some(row) = row else { return };
+        self.tooltip_timer.start(TimerMode::SingleShot, TOOLTIP_DELAY, move || {
+            with_app(|app| app.show_tooltip(row, center));
+        });
+    }
+
+    fn show_tooltip(&self, row: usize, center: f32) {
+        if let Some(title) = self.apps.title(row) {
+            self.show_label(title, center);
+        }
+    }
+
+    fn show_label(&self, label: slint::SharedString, center: f32) {
+        self.show_label_at(label, center, self.beside_bar(LABEL, 4.0));
+    }
+
+    /// `center` bara göre mantıksal piksel, `top` ekranda fiziksel.
+    fn show_label_at(&self, label: slint::SharedString, center: f32, top: i32) {
+        self.tooltip.set_label(label);
+        self.tooltip.set_anchor(center);
+        self.tooltip.set_board_width(self.bar_width());
+        popup::place(self.tooltip_hwnd, self.bar.rect().left, top);
+        popup::show_quietly(self.tooltip_hwnd);
+        if let Err(e) = self.tooltip.show() {
+            log(&format!("etiket gösterilemedi: {e}"));
+        }
+    }
+
+    fn hide_tooltip(&self) {
+        self.tooltip_timer.stop();
+        let _ = self.tooltip.hide();
+    }
+
+    fn scale(&self) -> f32 {
+        self.ui.window().scale_factor()
+    }
+
+    /// Barın eni, mantıksal piksel.
+    fn bar_width(&self) -> f32 {
+        let rect = self.bar.rect();
+        (rect.right - rect.left) as f32 / self.scale()
+    }
+
+    /// `width` enindeki bir pencerenin sol kenarı, `left`e en yakın ama ekranın
+    /// içinde. Bara göre mantıksal piksel.
+    fn keep_inside(&self, left: f32, width: f32, gap: f32) -> f32 {
+        left.clamp(gap, (self.bar_width() - width - gap).max(gap))
+    }
+
+    /// Barın ekranın içine bakan yanında `height` boyunda bir pencerenin üst kenarı.
+    fn beside_bar(&self, height: f32, gap: f32) -> i32 {
+        let rect = self.bar.rect();
+        let scale = self.scale();
+        match self.bar.config().edge {
+            Edge::Top => rect.bottom + (gap * scale) as i32,
+            Edge::Bottom => rect.top - ((height + gap) * scale) as i32,
+        }
+    }
+
+    fn set_editing(&self, editing: bool) {
+        if editing && self.bar.editing.get() {
+            // Yalnızca sayfa değişti; geri alma adımları dursun.
+            return self.close_popups();
+        }
+        self.bar.editing.set(editing);
+        self.ui.set_editing(editing);
+        self.tiles.editing_changed(editing);
+        self.close_popups();
+        if !editing {
+            return self.studio.closed();
+        }
+        self.studio.opened(self);
+        if let Err(e) = self.studio.ui.show() {
+            log(&format!("düzenleme ekranı açılamadı: {e}"));
+        }
+    }
+
+    /// Bar, Slint'in haberi olarak gizlenir: yalnızca Windows'tan gizlenirse Slint
+    /// görünmeyen pencereyi ekran hızında çizmeye uğraşır.
+    fn show_bar(&self) -> Result<(), slint::PlatformError> {
+        if self.bar.is_hidden() { self.ui.hide() } else { self.ui.show() }
+    }
+
+    /// Kimse görmüyorken barda hiçbir şey kıpırdamasın.
+    fn sync_sleep(&self) {
+        let asleep = self.bar.is_asleep();
+        if Data::get(&self.ui).get_asleep() == asleep {
+            return;
+        }
+        self.each_data(|data| data.set_asleep(asleep));
+        if !asleep {
+            // Uykuda atlanan işler bir kez yapılır.
+            self.tiles.minute(self);
+            self.island.update_position();
+        }
+        self.facts.sync(self);
+        self.tiles.second(self);
+    }
+
+    fn bar_moved(&self) {
+        if let Err(e) = self.show_bar() {
+            log(&format!("bar gösterilemedi: {e}"));
+        }
+        self.sync_sleep();
+        self.close_popups();
+        self.tiles.sync(self);
+        if self.bar.editing.get() {
+            if self.bar.is_fullscreen() {
+                self.set_editing(false);
+            } else {
+                self.studio.place(self);
+            }
+        }
+    }
+}
+
+/// Bir pencerenin renklerini ve barın biçimini ayarlar.
+fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
+    let color = |[r, g, b]: [u8; 3]| slint::Color::from_rgb_u8(r, g, b);
+    theme.set_light(colors.light);
+    theme.set_board(color(colors.board));
+    theme.set_panel(color(colors.panel));
+    theme.set_accent(color(colors.accent));
+    theme.set_on_accent(color(colors.on_accent));
+    theme.set_colorful(config.widget_colors);
+    // Widget'lar bardan 4'er nokta içeride durur.
+    theme.set_corner(config.shape.radius(config.height as f32 - 8.0));
+    theme.set_solid(config.solid as f32 / 100.0);
+    theme.set_strip(config.surface == themes::Surface::Strip);
+    theme.set_bare(config.surface == themes::Surface::Bare);
+}
+
+/// Klavye kancasının yakaladıkları.
+fn on_key(action: keys::Action) {
+    with_app(|app| match action {
+        keys::Action::Start => app.search.toggle(app),
+        keys::Action::App(row) => match app.apps.folder(row) {
+            Some(folder) => {
+                app.close_popups();
+                folders::open(app, &folder);
+            }
+            None => {
+                app.make_way();
+                app.apps.click(row);
+            }
+        },
+        _ => app.switcher.key(app, action),
+    });
+}
+
+/// Dosya, klasör, program veya `ms-settings:` gibi bir adres açar.
+fn launch(what: &str) {
+    with_app(App::make_way);
+    search::open(what, false);
+}
+
+fn lock() {
+    if let Err(e) = unsafe { windows::Win32::System::Shutdown::LockWorkStation() } {
+        log(&format!("bilgisayar kilitlenemedi: {e}"));
+    }
+}
+
+fn restore_taskbar() {
+    if let Err(e) = taskbar::restore() {
+        log(&format!("görev çubuğu geri getirilemedi: {e}"));
+    }
+}
+
+fn change_config(app: &App, change: impl FnOnce(&mut Config)) {
+    let path = &app.config_path;
+    // Dosya elle bozulduysa çalışan ayarlar yazılır, bozuk hali yanında durur.
+    let mut config = Config::load(path).unwrap_or_else(|_| {
+        config::set_aside(path);
+        app.bar.config()
+    });
+    change(&mut config);
+    if let Err(e) = config.save(path) {
+        log(&format!("ayar kaydedilemedi: {e}"));
+    }
+    app.studio.config_changed(config);
+}
+
+/// Bar penceresinden gelen olaylar. Menü yalnızca ayar dosyasını değiştirir;
+/// barı dosya izleyicisi taşır. Böylece menü ve elle düzenleme aynı yoldan geçer.
+fn on_event(event: Event) {
+    if matches!(event, Event::SessionEnding) {
+        restore_taskbar();
+        return screen::restore();
+    }
+    with_app(|app| match event {
+        Event::Menu => menu::open_for_pointer(app),
+        Event::Appearance => app.appearance_changed(),
+        Event::ShellRestarted => {
+            app.sync_taskbar();
+            // Bar Windows'un görev çubuğundan önce açıldıysa tepsi daha dinlenmiyordur.
+            app.tiles.sync_tray(app);
+        }
+        Event::Copied => app.tiles.clipboard_changed(app),
+        Event::Pressed => app.armed.set(app.has_open_box()),
+        // Tıklama açık kutuya kendisi dokunmadıysa, barın başka bir yerine
+        // tıklamak onu kapatır.
+        Event::Released => {
+            if app.armed.replace(false) {
+                app.close_popups();
+            }
+        }
+        Event::Pointer => app.facts.pointer_moved(app),
+        Event::TimeOrPower => {
+            app.update_clock();
+            app.update_battery();
+            screen::refresh_warm();
+        }
+        Event::Moved => app.bar_moved(),
+        Event::Sleep => app.sync_sleep(),
+        Event::SessionEnding => {}
+    });
+}

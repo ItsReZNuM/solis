@@ -1,0 +1,107 @@
+import { Theme, Motion, Icon, Chip, Ring } from "theme.slint";
+
+// Bar boyunca uzanan, tıklamaları geçiren saydam şerit. İçinde tek bir etiket.
+export component Tooltip inherits Window {
+    in property <length> board-width: 800px;
+    in property <length> anchor;
+    in property <string> label;
+
+    title: "Solis etiketi";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: root.board-width;
+    height: 36px;
+
+    Rectangle {
+        x: clamp(root.anchor - self.width / 2, 6px, root.width - self.width - 6px);
+        width: min(text.preferred-width + 24px, 420px);
+        height: 28px;
+        border-radius: 14px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        text := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: 100%;
+            vertical-alignment: center;
+            text: root.label;
+            color: Theme.text;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+}
+
+// Adanın yanında kısa süre beliren haber: kulaklık bağlandı, alarm, mola.
+export component Notice inherits Window {
+    in property <bool> open;
+    in property <bool> at-top;
+    in property <string> glyph;
+    in property <string> name;
+    in property <string> detail;
+    // Eksi değilse sağda halka içinde yüzde görünür.
+    in property <float> share: -1;
+    in property <float> hue: 300;
+    in property <string> action;
+    callback clicked();
+
+    title: "Solis haberi";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: 340px;
+    height: 84px;
+
+    Rectangle {
+        y: root.open ? 6px : root.at-top ? -30px : 40px;
+        width: root.open ? 328px : 150px;
+        height: 72px;
+        border-radius: 26px;
+        background: Theme.calm(root.hue);
+        border-width: 1px;
+        border-color: Theme.tint(root.hue).with-alpha(30%);
+        clip: true;
+        opacity: root.open ? 1 : 0;
+        animate y, width { duration: 340ms; easing: Motion.ease; }
+        animate opacity { duration: 160ms; }
+        HorizontalLayout {
+            x: (parent.width - self.width) / 2;
+            width: 328px;
+            padding-left: 12px;
+            padding-right: 16px;
+            spacing: 14px;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 48px;
+                    height: 48px;
+                    border-radius: 17px;
+                    background: Theme.tint(root.hue);
+                    Icon { text: root.glyph; font-size: 24px; color: Theme.on-tint(root.hue); }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 1px;
+                Text { text: root.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                Text { text: root.name; color: Theme.text; font-size: 15px; font-weight: 600; overflow: elide; }
+            }
+            if root.share >= 0: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 44px;
+                    height: 44px;
+                    Ring { size: 44px; thickness: 4; value: root.share; tint: root.share <= 0.2 ? Theme.warning : Theme.good; }
+                    Text { text: round(root.share * 100); color: Theme.text; font-size: 13px; font-weight: 600; }
+                }
+            }
+            if root.action != "": VerticalLayout {
+                alignment: center;
+                Chip { text: root.action; filled: true; accent: Theme.tint(root.hue); on-accent: Theme.on-tint(root.hue); clicked => { root.clicked(); } }
+            }
+        }
+    }
+}
