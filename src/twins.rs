@@ -139,7 +139,10 @@ impl Twins {
 
     fn arrived(&self, app: &App, name: &str, twin: Result<Twin, Box<dyn Error>>) {
         self.making.borrow_mut().retain(|n| n != name);
+        // Kurulurken ekran çıkarılmış ya da ayar kapatılmış olabilir.
+        let still = wanted(&app.bar.config(), &monitors::all()).iter().any(|n| n == name);
         match twin {
+            Ok(_) if !still => {}
             Ok(twin) => {
                 copy(&Data::get(&app.ui), &Data::get(&twin.ui));
                 self.list.borrow_mut().push(Rc::new(twin));

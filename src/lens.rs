@@ -76,17 +76,20 @@ impl LensBox {
     fn open(&self, app: &App, job: Job) {
         let screen = all_screens();
         let Some(shot) = capture(screen) else { return crate::log("ekran görüntüsü alınamadı") };
-        let scale = app.scale();
         self.ui.set_picking(job == Job::Color);
         self.ui.set_shot(Image::from_rgb8(shot.clone()));
         let mut pointer = POINT::default();
         let _ = unsafe { GetCursorPos(&mut pointer) };
         let monitor = monitors::at(pointer).area;
-        self.ui.set_hint_x(((monitor.left + monitor.right) / 2 - screen.left) as f32 / scale);
-        self.ui.set_hint_y((monitor.top - screen.top) as f32 / scale + 24.0);
         self.shot.replace(Some(shot));
-        self.fit(scale);
-        self.moved((pointer.x - screen.left) as f32 / scale, (pointer.y - screen.top) as f32 / scale);
+        let aim = |scale: f32| {
+            self.ui.set_hint_x(((monitor.left + monitor.right) / 2 - screen.left) as f32 / scale);
+            self.ui.set_hint_y((monitor.top - screen.top) as f32 / scale + 24.0);
+            self.fit(scale);
+            self.moved((pointer.x - screen.left) as f32 / scale, (pointer.y - screen.top) as f32 / scale);
+        };
+        let scale = app.scale();
+        aim(scale);
         popup::place(self.hwnd, screen.left, screen.top);
         if let Err(e) = self.ui.show() {
             crate::log(&format!("mercek açılamadı: {e}"));
@@ -96,7 +99,7 @@ impl LensBox {
         // Pencere başka ölçekli bir ekranda açılmış olabilir.
         let own = self.ui.window().scale_factor();
         if own != scale {
-            self.fit(own);
+            aim(own);
         }
         self.ui.invoke_start();
     }
@@ -182,14 +185,15 @@ fn show_text(app: &App, result: Result<String, String>) {
     let news = |name: &str, detail: String| News { glyph: "\u{E8D2}", name: name.into(), detail, hue: Kind::ReadText.info().hue, ..Default::default() };
     let shown = match result {
         Ok(text) if text.is_empty() => news(tr("Yazı bulunamadı"), tr("Biraz daha geniş bir alan seçmeyi dene").into()),
-        Ok(text) => match clipboard::set(&text) {
-            Ok(()) => {
-                let first: String = text.lines().next().unwrap_or_default().chars().take(60).collect();
-                // Ekranda parola okunduysa haberde yeniden gösterilmez.
-                news(tr("Yazı kopyalandı"), if clipboard::looks_secret(&first) { String::new() } else { first })
+        Ok(text) => {
+            // Ekranda parola okunduysa haberde gösterilmez, Windows'un pano geçmişine de girmez.
+            let secret = clipboard::looks_secret(&text) || text.lines().any(clipboard::looks_secret);
+            match if secret { clipboard::set_secret(&text) } else { clipboard::set(&text) } {
+                Ok(()) if secret => news(tr("Yazı kopyalandı"), String::new()),
+                Ok(()) => news(tr("Yazı kopyalandı"), text.lines().next().unwrap_or_default().chars().take(60).collect()),
+                Err(e) => news(tr("Yazı kopyalanamadı"), e.message()),
             }
-            Err(e) => news(tr("Yazı kopyalanamadı"), e.message()),
-        },
+        }
         Err(e) => {
             crate::log(&format!("yazı okunamadı: {e}"));
             news(tr("Yazı okunamadı"), e)

@@ -37,6 +37,8 @@ static THREAD: AtomicU32 = AtomicU32::new(0);
 pub enum Action {
     /// Win tek başına basılıp bırakıldı.
     Start,
+    /// Alt'ın bırakıldığı görülemedi, pencere geçişi kapanır.
+    Lost,
     Next,
     Previous,
     Up,
@@ -104,6 +106,12 @@ impl State {
     fn handle(&mut self, press: Press, Taken { start, switch, clips }: Taken) -> (Verdict, Option<Action>) {
         let Press { key, down, alt, shift, others, win, .. } = press;
         if self.switching {
+            // Yönetici penceresine ya da kilit ekranına geçilince Alt'ın bırakıldığı
+            // kancaya gelmez; tuşlar o yüzden yutulup kalmasın.
+            if !self.sticky && !alt && down && !matches!(key, VK_MENU | VK_LMENU | VK_RMENU) {
+                self.switching = false;
+                return (Verdict::Pass, Some(Action::Lost));
+            }
             return self.switch_key(press);
         }
         if self.digit == Some(key) {
@@ -301,7 +309,7 @@ unsafe extern "system" fn hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRE
     let press = Press {
         key: VIRTUAL_KEY(event.vkCode as u16),
         down: matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN),
-        alt: event.flags.contains(LLKHF_ALTDOWN),
+        alt: event.flags.contains(LLKHF_ALTDOWN) || held(VK_MENU),
         shift: held(VK_SHIFT),
         scan: event.scanCode as u16,
         win: held(VK_LWIN) || held(VK_RWIN),
@@ -489,6 +497,14 @@ mod tests {
         assert_eq!(state.handle(alt(VK_BACK, true), ALL).1, Some(Action::Erase));
         assert_eq!(state.handle(press(VK_MENU, false), ALL).1, Some(Action::Done));
         assert_eq!(state.handle(press(VK_C, true), ALL), (Verdict::Pass, None));
+    }
+
+    #[test]
+    fn typing_goes_on_when_the_release_of_alt_was_never_seen() {
+        let mut state = State::default();
+        state.handle(alt(VK_TAB, true), ALL);
+        assert_eq!(state.handle(press(VK_C, true), ALL), (Verdict::Pass, Some(Action::Lost)));
+        assert_eq!(state.handle(press(VK_C, false), ALL), (Verdict::Pass, None));
     }
 
     #[test]

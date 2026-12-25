@@ -546,8 +546,9 @@ component AppFace inherits Rectangle {
         height: root.side;
         source: root.step == 0 ? app.icon : app.grown;
         source-clip-y: root.step == 0 ? 0 : (root.step - 1) * app.grown.width;
-        source-clip-width: root.step == 0 ? app.icon.width : round(root.side / 1phx);
-        source-clip-height: root.step == 0 ? app.icon.height : round(root.side / 1phx);
+        // Şerit asıl ekranın ölçeğinde hazırlanır; bu bar başka ölçekte olabilir.
+        source-clip-width: root.step == 0 ? app.icon.width : round(app.grown.width * (22 + root.step) / 30);
+        source-clip-height: root.step == 0 ? app.icon.height : round(app.grown.width * (22 + root.step) / 30);
         opacity: app.minimized ? 0.55 : app.closed && !app.folder ? 0.8 : 1;
     }
     if app.icon.width == 0: Icon { text: app.folder ? "\u{E8B7}" : "\u{E737}"; font-size: app.folder ? 14px : 16px; color: app.folder ? Theme.muted : Theme.text; }

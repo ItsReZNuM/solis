@@ -142,6 +142,8 @@ pub struct SearchBox {
     before: Cell<HWND>,
     hide_timer: Timer,
     file_timer: Timer,
+    /// Kaçıncı arama; öncekinden geç gelen dosyalar listeye girmez.
+    file_turn: Cell<u32>,
 }
 
 impl SearchBox {
@@ -175,6 +177,7 @@ impl SearchBox {
             before: Cell::default(),
             hide_timer: Timer::default(),
             file_timer: Timer::default(),
+            file_turn: Cell::default(),
         };
         search.ui.set_results(ModelRc::from(search.rows.clone()));
         search.ui.set_aside(ModelRc::from(search.aside.clone()));
@@ -412,6 +415,8 @@ impl SearchBox {
 
     fn edited(&self, text: &str) {
         self.file_timer.stop();
+        let turn = self.file_turn.get().wrapping_add(1);
+        self.file_turn.set(turn);
         self.ui.set_confirming(-1);
         let text = text.trim().to_owned();
         self.ui.set_grid(text.is_empty());
@@ -432,7 +437,7 @@ impl SearchBox {
                 let text = text.clone();
                 catalog::worker(move || match files::find(&text, FILES) {
                     Ok(found) => {
-                        crate::on_app(move |app| app.search.files_found(&text, found));
+                        crate::on_app(move |app| app.search.files_found(turn, found));
                     }
                     Err(e) => crate::log(&format!("dosya araması yapılamadı: {e}")),
                 });
@@ -548,9 +553,9 @@ impl SearchBox {
         entries
     }
 
-    fn files_found(&self, text: &str, found: Vec<files::Found>) {
+    fn files_found(&self, turn: u32, found: Vec<files::Found>) {
         // Bu arada yazı değiştiyse sonuç eskimiştir.
-        if !self.ui.get_open() || self.ui.get_query().trim() != text || found.is_empty() {
+        if !self.ui.get_open() || self.file_turn.get() != turn || found.is_empty() {
             return;
         }
         let mut entries = self.entries.borrow().clone();

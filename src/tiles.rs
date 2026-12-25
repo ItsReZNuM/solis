@@ -172,6 +172,8 @@ pub struct Tiles {
     tray_click: Cell<Option<(usize, Instant)>>,
     file: PathBuf,
     note_file: PathBuf,
+    /// Notun son okunan hali.
+    note_text: RefCell<String>,
     saved: RefCell<Saved>,
     /// Dosyanın son bilinen hali: elle değiştirildiği buradan anlaşılır.
     on_disk: RefCell<String>,
@@ -247,6 +249,7 @@ impl Tiles {
             tray_click: Cell::default(),
             file,
             note_file: dir.join("not.txt"),
+            note_text: RefCell::default(),
             saved: RefCell::new(saved),
             on_disk: RefCell::new(on_disk),
             locked: Cell::new(locked),
@@ -759,7 +762,12 @@ impl Tiles {
         self.second(app);
     }
 
-    pub fn toggle_alarm(&self) {
+    pub fn toggle_alarm(&self, app: &App) {
+        // Çalarken basan kurmak değil susturmak ister.
+        if app.notice.is_staying() {
+            app.island.stop_ringing();
+            return app.notice.close();
+        }
         let now = local_minutes();
         self.change_saved(|s| s.alarm_at = if s.alarm_at.is_some() { None } else { Some(next_alarm(now, s.alarm)) });
     }
@@ -928,13 +936,19 @@ impl Tiles {
     }
 
     pub fn update_note(&self) {
-        let text = fs::read_to_string(&self.note_file).unwrap_or_default();
+        let text = self.note();
         let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr("Not ekle")).to_owned();
         self.set(Kind::Note, tile("\u{E70B}", line));
     }
 
     pub fn note(&self) -> String {
-        fs::read_to_string(&self.note_file).unwrap_or_default().replace("\r\n", "\n")
+        match fs::read_to_string(&self.note_file) {
+            Ok(text) => _ = self.note_text.replace(text.replace("\r\n", "\n")),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => _ = self.note_text.take(),
+            // Dosya o an kilitliyse not boş görünüp boş kaydedilmesin.
+            Err(_) => {}
+        }
+        self.note_text.borrow().clone()
     }
 
     pub fn save_note(&self, text: &str) {
@@ -1115,7 +1129,7 @@ impl Tiles {
                 trayhost::click(&live, Click::Right);
             }
             Some(tray::Row::Known(entry)) => {
-                let icon = icon::fit(&Image::load_from_data(&entry.icon, None).unwrap_or_default(), icon::APP);
+                let icon = icon::fit(&icon::visible(Image::load_from_data(&entry.icon, None).unwrap_or_default()), icon::APP);
                 app.menu.open(app, crate::menu::tray_items(app, &entry.name, icon, entry.path));
             }
             None => {}
@@ -1166,8 +1180,14 @@ impl Tiles {
             return;
         }
         self.set(kind, shown);
+        let shown = self.model.row_data(kind as usize);
         self.flash_timer.start(TimerMode::SingleShot, FLASH, move || {
-            with_app(|app| app.tiles.set(kind, before.clone()));
+            with_app(|app| {
+                // O arada değeri değiştiyse eskisi geri gelmesin.
+                if app.tiles.model.row_data(kind as usize) == shown {
+                    app.tiles.set(kind, before.clone());
+                }
+            });
         });
     }
 
@@ -1277,7 +1297,7 @@ impl Tiles {
             Kind::Timer => self.toggle_timer(app),
             Kind::Pomodoro => self.toggle_pomodoro(app),
             Kind::Stopwatch => self.toggle_stopwatch(app),
-            Kind::Alarm => self.toggle_alarm(),
+            Kind::Alarm => self.toggle_alarm(app),
             Kind::Break => self.took_break(),
             Kind::Water => self.change_saved(|s| s.water += 1),
             Kind::Counter => self.change_saved(|s| s.counter += s.counter_step),
@@ -1398,7 +1418,7 @@ fn password() -> String {
 
 fn tray_icon(row: &tray::Row) -> Image {
     let image = match row {
-        tray::Row::Known(entry) => Image::load_from_data(&entry.icon, None).unwrap_or_default(),
+        tray::Row::Known(entry) => icon::visible(Image::load_from_data(&entry.icon, None).unwrap_or_default()),
         tray::Row::Live(live) => live.pixels.clone().map(|p| Image::from_rgba8_premultiplied(p.0)).unwrap_or_default(),
     };
     icon::fit(&image, 16.0)

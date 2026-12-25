@@ -142,7 +142,7 @@ impl WindowSwitcher {
             Action::Close => self.close_selected(app),
             // Esc önce yazıyı siler, yazı yoksa vazgeçer.
             Action::Cancel if !self.query.borrow().is_empty() && self.before.get().is_none() => self.search(app, String::new()),
-            Action::Cancel => self.finish(app, false),
+            Action::Cancel | Action::Lost => self.finish(app, false),
             Action::Done => self.finish(app, true),
             Action::Type(key, scan) => {
                 if let Some(letter) = crate::keys::letter(key, scan) {

@@ -11,7 +11,7 @@
 //! `TaskbandHWND` özelliğindeki pencereye söyler; o da buradadır.
 
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicIsize, AtomicBool, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 use std::thread;
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
@@ -49,8 +49,8 @@ const SHARED: [u32; 5] = [76, 77, 80, 81, 85];
 static HOST: AtomicIsize = AtomicIsize::new(0);
 /// Pencere başka iş parçacığında açılırken `HOST`un değeri.
 const STARTING: isize = -1;
-/// Uygulamalara simgelerini yeniden bildirmelerini söylediğimiz an.
-static CALLED: AtomicBool = AtomicBool::new(false);
+/// Uygulamalara simgelerini yeniden bildirmelerini kaç kez söyledik?
+static CALLS: AtomicUsize = AtomicUsize::new(0);
 
 /// Simgenin görüntüsü.
 #[derive(Clone)]
@@ -216,9 +216,15 @@ fn post(message: u32) {
     }
 }
 
-/// `TaskbarCreated` duyurusu bizden mi çıktı? Bizimki bir kez gelir, sonraki Explorer'ındır.
-pub fn called() -> bool {
-    CALLED.swap(false, Ordering::Relaxed)
+/// `TaskbarCreated` duyurusu bizden mi çıktı? Bizimki her bara bir kez gelir,
+/// sonraki Explorer'ındır. `seen`: barın gördüğü son duyurumuz.
+pub fn called(seen: &Cell<usize>) -> bool {
+    let calls = calls();
+    seen.replace(calls) != calls
+}
+
+pub fn calls() -> usize {
+    CALLS.load(Ordering::Relaxed)
 }
 
 fn run(area: RECT) -> windows::core::Result<()> {
@@ -252,7 +258,7 @@ fn run(area: RECT) -> windows::core::Result<()> {
             let _ = ChangeWindowMessageFilterEx(hwnd, message, MSGFLT_ALLOW, None);
         }
         lift(hwnd);
-        CALLED.store(true, Ordering::Relaxed);
+        CALLS.fetch_add(1, Ordering::Relaxed);
         let _ = SendNotifyMessageW(HWND_BROADCAST, RegisterWindowMessageW(w!("TaskbarCreated")), WPARAM(0), LPARAM(0));
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).0 > 0 {

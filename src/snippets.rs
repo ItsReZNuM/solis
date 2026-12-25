@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use slint::{Timer, TimerMode};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use crate::lang::tr;
 use crate::cards::{line, tell, words};
@@ -47,7 +48,8 @@ pub fn paste_into(timer: &Timer, target: HWND, kind: Kind) {
     timer.start(TimerMode::SingleShot, PASTE_DELAY, move || {
         with_app(|app| {
             // Kullanıcı o arada başka pencereye geçtiyse oraya yapıştırılmaz.
-            let ready = apps::foreground() == target && app.apps.title_of(target).is_some();
+            // İletişim kutusu (Bul, Farklı Kaydet) listede yoktur, onu açan pencere vardır.
+            let ready = unsafe { GetForegroundWindow() } == target && app.apps.title_of(apps::foreground()).is_some();
             if ready {
                 keys::shortcut(&[VK_CONTROL, VK_V]);
             }

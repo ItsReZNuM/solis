@@ -55,7 +55,6 @@ struct Pane {
     hwnd: HWND,
     corner: Cell<(i32, i32)>,
     show: Box<dyn Fn(View)>,
-    scale: Box<dyn Fn() -> f32>,
 }
 
 #[derive(Default)]
@@ -75,7 +74,7 @@ pub fn watch<T: ComponentHandle + 'static>(hwnd: HWND, ui: &T)
 where
     for<'a> Theme<'a>: slint::Global<'a, T>,
 {
-    let (weak, own) = (ui.as_weak(), ui.as_weak());
+    let weak = ui.as_weak();
     let show = move |view: View| {
         if let Some(ui) = weak.upgrade() {
             let theme = ui.global::<Theme>();
@@ -86,8 +85,7 @@ where
             theme.set_behind_height(view.height);
         }
     };
-    let scale = move || own.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
-    STATE.with(|s| s.panes.borrow_mut().push(Pane { hwnd, corner: Cell::default(), show: Box::new(show), scale: Box::new(scale) }));
+    STATE.with(|s| s.panes.borrow_mut().push(Pane { hwnd, corner: Cell::default(), show: Box::new(show) }));
 }
 
 /// Pencere birazdan (`x`, `y`) noktasında görünecek ya da oraya taşınıyor.
@@ -166,7 +164,8 @@ impl State {
         let Some(Taken { image, soft: Soft { area, .. }, .. }) = taken.as_ref().filter(|t| t.soft.area == screen) else {
             return (pane.show)(View::default());
         };
-        let scale = (pane.scale)();
+        // Pencere henüz öteki ekrana taşınmamış olabilir; ölçek gideceği yerinkidir.
+        let scale = monitors::at(POINT { x, y }).scale();
         (pane.show)(View {
             image: image.clone(),
             x: (area.left - x) as f32 / scale,

@@ -146,7 +146,7 @@ fn codex(line: &str) -> Option<Vec<Limit>> {
     if value["payload"]["type"] != "token_count" || !limits.is_object() {
         return None;
     }
-    let found = ["primary", "secondary"]
+    let found: Vec<Limit> = ["primary", "secondary"]
         .iter()
         .filter_map(|key| {
             let window = &limits[*key];
@@ -158,7 +158,8 @@ fn codex(line: &str) -> Option<Vec<Limit>> {
             limit(Ai::ChatGpt, name, window, "used_percent")
         })
         .collect();
-    Some(found)
+    // Boş gelen satır, önceki dolu satırı gizlemesin.
+    (!found.is_empty()).then_some(found)
 }
 
 /// Yıl, ay ve gün klasörlerinin en yenisindeki en yeni oturumlar.

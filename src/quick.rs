@@ -559,6 +559,7 @@ impl QuickBox {
         self.hide_timer.stop();
         app.close_popups();
         self.brightness.read();
+        self.network.read();
         self.levels_changed(app);
         self.page.set(None);
         self.ui.set_page_mixes(false);
@@ -678,6 +679,10 @@ impl QuickBox {
         let old = self.status.replace(status.clone());
         if (old.name, old.online, old.wireless) != (status.name, status.online, status.wireless) {
             app.facts.network_changed(app);
+        }
+        // Sayfa açıkken Wi-Fi açıldıysa ağlar kendiliğinden aransın.
+        if old.wifi != Some(true) && status.wifi == Some(true) && self.ui.get_open() && self.page.get() == Some(Page::Network) {
+            app.wifi.scan();
         }
         app.tiles.network_changed(app);
         app.cards.refresh_only(app, &[crate::widgets::Card::Network]);

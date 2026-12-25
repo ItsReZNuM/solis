@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, Mark, IconButton, Chip, Slider, Glass, DayPath, Daylight } from "theme.slint";
+import { Theme, Motion, Icon, Mark, IconButton, Chip, Slider, Glass, Trail, DayPath, Daylight } from "theme.slint";
 import { Data } from "data.slint";
 import { PanelData, CardKind, CardBody } from "cards.slint";
 export { PanelData, CardKind }
@@ -186,11 +186,14 @@ export component Panel inherits Window {
     property <length> step: min(238px, (root.wide - 22px) / (root.alone ? root.cards[root.solo].span : max(root.columns, root.editing ? 4 : 2)));
     property <length> line: 300px;
     property <length> grid-height: max(1, root.rows) * root.line - 10px;
-    property <length> tray-height: root.editing ? ceil(root.cards.length / 4) * 34px + 10px : 0px;
+    // Kart seçme tepsisi; ekran kısaysa kartlara yer kalsın diye kısalır ve kayar.
+    property <length> tray-full: ceil(root.cards.length / 4) * 34px - 4px;
+    property <length> tray-height: root.editing ? min(root.tray-full, max(98px, root.room - 444px - root.player)) + 10px : 0px;
+    property <length> player: Data.media-active && !root.roomy ? 98px : 0px;
     property <length> full-width: root.alone ? root.cards[root.solo].span * root.step - 10px
         : max(root.columns, root.editing ? 4 : 2) * root.step - 10px + 32px;
     property <length> full-height: root.alone ? 290px
-        : min(root.room, 32px + 112px + 10px + (Data.media-active && !root.roomy ? 98px : 0px) + root.grid-height + root.tray-height);
+        : min(root.room, 32px + 112px + 10px + root.player + root.grid-height + root.tray-height);
 
     // Çalan parça baştaki ufkun içine sığıyor mu?
     property <bool> roomy: root.full-width > 820px;
@@ -342,23 +345,27 @@ export component Panel inherits Window {
 
                 if root.editing: Rectangle {
                     height: root.tray-height - 10px;
-                    for card[i] in root.cards: Rectangle {
-                        x: mod(i, 4) * (parent.width + 6px) / 4;
-                        y: floor(i / 4) * 34px;
-                        width: (parent.width + 6px) / 4 - 6px;
-                        height: 30px;
-                        border-radius: 10px;
-                        background: card.shown ? Theme.tint(card.hue).with-alpha(24%) : pick.has-hover ? Theme.hover : Theme.pill;
-                        HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
-                            spacing: 9px;
-                            VerticalLayout { alignment: center; Mark { glyph: card.glyph; size: 14px; tint: Theme.tint(card.hue); } }
-                            Text { horizontal-stretch: 1; text: card.name; color: Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; }
-                            Icon { text: card.shown ? "\u{E73E}" : "\u{E710}"; font-size: 10px; color: Theme.muted; }
+                    choices := Flickable {
+                        content-height: max(self.height, root.tray-full);
+                        for card[i] in root.cards: Rectangle {
+                            x: mod(i, 4) * (choices.width + 6px) / 4;
+                            y: floor(i / 4) * 34px;
+                            width: (choices.width + 6px) / 4 - 6px;
+                            height: 30px;
+                            border-radius: 10px;
+                            background: card.shown ? Theme.tint(card.hue).with-alpha(24%) : pick.has-hover ? Theme.hover : Theme.pill;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 9px;
+                                VerticalLayout { alignment: center; Mark { glyph: card.glyph; size: 14px; tint: Theme.tint(card.hue); } }
+                                Text { horizontal-stretch: 1; text: card.name; color: Theme.text; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                                Icon { text: card.shown ? "\u{E73E}" : "\u{E710}"; font-size: 10px; color: Theme.muted; }
+                            }
+                            pick := TouchArea { clicked => { if (card.shown) { PanelData.card-removed(i); } else { PanelData.card-added(i); } } }
                         }
-                        pick := TouchArea { clicked => { if (card.shown) { PanelData.card-removed(i); } else { PanelData.card-added(i); } } }
                     }
+                    Trail { x: parent.width + 5px; view: choices.height; full: choices.content-height; at: choices.content-y; }
                 }
             }
         }

@@ -97,7 +97,7 @@ impl Face {
                 item.shown = place.is_some() || dragged.is_some_and(|drag| !drag.from_palette);
                 item.dragging = dragged.is_some();
                 item.leaving = dragged.is_some_and(|drag| drag.leaving);
-                item.limit = layout.limit(kind).filter(|_| !upright || matches!(kind, Kind::Apps | Kind::Space)).map_or(0.0, |width| width as f32);
+                item.limit = layout.limit(kind).filter(|_| !upright || matches!(kind, Kind::Apps | Kind::Space | Kind::Space2)).map_or(0.0, |width| width as f32);
                 item.resizing = resizing == Some(kind);
                 item.handle = match layout.zone(kind) {
                     Some(zone) if kind.widths().is_some() && !upright => if layout.growth(zone) < 0.0 { -1 } else { 1 },

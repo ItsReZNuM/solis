@@ -153,7 +153,7 @@ fn square(name: &str, size: i32, flags: SIIGBF) -> Option<Pixels> {
         let rows = GetDIBits(dc, bitmap, 0, size as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
         let _ = DeleteDC(dc);
         let _ = DeleteObject(bitmap.into());
-        (rows == size).then(|| pixels_from(&pixels, size))
+        (rows == size).then(|| pixels_from(&pixels, size)).map(|p| if flags == SIIGBF_ICONONLY { rim(p) } else { p })
     }
 }
 
@@ -166,7 +166,7 @@ pub fn pixels_of(icon: HICON) -> Option<Pixels> {
     for (pixel, white) in pixels.as_chunks_mut::<4>().0.iter_mut().zip(white.as_chunks::<4>().0) {
         pixel[3] = alpha([pixel[0], pixel[1], pixel[2]], [white[0], white[1], white[2]]);
     }
-    pixels.iter().any(|b| *b != 0).then(|| pixels_from(&pixels, SIZE_PX))
+    pixels.iter().any(|b| *b != 0).then(|| rim(pixels_from(&pixels, SIZE_PX)))
 }
 
 fn alpha(on_black: [u8; 3], on_white: [u8; 3]) -> u8 {
@@ -324,9 +324,60 @@ fn pixels_from(bgra: &[u8], size: i32) -> Pixels {
     buffer
 }
 
+/// Başka yerden hazır gelen simge de her temada görünsün.
+pub fn visible(image: Image) -> Image {
+    image.to_rgba8_premultiplied().filter(|p| p.width() > 0).map_or(image, |p| Image::from_rgba8_premultiplied(rim(p)))
+}
+
+/// Bembeyaz simge açık temada, simsiyah simge koyu temada kaybolur. Öyle olanın
+/// çevresine ters renkte ince bir gölge girer; kendi zemininde gölge görünmez.
+fn rim(pixels: Pixels) -> Pixels {
+    let (width, height) = (pixels.width() as usize, pixels.height() as usize);
+    let from = pixels.as_slice();
+    let (mut full, mut pale, mut dark) = (0, 0, 0);
+    for p in from.iter().filter(|p| p.a > 128) {
+        full += 1;
+        pale += (p.r.min(p.g).min(p.b) as u32 * 100 >= p.a as u32 * 88) as usize;
+        dark += (p.r.max(p.g).max(p.b) as u32 * 100 <= p.a as u32 * 22) as usize;
+    }
+    let most = full * 97 / 100;
+    let ink = if pale > most {
+        0
+    } else if dark > most {
+        255
+    } else {
+        return pixels;
+    };
+    let reach = (width / 24).max(1);
+    let mut out = pixels.clone();
+    for (i, to) in out.make_mut_slice().iter_mut().enumerate().filter(|(i, _)| from[*i].a < 255) {
+        let (x, y) = (i % width, i / width);
+        let rows = y.saturating_sub(reach)..=(y + reach).min(height - 1);
+        let near = rows.flat_map(|y| &from[y * width + x.saturating_sub(reach)..=y * width + (x + reach).min(width - 1)]).map(|p| p.a).max().unwrap_or(0);
+        let shade = near as u32 * 6 / 10 * (255 - to.a as u32) / 255;
+        let add = |c: u8| (c as u32 + shade * ink / 255).min(255) as u8;
+        *to = Rgba8Pixel { r: add(to.r), g: add(to.g), b: add(to.b), a: (to.a as u32 + shade).min(255) as u8 };
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Pixels, Rgba8Pixel, alpha, pixels_from, shrink};
+    use super::{Pixels, Rgba8Pixel, alpha, pixels_from, rim, shrink};
+
+    #[test]
+    fn white_icons_get_a_dark_rim_and_colored_ones_stay() {
+        let dot = |color: Rgba8Pixel| {
+            let mut pixels = Pixels::new(5, 5);
+            pixels.make_mut_slice()[12] = color;
+            pixels
+        };
+        let white = rim(dot(Rgba8Pixel::new(255, 255, 255, 255)));
+        assert_eq!(white.as_slice()[12], Rgba8Pixel::new(255, 255, 255, 255));
+        assert_eq!((white.as_slice()[11], white.as_slice()[0].a), (Rgba8Pixel::new(0, 0, 0, 153), 0));
+        assert_eq!(rim(dot(Rgba8Pixel::new(0, 0, 0, 255))).as_slice()[13], Rgba8Pixel::new(153, 153, 153, 153));
+        assert_eq!(rim(dot(Rgba8Pixel::new(200, 30, 30, 255))).as_slice()[11].a, 0);
+    }
 
     #[test]
     fn colors_never_exceed_their_alpha() {

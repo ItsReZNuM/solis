@@ -41,37 +41,46 @@ fn run(receive: Receiver<Message>, on_change: fn(Option<f32>)) {
     // Son okumaya dizüstünün kendi ekranı mı cevap verdi?
     let mut built_in = false;
     while let Ok(first) = receive.recv() {
-        // Sürgü sürüklenirken biriken isteklerin yalnızca sonuncusu gider.
-        let last = receive.try_iter().last().unwrap_or(first);
-        match last {
-            Message::Read => {
-                let outer = monitor(|m| read(m).map(|(min, now, max)| level(min, now, max)));
-                let inner = if outer.is_some() {
-                    None
-                } else {
-                    if backlight.is_none() {
-                        backlight = Backlight::connect().inspect_err(|e| crate::log(&format!("ekran parlaklığına bağlanılamadı: {e}"))).ok();
-                    }
-                    backlight.as_ref().and_then(Backlight::read)
-                };
-                built_in = inner.is_some();
-                on_change(outer.or(inner));
+        // Sürgü sürüklenirken biriken isteklerin yalnızca sonuncusu gider; okuma onu silmez.
+        let (mut wanted, mut look) = (None, false);
+        for message in std::iter::once(first).chain(receive.try_iter()) {
+            match message {
+                Message::Read => look = true,
+                Message::Set(to) => wanted = Some(to),
             }
-            Message::Set(to) if built_in => {
-                if let Some(Err(e)) = backlight.as_ref().map(|b| b.set(to)) {
-                    crate::log(&format!("ekran parlaklığı ayarlanamadı: {e}"));
-                    on_change(None);
-                }
-            }
-            Message::Set(to) => {
+        }
+        if let Some(to) = wanted {
+            let done = if built_in {
+                backlight.as_ref().is_some_and(|b| b.set(to).inspect_err(|e| crate::log(&format!("ekran parlaklığı ayarlanamadı: {e}"))).is_ok())
+            } else {
                 let set = monitor(|m| {
                     let (min, _, max) = read(m)?;
                     (unsafe { SetMonitorBrightness(m.hPhysicalMonitor, raw(min, max, to)) } != 0).then_some(())
                 });
-                if set.is_none() {
-                    on_change(None);
-                }
+                set.is_some()
+            };
+            if done && look {
+                // Yavaş ekran hemen sorulunca eski değeri söyler.
+                look = false;
+                on_change(Some(to));
             }
+            // Tek bir aksama sürgüyü gizlemesin; ekran hâlâ cevap veriyor mu diye bakılır.
+            look |= !done;
+        }
+        if look {
+            let outer = monitor(|m| read(m).map(|(min, now, max)| level(min, now, max)));
+            let inner = if outer.is_some() {
+                None
+            } else {
+                if backlight.is_none() {
+                    backlight = Backlight::connect().inspect_err(|e| crate::log(&format!("ekran parlaklığına bağlanılamadı: {e}"))).ok();
+                }
+                backlight.as_ref().and_then(Backlight::read)
+            };
+            let was = std::mem::replace(&mut built_in, inner.is_some());
+            // Ayar öbür ekrana gitmişse şimdi cevap verene yapılır.
+            let late = wanted.filter(|to| built_in && !was && backlight.as_ref().is_some_and(|b| b.set(*to).is_ok()));
+            on_change(late.or(outer).or(inner));
         }
     }
 }

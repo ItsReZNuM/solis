@@ -113,13 +113,29 @@ pub fn fetch(asset: &Asset, range: Range) -> Result<Quote, String> {
         let path = format!("/v8/finance/chart/{}?{}", symbol.replace('=', "%3D"), range.query());
         http::get("query1.finance.yahoo.com", &path).and_then(|body| parse(&body))
     };
-    let quote = read(asset.symbol())?;
+    let mut quote = read(asset.symbol())?;
+    if asset.symbol().ends_with("=X") {
+        smooth(&mut quote.points);
+    }
     if *asset != Asset::Gold {
         return Ok(quote);
     }
     // Ons dolarla satılır; gramı güncel dolar kuruyla liraya çevrilir.
     let rate = read(Asset::Dollar.symbol())?.price / OUNCE;
     Ok(Quote { price: quote.price * rate, change: quote.change, points: quote.points.iter().map(|p| p * rate).collect() })
+}
+
+/// Kur akışında arada bir tek ölçümlük yanlış fiyat gelir ve grafikte uçurum
+/// gibi durur. İki yanı birbirini tutan böyle bir nokta komşularına uydurulur.
+fn smooth(points: &mut [f64]) {
+    for i in 1..points.len().saturating_sub(1) {
+        let (before, after) = (points[i - 1], points[i + 1]);
+        let middle = (before + after) / 2.0;
+        let away = (points[i] - middle).abs();
+        if away > middle * 0.0005 && away > 5.0 * (before - after).abs() {
+            points[i] = middle;
+        }
+    }
 }
 
 fn parse(body: &str) -> Result<Quote, String> {
@@ -249,6 +265,17 @@ mod tests {
         assert_eq!(quote.points, [100.0, 105.0]);
         assert!((quote.change - 10.0).abs() < 1e-9);
         assert!(parse(r#"{"chart":{"result":null}}"#).is_err());
+    }
+
+    #[test]
+    fn a_single_wrong_price_does_not_make_a_cliff() {
+        let mut points = [51.611, 51.608, 51.4559, 51.6106, 51.6085];
+        smooth(&mut points);
+        assert!(points.iter().all(|p| *p > 51.6));
+        let real = [50.0, 50.0, 50.5, 51.0, 51.0, 50.4];
+        let mut kept = real;
+        smooth(&mut kept);
+        assert_eq!(kept, real);
     }
 
     #[test]

@@ -112,6 +112,8 @@ pub fn put_in_place(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 fn disable() -> io::Result<()> {
+    // Görev Yöneticisi'nden kapatılmışsa o kayıt da gider; yoksa ayar yeniden açılınca işe yaramaz.
+    let _ = registry::remove(APPROVED, NAME);
     registry::remove(RUN, NAME).map_err(io::Error::other)?;
     remove_task(&task_name(NAME)).map_err(io::Error::other)
 }

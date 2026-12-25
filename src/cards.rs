@@ -762,7 +762,7 @@ impl Cards {
             }
             Card::Stopwatch if which == 0 => app.tiles.toggle_stopwatch(app),
             Card::Stopwatch => app.tiles.reset_stopwatch(app),
-            Card::Alarm => app.tiles.toggle_alarm(),
+            Card::Alarm => app.tiles.toggle_alarm(app),
             Card::Break => app.tiles.took_break(),
             Card::Counter => app.tiles.change_saved(|s| match which {
                 0 => s.counter += s.counter_step,
@@ -811,7 +811,7 @@ impl Cards {
                 let day = self.agenda_day.get().unwrap_or_else(Date::today);
                 app.island.change_todos(|todos| todos.add(text, Some(day)));
             }
-            Card::Notes => return app.tiles.save_note(text),
+            Card::Notes => app.tiles.save_note(text),
             Card::Convert => *self.amount.borrow_mut() = text.into(),
             Card::Limits => {
                 let key = text.trim();
@@ -986,7 +986,10 @@ impl Cards {
                 launch(service.key_page());
                 app.island.wait(true);
             }
-            (false, _) => drop(self.answers.borrow_mut().remove(&service)),
+            (false, _) => {
+                self.answers.borrow_mut().remove(&service);
+                app.island.wait(false);
+            }
             (true, 0) => self.leave_to(app, Some(service.home().into())),
             // Anahtar çoğu serviste bir kez gösterilir, yanlışlıkla silinmesin.
             (true, _) if service != Service::Youtube && !sure => return self.sure.set(Some(service)),

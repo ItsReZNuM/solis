@@ -49,28 +49,33 @@ struct File {
 pub struct Todos {
     path: PathBuf,
     items: Vec<Todo>,
+    /// Dosya açılamadı; okunana kadar üstüne yazılmaz.
+    locked: bool,
 }
 
 impl Todos {
     pub fn load(path: PathBuf) -> Self {
-        let items = read(&path).unwrap_or_else(|e| {
+        let text = crate::config::read_at_start(&path);
+        let locked = text.as_ref().is_err_and(|e| {
+            crate::log(&format!("yapılacaklar açılamadı, yeniden denenecek: {e}"));
+            true
+        });
+        let items = parse(&text.ok().flatten().unwrap_or_default()).unwrap_or_else(|e| {
             crate::log(&format!("yapılacaklar okunamadı: {e}"));
             // Bozuk dosyanın üstüne yazıp içindekileri kaybetme.
             crate::config::set_aside(&path);
             Vec::new()
         });
-        Self { path, items }
+        Self { path, items, locked }
     }
 
     /// Dosya dışarıdan değiştiyse `true`.
     pub fn reload(&mut self) -> bool {
-        match read(&self.path) {
-            Ok(items) if items != self.items => {
-                self.items = items;
-                true
-            }
-            _ => false,
-        }
+        let Ok(items) = read(&self.path) else { return false };
+        self.locked = false;
+        let changed = items != self.items;
+        self.items = items;
+        changed
     }
 
     pub fn items(&self) -> &[Todo] {
@@ -133,13 +138,20 @@ impl Todos {
     }
 
     fn save(&self) {
+        if self.locked {
+            return;
+        }
         crate::config::save_toml(&self.path, &File { todo: self.items.clone() }, "yapılacaklar");
     }
 }
 
+fn parse(text: &str) -> Result<Vec<Todo>, toml::de::Error> {
+    toml::from_str::<File>(text).map(|file| file.todo)
+}
+
 fn read(path: &Path) -> io::Result<Vec<Todo>> {
     match crate::config::read(path) {
-        Ok(text) => toml::from_str::<File>(&text).map(|file| file.todo).map_err(io::Error::other),
+        Ok(text) => parse(&text).map_err(io::Error::other),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e),
     }

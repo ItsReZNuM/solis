@@ -59,6 +59,8 @@ pub struct AppBar {
     rect: Cell<Option<Rect>>,
     /// Kabuk (Explorer) yeniden başlayınca yayınlanan mesaj.
     taskbar_created: u32,
+    /// Tepsi için kendi yaptığımız duyurulardan sonuncusu.
+    calls: Cell<usize>,
     /// Pencere açıldı, kapandı, adı değişti.
     shell_hook: u32,
     on_event: Box<dyn Fn(Event)>,
@@ -108,6 +110,7 @@ impl AppBar {
             config: Cell::new(config),
             rect: Cell::new(None),
             taskbar_created: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
+            calls: Cell::new(crate::trayhost::calls()),
             shell_hook: unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) },
             on_event,
             hovered: Cell::new(None),
@@ -496,7 +499,7 @@ unsafe extern "system" fn subclass(
             LRESULT(0)
         }
         // Tepsi simgelerini toplamak için bu duyuruyu biz de yaparız.
-        _ if msg == bar.taskbar_created && !crate::trayhost::called() => {
+        _ if msg == bar.taskbar_created && !crate::trayhost::called(&bar.calls) => {
             bar.register();
             (bar.on_event)(Event::ShellRestarted);
             next()

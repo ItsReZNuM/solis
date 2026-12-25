@@ -103,6 +103,8 @@ impl Mixer {
             self.send(Message::Stop);
             self.worker.replace(None);
             self.state.take();
+            // Yeniden açılınca kapanmış uygulamalar bir an görünmesin.
+            self.show(app);
         }
     }
 

@@ -290,24 +290,30 @@ fn watch(selector: &HSTRING, send: Sender<Message>) -> Result<DeviceWatcher> {
 fn look(selector: &HSTRING) -> Result<DeviceWatcher> {
     let watcher = DeviceInformation::CreateWatcherAqsFilter(selector)?;
     watcher.Added(&TypedEventHandler::new(|_, info: windows::core::Ref<DeviceInformation>| {
-        let info = info.ok()?;
-        let found = Found { id: info.Id()?.to_string_lossy(), name: info.Name()?.to_string_lossy() };
-        // Adını söylemeyen cihazlar listeyi doldurmasın.
-        if !found.name.trim().is_empty() {
-            tell(move |app| {
-                let mut list = app.bluetooth.found.borrow_mut();
-                if !list.iter().any(|f| f.name == found.name) {
-                    list.push(found);
-                }
-                drop(list);
-                app.quick.refresh(app);
-            });
-        }
-        Ok(())
+        seen(info.ok()?)
     }))?;
-    watcher.Updated(&TypedEventHandler::new(|_, _| Ok(())))?;
+    // Bazı cihazlar adını sonradan söyler.
+    watcher.Updated(&TypedEventHandler::new(|_, update: windows::core::Ref<DeviceInformationUpdate>| {
+        seen(&DeviceInformation::CreateFromIdAsync(&update.ok()?.Id()?)?.join()?)
+    }))?;
     watcher.Start()?;
     Ok(watcher)
+}
+
+fn seen(info: &DeviceInformation) -> Result<()> {
+    let found = Found { id: info.Id()?.to_string_lossy(), name: info.Name()?.to_string_lossy() };
+    // Adını söylemeyen cihazlar listeyi doldurmasın.
+    if !found.name.trim().is_empty() {
+        tell(move |app| {
+            let mut list = app.bluetooth.found.borrow_mut();
+            if !list.iter().any(|f| f.name == found.name) {
+                list.push(found);
+            }
+            drop(list);
+            app.quick.refresh(app);
+        });
+    }
+    Ok(())
 }
 
 fn pair(id: &str) -> Result<bool> {

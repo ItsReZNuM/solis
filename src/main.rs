@@ -345,7 +345,6 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let bar = AppBar::attach(hwnd, config, Box::new(on_event));
 
     shelf::accept(hwnd);
-    keys::stop_raw_input();
 
     let tooltip = Tooltip::new()?;
     let tooltip_hwnd = popup::hwnd(tooltip.window()).await?;
@@ -376,6 +375,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let menu = MenuBox::new().await?;
     let notice = NoticeBox::new().await?;
     let welcome = if first { Some(WelcomeBox::new().await?) } else { None };
+    keys::stop_raw_input();
     let tiles = Tiles::new(&dir);
     tiles.connect(&data);
 
@@ -546,6 +546,7 @@ impl App {
         self.board.reload();
         self.tiles.reload(self);
         self.tiles.update_note();
+        self.cards.refresh_only(self, &[widgets::Card::Notes]);
         self.island.reload_todos();
         if self.profiles.reload() | self.scenes.reload() | self.shelf.reload() | self.snippets.reload() {
             self.tiles.show_profile(self);

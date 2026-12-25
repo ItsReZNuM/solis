@@ -61,8 +61,8 @@ impl NoticeBox {
     }
 
     pub fn show(&self, app: &App, news: News) {
-        // Film izlerken veya oyundayken araya girmesin.
-        if app.here().is_fullscreen() {
+        // Film izlerken veya oyundayken araya girmesin; çalan alarm ise kapatılabilmeli.
+        if app.here().is_fullscreen() && !news.stay {
             return;
         }
         // Çalan alarmın "Kapat" düğmesi başka bir haberin altında kaybolmasın.
@@ -91,6 +91,11 @@ impl NoticeBox {
         self.timer.start(TimerMode::SingleShot, if news.stay { STAY } else { SHOWN }, || {
             with_app(|app| app.notice.close());
         });
+    }
+
+    /// Çalan alarmın haberi ekranda.
+    pub fn is_staying(&self) -> bool {
+        self.staying.get()
     }
 
     pub fn close(&self) {

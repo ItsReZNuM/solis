@@ -443,7 +443,7 @@ fn orders(answer: &Value, host: &str, midnight: i64) -> Report {
 }
 
 fn youtube(channel: &str) -> Result<Report, String> {
-    let name = channel.trim().trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+    let name = channel_name(channel);
     let id = if is_channel(name) {
         name.to_owned()
     } else {
@@ -451,6 +451,14 @@ fn youtube(channel: &str) -> Result<Report, String> {
         page.split("/channel/").skip(1).filter_map(|rest| rest.get(..24)).find(|id| is_channel(id)).ok_or(tr("Kanal bulunamadı"))?.to_owned()
     };
     videos(&get("www.youtube.com", &format!("/feeds/videos.xml?channel_id={id}")).map_err(|_| tr("Kanalın videoları okunamadı").to_owned())?)
+}
+
+/// Kanalın adı, `@adı` ya da herhangi bir sayfasının adresinden kanalın kendisi.
+fn channel_name(text: &str) -> &str {
+    let path = text.trim().split(['?', '#']).next().unwrap_or_default();
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    let after = parts.iter().position(|p| matches!(*p, "channel" | "c" | "user")).and_then(|i| parts.get(i + 1));
+    parts.iter().find(|p| p.starts_with('@')).or(after).or(parts.last()).copied().unwrap_or_default()
 }
 
 fn is_channel(text: &str) -> bool {
@@ -509,6 +517,17 @@ mod tests {
         assert_eq!(report.big, "₺1.299,00 + $40,00");
         assert_eq!(report.sub, "Bakiye €2,50");
         assert_eq!((report.entries[0].title.as_str(), report.entries[2].value.as_str(), report.entries[2].warn), ("Ada", "700 JPY", true));
+    }
+
+    #[test]
+    fn a_channel_is_found_in_any_of_its_addresses() {
+        for text in ["@ornek", "https://www.youtube.com/@ornek", "youtube.com/@ornek/videos", "https://www.youtube.com/@ornek?si=12a", "https://www.youtube.com/@ornek/shorts/"] {
+            assert_eq!(channel_name(text), "@ornek", "{text}");
+        }
+        assert_eq!(channel_name("ornek kanal"), "ornek kanal");
+        assert_eq!(channel_name("https://www.youtube.com/channel/UC123/videos"), "UC123");
+        assert_eq!(channel_name("https://www.youtube.com/c/Ornek/about"), "Ornek");
+        assert_eq!(channel_name(""), "");
     }
 
     #[test]

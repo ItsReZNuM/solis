@@ -620,14 +620,22 @@ impl Apps {
     fn follow_versions(&self) {
         let mut changed = false;
         {
-            let windows = self.windows.borrow();
+            let mut windows = self.windows.borrow_mut();
             let mut pins = self.pins.borrow_mut();
             for pin in pins.iter_mut().flat_map(|p| if p.is_folder() { p.apps.iter_mut().collect::<Vec<_>>() } else { vec![p] }) {
                 // Tarayıcıyla kurulmuş site uygulamasının penceresi tarayıcınındır; kaydı ona dönmesin.
                 if pin.program.contains("._crx_") {
                     continue;
                 }
-                let mine = |w: &&Window| same(&w.program, &pin.program) || w.menu_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&pin.program));
+                // Programı başka bilgiyle açan kayıt (tarayıcı profili, Discord) kısayolunda
+                // kalır; dosyasına dönerse o bilgi kaybolur. Penceresi ona katılır.
+                if pin.program.starts_with("shell:") {
+                    for window in windows.iter_mut().filter(|w| w.menu_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&pin.program))) {
+                        window.program = pin.program.clone();
+                    }
+                    continue;
+                }
+                let mine = |w: &&Window| same(&w.program, &pin.program);
                 if let Some(window) = windows.iter().find(mine).filter(|w| !w.program.is_empty() && !w.program.eq_ignore_ascii_case(&pin.program)) {
                     pin.program = window.program.clone();
                     changed = true;

@@ -47,9 +47,17 @@ impl Network {
             if let Err(e) = watching {
                 crate::log(&format!("ağ durumu izlenemiyor: {e}"));
             }
-            let radios = radios(&sender).unwrap_or_default();
+            let mut radios = Vec::new();
             let _ = sender.send(Message::Changed);
             while let Ok(message) = receive.recv() {
+                // Alıcı sonradan takılmış, açılışta hazır olmamış ya da uykudan sonra yenilenmiş olabilir.
+                let lost = |which| find(&radios, which).is_none_or(|r| r.State().is_err());
+                if lost(Radio::Wifi) || lost(Radio::Bluetooth) {
+                    match read_radios(&radios, &sender) {
+                        Ok(found) => radios = found,
+                        Err(e) => crate::log(&format!("ağ alıcıları okunamadı: {e}")),
+                    }
+                }
                 if let Message::Toggle(which) = message
                     && let Err(e) = toggle(&radios, which)
                 {
@@ -61,19 +69,33 @@ impl Network {
         Self(send)
     }
 
+    /// Alıcılara ve bağlantıya yeniden bakılır.
+    pub fn read(&self) {
+        let _ = self.0.send(Message::Changed);
+    }
+
     pub fn toggle(&self, which: Radio) {
         let _ = self.0.send(Message::Toggle(which));
     }
 }
 
-fn radios(send: &Sender<Message>) -> Result<Vec<Device>> {
-    let mut found = Vec::new();
+/// Çalışanlar olduğu gibi kalır; yoksa her bakışta bir kez daha dinlenirlerdi.
+fn read_radios(known: &[Device], send: &Sender<Message>) -> Result<Vec<Device>> {
+    let mut found: Vec<Device> = known.iter().filter(|r| r.State().is_ok()).cloned().collect();
+    let kept: Vec<_> = found.iter().map(Device::Kind).collect();
     for radio in Device::GetRadiosAsync()?.join()? {
+        if kept.contains(&radio.Kind()) {
+            continue;
+        }
         let changed = send.clone();
-        radio.StateChanged(&TypedEventHandler::new(move |_, _| {
+        let watching = radio.StateChanged(&TypedEventHandler::new(move |_, _| {
             let _ = changed.send(Message::Changed);
             Ok(())
-        }))?;
+        }));
+        // Biri izlenemiyor diye öbürleri de gitmesin.
+        if let Err(e) = watching {
+            crate::log(&format!("ağ alıcısı izlenemiyor: {e}"));
+        }
         found.push(radio);
     }
     Ok(found)

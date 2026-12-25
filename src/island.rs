@@ -491,7 +491,7 @@ impl Island {
 
     /// Kullanıcının yazdığı pencere; panel klavyeyi aldıysa ondan önceki.
     pub fn typing_into(&self) -> HWND {
-        self.keyboard_from.get().unwrap_or_else(crate::apps::foreground)
+        self.keyboard_from.get().unwrap_or_else(|| unsafe { windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow() })
     }
 
     /// Klavye artık yeni açılan pencerenin.
