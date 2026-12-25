@@ -9,7 +9,7 @@ use windows::Win32::Foundation::HWND;
 
 use crate::lang::tr;
 use crate::cards::list;
-use crate::config::{Config, Edge, Language, MAX_HEIGHT, MIN_HEIGHT, MIN_SOLID};
+use crate::config::{Align, Config, Edge, Language, MAX_HEIGHT, MIN_HEIGHT, MIN_SOLID};
 use crate::layout::Layout;
 use crate::themes::{Accent, Shape, Surface, Theme};
 use crate::widgets::{GROUPS, Kind};
@@ -37,7 +37,7 @@ const SWITCHES: [Switch; 12] = [
     ("\u{E767}", "Alarm ve sayaç ses çıkarsın", "Süre bitince kısa bir ses", |c| c.timer_sound, |c| c.timer_sound = !c.timer_sound),
     ("\u{E7E8}", "Bilgisayarla birlikte açılsın", "Oturum açılınca bar hazır olur", |c| c.start_with_windows, |c| c.start_with_windows = !c.start_with_windows),
     ("\u{E7F4}", "Bar bütün ekranlarda dursun", "Birden çok ekran bağlıyken her birinde", |c| c.every_screen, |c| c.every_screen = !c.every_screen),
-    ("\u{E77F}", "Win+V'yi Solis açsın", "Kopyaladıkların yalnızca bellekte durur", |c| c.replace_clipboard, |c| c.replace_clipboard = !c.replace_clipboard),
+    ("\u{E77F}", "Win+V'yi Solis açsın", "Kopyaladıkların bellekte durur, sabitlediklerin kalır", |c| c.replace_clipboard, |c| c.replace_clipboard = !c.replace_clipboard),
     ("\u{E722}", "Ekran görüntüsü adada belirsin", "Oradan istediğin yere sürüklenir", |c| c.show_captures, |c| c.show_captures = !c.show_captures),
 ];
 
@@ -87,7 +87,7 @@ fn color([r, g, b]: [u8; 3]) -> slint::Color {
     slint::Color::from_rgb_u8(r, g, b)
 }
 
-fn names<T: Copy>(all: &[T], title: fn(T) -> &'static str) -> ModelRc<SharedString> {
+fn names<T: Copy>(all: &[T], title: impl Fn(T) -> &'static str) -> ModelRc<SharedString> {
     list(all.iter().map(|item| title(*item).into()).collect())
 }
 
@@ -124,6 +124,8 @@ pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: boo
     ui.set_size((config.height - MIN_HEIGHT) as f32 / (MAX_HEIGHT - MIN_HEIGHT) as f32);
     ui.set_edges(names(Edge::ALL, Edge::title));
     ui.set_edge(place(Edge::ALL, config.edge));
+    ui.set_aligns(names(Align::ALL, |align| align.title(config.edge.is_upright())));
+    ui.set_align(place(Align::ALL, config.align));
     ui.set_languages(list(vec![tr("Otomatik").into(), "Türkçe".into(), "English".into()]));
     ui.set_language(place(Language::ALL, config.language));
     ui.set_version(crate::update::VERSION.into());
@@ -157,6 +159,7 @@ impl StudioBox {
         ui.on_set_size(|to| pick(move |c| c.height = between(to, MIN_HEIGHT, MAX_HEIGHT)));
         ui.on_flip(|i| pick(SWITCHES[i as usize].4));
         ui.on_pick_edge(|i| pick(move |c| c.edge = Edge::ALL[i as usize]));
+        ui.on_pick_align(|i| pick(move |c| c.align = Align::ALL[i as usize]));
         ui.on_pick_language(|i| pick(move |c| c.language = Language::ALL[i as usize]));
         ui.on_update(|| _ = with_app(|app| app.updater.press(app)));
         ui.on_undo(|| _ = with_app(|app| app.studio.step(app, -1)));

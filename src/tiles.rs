@@ -2,7 +2,7 @@
 //! widget'lar için çalışır; barda olmayanın zamanlayıcısı da kurulmaz.
 
 use std::cell::{Cell, Ref, RefCell};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -18,6 +18,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{SHQUERYRBINFO, SHQueryRecycleBinW};
 use windows::core::{PCWSTR, w};
 
+use crate::feeds::SLOW_LIMITS;
+use crate::limits::{Ai, Limit};
 use crate::lang::tr;
 use crate::almanac::{self, CITIES};
 use crate::audio::Device;
@@ -102,8 +104,6 @@ pub struct Saved {
     pub screen_minutes: u32,
     pub screen_day: String,
     pub habits: Vec<Habit>,
-    /// Yapay zekâların seçili modelleri.
-    pub models: BTreeMap<String, String>,
 }
 
 impl Default for Saved {
@@ -130,7 +130,6 @@ impl Default for Saved {
             screen_minutes: 0,
             screen_day: String::new(),
             habits: vec![],
-            models: BTreeMap::new(),
         }
     }
 }
@@ -262,10 +261,6 @@ impl Tiles {
             second_timer: Timer::default(),
             flash_timer: Timer::default(),
         };
-        for ai in [Kind::Claude, Kind::ChatGpt, Kind::Gemini, Kind::DeepSeek] {
-            let info = ai.info();
-            tiles.set(ai, tile(info.glyph, info.title));
-        }
         tiles.set(Kind::Dice, tile("\u{F158}", tr("Zar at")));
         tiles.set(Kind::Coin, tile("\u{E8C7}", tr("Yazı tura")));
         tiles.set(Kind::Decide, tile("\u{E897}", tr("Karar ver")));
@@ -373,7 +368,7 @@ impl Tiles {
         self.check_alarm(app, stamp);
         self.update_agenda(app);
         // Kimse bakmıyorken ne ölçülür ne de internete sorulur; uyanınca bu işlev bir kez daha çalışır.
-        if !app.bar.is_asleep() {
+        if !app.is_asleep() {
             self.update_feeds(app);
             app.facts.minute(app);
             app.cards.refresh(app);
@@ -434,7 +429,7 @@ impl Tiles {
         if running {
             app.quick.refresh(app);
         }
-        let asleep = app.bar.is_asleep();
+        let asleep = app.is_asleep();
         let every_second = self.shows(app, &[Kind::Seconds]) || face;
         let ticking = (every_second
             || ((self.shows(app, &[Kind::Stopwatch]) || cards.contains(&Card::Stopwatch)) && watch.since.is_some()))
@@ -561,16 +556,36 @@ impl Tiles {
                 _ => tile(mark, "…"),
             });
         }
-        if app.board.shows(Kind::Limits) {
-            let limits = app.feeds.limits().map(|l| l.0).unwrap_or_default();
-            // Dolmaya en yakın olan gösterilir.
-            let most = limits.iter().max_by(|a, b| a.used.total_cmp(&b.used));
+        let all = app.board.shows(Kind::Limits);
+        let wanted: Vec<Ai> = Ai::ALL.into_iter().filter(|ai| all || app.board.shows(ai.kind())).collect();
+        if wanted.is_empty() {
+            return;
+        }
+        app.feeds.want_limits(&wanted, SLOW_LIMITS);
+        let limits = app.feeds.limits().unwrap_or_default();
+        // Dolmaya en yakın olan gösterilir.
+        let fullest = |of: &dyn Fn(&Limit) -> bool| limits.iter().filter(|l| of(l)).max_by(|a, b| a.used.total_cmp(&b.used));
+        for ai in wanted {
+            let mark = ai.kind().info().glyph;
+            let unlinked = match ai {
+                Ai::Claude => app.feeds.claude_link() == Some(false),
+                Ai::DeepSeek => !app.feeds.has_deepseek(),
+                _ => false,
+            };
+            self.set(ai.kind(), match fullest(&|l| l.ai == ai) {
+                Some(limit) => Tile { warn: limit.is_low(), ..tile(mark, limit.text()) },
+                None if unlinked => Tile { sub: tr("Bağla").into(), ..tile(mark, "") },
+                None => tile(mark, "–"),
+            });
+        }
+        if all {
+            let most = fullest(&|l| l.left.is_empty());
             self.set(Kind::Limits, match most {
                 Some(limit) => Tile {
-                    sub: limit.name.split(',').next().unwrap_or_default().into(),
-                    warn: limit.used >= 0.9,
+                    sub: limit.ai.name().into(),
+                    warn: limit.is_low(),
                     chars: 4,
-                    ..ring(limit.used, trf!("%{}", format_args!("{:.0}", limit.used * 100.0)))
+                    ..ring(limit.used, limit.text())
                 },
                 None => ring(0.0, tr("Limitler").into()),
             });

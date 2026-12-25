@@ -54,7 +54,7 @@ pub struct Call<'a> {
     pub headers: &'a [(&'a str, &'a str)],
     /// Varsa POST olur.
     pub body: Option<&'a str>,
-    /// Yapay zekânın cevabı gibi uzun süren işler.
+    /// Yeni sürümü indirmek gibi uzun süren işler.
     pub patient: bool,
     /// Adresin kendisi gizli: başka bir adrese yönlendirilmez.
     pub private: bool,

@@ -41,6 +41,13 @@ impl Shot {
         Some(Self { png, width, height, thumb: shrink(pixels, width as usize, height as usize), print: print.finish() })
     }
 
+    /// Diskten gelen resim. Küçük hali ve izi yeniden çıkarılır.
+    pub fn open(png: &[u8]) -> Option<Self> {
+        let (rgb, width, height) = decode(png)?;
+        let bgra: Vec<u8> = rgb.as_chunks::<3>().0.iter().flat_map(|p| [p[2], p[1], p[0], 0]).collect();
+        Self::of(&bgra, width, height)
+    }
+
     /// Bellekte tuttuğu yer, bayt.
     pub fn weight(&self) -> usize {
         self.png.len() + self.thumb.as_bytes().len()
@@ -48,9 +55,7 @@ impl Shot {
 
     /// Panonun beklediği biçim: başlık ve aşağıdan yukarı satırlar.
     pub fn dib(&self) -> Option<Vec<u8>> {
-        let mut reader = png::Decoder::new(std::io::Cursor::new(&self.png)).read_info().ok()?;
-        let mut rgb = vec![0; reader.output_buffer_size()?];
-        reader.next_frame(&mut rgb).ok()?;
+        let (rgb, ..) = decode(&self.png)?;
         let header = BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
             biWidth: self.width as i32,
@@ -70,6 +75,14 @@ impl Shot {
         }
         Some(out)
     }
+}
+
+/// Kendi yazdığımız PNG: noktaları kırmızı, yeşil, mavi.
+fn decode(png: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(png)).read_info().ok()?;
+    let mut rgb = vec![0; reader.output_buffer_size()?];
+    let frame = reader.next_frame(&mut rgb).ok()?;
+    Some((rgb, frame.width, frame.height))
 }
 
 /// Bir bitmap'in noktaları: mavi, yeşil, kırmızı ve boş bayt.

@@ -81,11 +81,11 @@ impl Kind {
 }
 
 macro_rules! cards {
-    ($($card:ident $glyph:tt $hue:literal $span:literal $title:literal;)*) => {
+    ($($(#[$extra:meta])* $card:ident $glyph:tt $hue:literal $span:literal $title:literal;)*) => {
         /// Ada panelinin kartları. Çoğu, bardaki bir widget'a tıklayınca tek başına da açılır.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(rename_all = "lowercase")]
-        pub enum Card { $($card,)* }
+        pub enum Card { $($(#[$extra])* $card,)* }
 
         impl Card {
             pub const ALL: &'static [Card] = &[$(Card::$card,)*];
@@ -236,11 +236,11 @@ kinds! {
     Picker Tile 9 340 () "\u{EF3C}" "Renk seçici" "Ekrandaki bir rengin kodunu kopyalar.";
     ReadText Button 9 170 () "\u{E8D2}" "Ekrandan yazı kopyala" "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz.";
 
-    Claude Tile 10 40 (Chat) CLAUDE "Claude'a sor" "Claude'a hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
-    ChatGpt Tile 10 165 (Chat) OPENAI "ChatGPT'ye sor" "ChatGPT'ye hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
-    Gemini Tile 10 265 (Chat) GEMINI "Gemini'ye sor" "Gemini'ye hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
-    DeepSeek Tile 10 250 (Chat) DEEPSEEK "DeepSeek'e sor" "DeepSeek'e hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
-    Limits Ring 10 25 (Limits) "\u{EC4A}" "Yapay zekâ limitleri" "Claude ve ChatGPT kullanım limitinin ne kadarı doldu.";
+    Claude Tile 10 40 (Limits) CLAUDE "Claude limiti" "Claude kullanım limitinin ne kadarı doldu.";
+    ChatGpt Tile 10 165 (Limits) OPENAI "ChatGPT limiti" "ChatGPT (Codex) kullanım limitinin ne kadarı doldu.";
+    Gemini Tile 10 265 (Limits) GEMINI "Gemini limiti" "Gemini (Antigravity) kullanım limitinin ne kadarı doldu.";
+    DeepSeek Tile 10 250 (Limits) DEEPSEEK "DeepSeek bakiyesi" "DeepSeek API bakiyenden kalan.";
+    Limits Ring 10 25 (Limits) "\u{EC4A}" "Yapay zekâ limitleri" "Claude, ChatGPT ve Gemini limitlerinden dolmaya en yakını, tıklayınca hepsi.";
     Cursor Button 10 -1 (Cursor) CURSOR "Cursor" "Cursor'da son açtığın projeler.";
 
     Gmail Tile 11 20 (Gmail) GMAIL "Gmail" "Okunmamış postaların sayısı, tıklayınca listesi.";
@@ -250,11 +250,6 @@ kinds! {
     Stripe Tile 11 285 (Stripe) STRIPE "Stripe" "Bugünün ödemeleri ve bakiyen.";
     Shopify Tile 11 135 (Shopify) SHOPIFY "Shopify" "Bugünün siparişleri ve cirosu.";
     YouTube Tile 11 25 (Youtube) YOUTUBE "YouTube" "Kanalının son videolarının izlenmesi.";
-    Instagram Button 11 350 (Instagram) INSTAGRAM "Instagram" "Mesajlar, pano ve keşfet tek tıkla.";
-    TikTok Button 11 195 (Tiktok) TIKTOK "TikTok" "Video yükleme, analiz ve satıcı merkezi.";
-    WhatsApp Button 11 150 (Whatsapp) WHATSAPP "WhatsApp" "Numarayı rehbere eklemeden sohbet aç.";
-    X Button 11 -1 (X) X "X" "Aklındakini yaz, X'te hazır açılsın.";
-    Google Button 11 260 (Google) GOOGLE "Google" "Hemen ara, yeni belge veya toplantı aç.";
 }
 
 cards! {
@@ -291,7 +286,8 @@ cards! {
     Counter "\u{E8EF}" 315 1 "Sayaç";
     Stopwatch "\u{E916}" 45 1 "Kronometre";
     Agenda "\u{E787}" 12 2 "Ajanda";
-    Chat "\u{E8BD}" 285 2 "Hızlı soru";
+    // Kaldırılan soru kartının yeri, eski dosyalar açılsın.
+    #[serde(alias = "chat")]
     Limits "\u{EC4A}" 25 1 "Yapay zekâ limitleri";
     Cursor CURSOR 230 1 "Cursor projeleri";
     Gmail GMAIL 20 1 "Gmail";
@@ -301,11 +297,6 @@ cards! {
     Stripe STRIPE 285 1 "Stripe";
     Shopify SHOPIFY 135 1 "Shopify";
     Youtube YOUTUBE 25 1 "YouTube";
-    Instagram INSTAGRAM 350 1 "Instagram";
-    Tiktok TIKTOK 195 1 "TikTok";
-    Whatsapp WHATSAPP 150 1 "WhatsApp";
-    X X 230 1 "X";
-    Google GOOGLE 260 1 "Google";
     Profiles "\u{E748}" 285 1 "Profiller";
     Scenes "\u{E90D}" 205 1 "Pencere düzenleri";
     Shelf "\u{E7B8}" 35 1 "Dosya rafı";

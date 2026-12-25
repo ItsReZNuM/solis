@@ -92,10 +92,45 @@ impl Language {
     }
 }
 
+/// Orta bölgenin bar boyunca yeri. Uygulamalar baştan oradadır.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Align {
+    /// Windows 10'daki gibi en başta.
+    Left,
+    #[default]
+    Center,
+    /// Sağdaki widget'ların hemen yanında.
+    Right,
+}
+
+impl Align {
+    pub const ALL: &[Self] = &[Self::Left, Self::Center, Self::Right];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Center => "center",
+            Self::Right => "right",
+        }
+    }
+
+    pub fn title(self, upright: bool) -> &'static str {
+        match self {
+            Self::Left if upright => tr("Üstte"),
+            Self::Left => tr("Solda"),
+            Self::Center => tr("Ortada"),
+            Self::Right if upright => tr("Altta"),
+            Self::Right => tr("Sağda"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Config {
     pub edge: Edge,
+    pub align: Align,
     /// %100 ölçekteki piksel cinsinden yükseklik.
     pub height: u32,
     pub hide_windows_taskbar: bool,
@@ -133,6 +168,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             edge: Edge::default(),
+            align: Align::default(),
             height: 44,
             hide_windows_taskbar: true,
             replace_start: true,
@@ -175,11 +211,14 @@ impl Config {
     }
 
     pub fn to_toml(self) -> String {
-        let edge = self.edge.id();
+        let (edge, align) = (self.edge.id(), self.align.id());
         format!(
             "# Solis ayarları. Kaydettiğin anda uygulanır.\n\n\
              # Barın yeri: bottom (alt), top (üst), left (sol) veya right (sağ)\n\
              edge = \"{edge}\"\n\n\
+             # Ortadaki widget'ların yeri: left (Windows 10'daki gibi en solda), center (ortada)\n\
+             # veya right (sağdaki widget'ların yanında)\n\
+             align = \"{align}\"\n\n\
              # Barın kalınlığı, {MIN_HEIGHT} ile {MAX_HEIGHT} arası. Solda ve sağda en az {UPRIGHT} olur\n\
              height = {}\n\n\
              # Solis açıkken Windows'un görev çubuğu gizlensin mi: true (evet) veya false (hayır)\n\
@@ -216,7 +255,7 @@ impl Config {
              # Bar bağlı bütün ekranlarda dursun mu\n\
              every_screen = {}\n\n\
              # Win+V Solis'in resimli kopyalama geçmişini açsın mı. Geçmiş yalnızca bellekte\n\
-             # durur, diske yazılmaz\n\
+             # durur; sabitlediklerin şifrelenip .solis\\sabitler klasörüne yazılır\n\
              replace_clipboard = {}\n\n\
              # Ekran görüntüsü alınca adanın yanında belirsin mi\n\
              show_captures = {}\n\n\
@@ -305,9 +344,13 @@ pub fn read_at_start(path: &Path) -> io::Result<Option<String>> {
 
 /// Önce yanına yazar, sonra yerine koyar: elektrik kesilse bile dosya yarım kalmaz.
 pub fn write(path: &Path, text: &str) -> io::Result<()> {
+    write_bytes(path, text.as_bytes())
+}
+
+pub fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let draft = path.with_extension("yeni");
     let mut file = fs::File::create(&draft)?;
-    file.write_all(text.as_bytes())?;
+    file.write_all(bytes)?;
     file.sync_data()?;
     drop(file);
     fs::rename(&draft, path)
@@ -423,6 +466,7 @@ mod tests {
             let top = edge == Edge::Top;
             let config = Config {
                 edge,
+                align: if top { Align::Left } else { Align::Right },
                 height: 52,
                 hide_windows_taskbar: top,
                 replace_start: !top,

@@ -6,7 +6,7 @@ use std::error::Error;
 use std::rc::Rc;
 use std::time::Duration;
 
-use slint::{ComponentHandle, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, Timer, TimerMode, VecModel};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -155,6 +155,15 @@ impl WindowSwitcher {
                 self.search(app, query);
             }
             _ => {}
+        }
+    }
+
+    /// Aranan uygulamanın simgesi okundu.
+    pub fn icons_changed(&self, app: &App) {
+        for (row, target) in self.targets.borrow().iter().enumerate() {
+            if let (Target::Program { id, .. }, Some(item)) = (target, self.items.row_data(row)) {
+                self.items.set_row_data(row, SwitchItem { icon: crate::icon::fit(&app.search.icon(id), crate::icon::APP), ..item });
+            }
         }
     }
 

@@ -1,9 +1,16 @@
 //! Aramanın kaynakları: kurulu uygulamalar ve Windows ayarları. Uygulama
 //! listesi ve simgeler ayrı iş parçacığında okunur.
 
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::thread;
+use std::time::SystemTime;
 
 use slint::{Rgba8Pixel, SharedPixelBuffer};
+use windows::Win32::Foundation::PROPERTYKEY;
+use windows::Win32::Storage::FileSystem::GetDriveTypeW;
 use windows::Win32::Storage::EnhancedStorage::{PKEY_Link_Arguments, PKEY_Link_TargetParsingPath};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::*;
@@ -11,11 +18,24 @@ use windows::core::{HSTRING, Interface, Result};
 
 use crate::icon;
 
+/// `GetDriveTypeW`: ağdaki sürücü.
+const DRIVE_REMOTE: u32 = 4;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Program {
     pub name: String,
-    /// `shell:AppsFolder` içindeki kimliği.
+    /// `shell:AppsFolder` içindeki kimliği ya da kısayolunun yolu.
     pub id: String,
+}
+
+/// Uygulamayı açan, simgesini ve bilgilerini veren kabuk adı.
+pub fn shell_name(id: &str) -> String {
+    if is_shortcut(id) { id.to_owned() } else { format!("shell:AppsFolder\\{id}") }
+}
+
+pub fn is_shortcut(path: &str) -> bool {
+    let end = path.to_lowercase();
+    (path.contains(":\\") || path.starts_with("\\\\")) && [".lnk", ".url", ".appref-ms"].iter().any(|e| end.ends_with(e))
 }
 
 /// COM'u kurulu yeni bir iş parçacığı. Tutamak saklanmaz.
@@ -26,7 +46,9 @@ pub fn worker(work: impl FnOnce() + Send + 'static) {
     });
 }
 
-/// Başlat menüsündeki her şey: masaüstü ve mağaza uygulamaları.
+/// Kurulu her uygulama. Windows'un kendi listesi mağaza uygulamalarını da bilir
+/// ama kullanıcının yalnızca kendine kurduklarını (Epic Games, Discord gibi)
+/// atlayabiliyor; eksikler Başlat menüsündeki ve masaüstündeki kısayollardan tamamlanır.
 pub fn programs(done: impl FnOnce(Vec<Program>) + Send + 'static) {
     worker(move || match children("shell:AppsFolder") {
         Ok(items) => {
@@ -34,12 +56,111 @@ pub fn programs(done: impl FnOnce(Vec<Program>) + Send + 'static) {
                 .iter()
                 .filter_map(|item| Some(Program { name: name(item, SIGDN_NORMALDISPLAY)?, id: name(item, SIGDN_PARENTRELATIVEPARSING)? }))
                 .collect();
+            add_shortcuts(&mut programs, &items);
             programs.sort_by_cached_key(|p| crate::matching::fold(&p.name));
             programs.dedup_by(|a, b| a.id == b.id);
             done(programs);
         }
         Err(e) => crate::log(&format!("uygulama listesi alınamadı: {e}")),
     });
+}
+
+/// Kısayolun gösterilen adı, açtığı dosya ve ona verdiği bilgi.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Link {
+    name: String,
+    path: String,
+    arguments: String,
+}
+
+impl Link {
+    fn of(item: &IShellItem) -> Option<Self> {
+        let item2: IShellItem2 = item.cast().ok()?;
+        Some(Self {
+            name: name(item, SIGDN_NORMALDISPLAY)?,
+            path: string(&item2, &PKEY_Link_TargetParsingPath).unwrap_or_default(),
+            arguments: string(&item2, &PKEY_Link_Arguments).unwrap_or_default(),
+        })
+    }
+
+    /// Kaldırma programı, belge, internet sayfası ya da silinmiş bir programın artığı değil mi?
+    fn is_program(&self) -> bool {
+        let (name, path) = (crate::matching::fold(&self.name), self.path.to_lowercase());
+        let file = path.rsplit('\\').next().unwrap_or_default();
+        let end = file.rsplit_once('.').map_or("", |(_, end)| end);
+        let removes = ["uninstall", "kaldir"].iter().any(|w| name.split(' ').any(|n| n.starts_with(w))) || file.starts_with("unins") || file == "msiexec.exe";
+        let page = path.starts_with("http:") || path.starts_with("https:");
+        let document = ["html", "htm", "txt", "pdf", "chm", "rtf", "md", "ini", "log"].contains(&end);
+        // Uyuyan ağ sürücüsünü yoklamak uzun sürer, oradakine güvenilir.
+        let lost = path.get(1..3) == Some(":\\") && unsafe { GetDriveTypeW(&HSTRING::from(&path[..3])) } != DRIVE_REMOTE && !Path::new(&self.path).exists();
+        !(removes || page || document || lost)
+    }
+
+    fn key(&self) -> (String, String) {
+        (self.path.to_lowercase(), self.arguments.trim().to_lowercase())
+    }
+}
+
+/// Kısayolun okunduğu dosyanın tarihi ve içindekiler; arama her açıldığında baştan okunmasın.
+type Links = HashMap<String, (Option<SystemTime>, Option<Link>)>;
+
+fn known_link(name: &str, changed: Option<SystemTime>, read: impl FnOnce() -> Option<Link>) -> Option<Link> {
+    static LINKS: LazyLock<Mutex<Links>> = LazyLock::new(Mutex::default);
+    if let Some((_, link)) = LINKS.lock().ok()?.get(name).filter(|(at, _)| *at == changed) {
+        return link.clone();
+    }
+    let link = Some(read()?);
+    LINKS.lock().ok()?.insert(name.to_owned(), (changed, link.clone()));
+    link
+}
+
+/// Listede olmayan kısayolları ekler.
+fn add_shortcuts(programs: &mut Vec<Program>, items: &[IShellItem]) {
+    let listed = items.iter().filter_map(|item| known_link(&name(item, SIGDN_PARENTRELATIVEPARSING)?, None, || Link::of(item)));
+    let found = shortcuts().into_iter().filter_map(|(path, changed)| {
+        let read = || Link::of(&unsafe { SHCreateItemFromParsingName(&HSTRING::from(&path), None) }.ok()?);
+        Some((known_link(&path, changed, read)?, path))
+    });
+    programs.extend(missing(listed.collect(), found.collect()));
+}
+
+/// Aynı adla ya da aynı işi yapan bir kayıtla zaten listede olanlar bir daha eklenmez.
+fn missing(listed: Vec<Link>, found: Vec<(Link, String)>) -> Vec<Program> {
+    let mut names: HashSet<String> = listed.iter().map(|l| crate::matching::fold(&l.name)).collect();
+    let mut keys: HashSet<(String, String)> = listed.iter().filter(|l| !l.path.is_empty()).map(Link::key).collect();
+    found
+        .into_iter()
+        .filter(|(link, _)| {
+            link.is_program() && (link.path.is_empty() || !keys.contains(&link.key())) && names.insert(crate::matching::fold(&link.name)) && {
+                keys.insert(link.key());
+                true
+            }
+        })
+        .map(|(link, path)| Program { name: link.name, id: path })
+        .collect()
+}
+
+/// Başlat menüsündeki ve masaüstündeki kısayollar. Bilgisayarla açılanların
+/// klasörü atlanır, oradakiler zaten kurulu uygulamalarındır.
+fn shortcuts() -> Vec<(String, Option<SystemTime>)> {
+    let skip = [&FOLDERID_Startup, &FOLDERID_CommonStartup].map(crate::recent::known);
+    let mut found = vec![];
+    for (folder, depth) in [(&FOLDERID_StartMenu, 6), (&FOLDERID_CommonStartMenu, 6), (&FOLDERID_Desktop, 2), (&FOLDERID_PublicDesktop, 2)] {
+        let mut waiting: Vec<(PathBuf, usize)> = crate::recent::known(folder).map(|f| (f, depth)).into_iter().collect();
+        while let Some((folder, depth)) = waiting.pop() {
+            for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+                let (path, Ok(kind)) = (entry.path(), entry.file_type()) else { continue };
+                if kind.is_dir() {
+                    if depth > 1 && !skip.iter().flatten().any(|s| *s == path) {
+                        waiting.push((path, depth - 1));
+                    }
+                } else if let Some(name) = path.to_str().filter(|p| is_shortcut(p)) {
+                    found.push((name.to_owned(), entry.metadata().and_then(|m| m.modified()).ok()));
+                }
+            }
+        }
+    }
+    found
 }
 
 fn children(folder: &str) -> Result<Vec<IShellItem>> {
@@ -82,7 +203,7 @@ pub type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 /// Başlat'taki uygulamanın barda tutulan adı: dosya yolu, dosyası yoksa ya da
 /// yanında başka bilgi veriliyorsa `shell:AppsFolder\…`.
 pub fn program_of(id: &str) -> String {
-    let shell_name = format!("shell:AppsFolder\\{id}");
+    let shell_name = shell_name(id);
     let item = unsafe { SHCreateItemFromParsingName(&HSTRING::from(&shell_name), None) }.ok();
     item.and_then(|item| target(&item)).unwrap_or(shell_name)
 }
@@ -90,13 +211,16 @@ pub fn program_of(id: &str) -> String {
 /// Kısayolun açtığı program. Tarayıcının kurduğu uygulamalar gibi aynı dosyayı
 /// başka bilgiyle açanların programı sayılmaz.
 fn target(item: &IShellItem2) -> Option<String> {
-    let read = |key| unsafe {
+    string(item, &PKEY_Link_Arguments).is_none().then(|| string(item, &PKEY_Link_TargetParsingPath))?.filter(|path| path.to_lowercase().ends_with(".exe"))
+}
+
+fn string(item: &IShellItem2, key: &PROPERTYKEY) -> Option<String> {
+    unsafe {
         let text = item.GetString(key).ok()?;
         let owned = text.to_string().ok();
         CoTaskMemFree(Some(text.0.cast()));
         owned.filter(|t| !t.is_empty())
-    };
-    read(&PKEY_Link_Arguments).is_none().then(|| read(&PKEY_Link_TargetParsingPath))?.filter(|path| path.to_lowercase().ends_with(".exe"))
+    }
 }
 
 /// Programın Başlat'taki kimliği: `program_of`un tersi.
@@ -169,3 +293,60 @@ pub const SETTINGS: &[Setting] = &[
     setting("Windows Update", "güncelleme güncelle", "ms-settings:windowsupdate"),
     setting("Kurtarma", "sıfırla format recovery", "ms-settings:recovery"),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn link(name: &str, path: &str, arguments: &str) -> Link {
+        Link { name: name.into(), path: path.into(), arguments: arguments.into() }
+    }
+
+    #[test]
+    fn shortcuts_fill_the_gaps_without_repeating() {
+        let listed = vec![link("Steam", "Q:\\Steam.exe", ""), link("Karakter Eşlem", "x:charmap.exe", "")];
+        let found = [
+            ("Epic Games Launcher", "", ""),
+            ("steam", "x:other.exe", ""),
+            ("Character Map", "X:CharMap.exe", ""),
+            ("Oyun 1", "x:launcher.exe", "run 1"),
+            ("Oyun 2", "x:launcher.exe", "run 2"),
+            ("Oyun 2 kopya", "x:launcher.exe", "run 2"),
+            ("Uninstall Tool", "x:a.exe", ""),
+            ("Lightshot Programını Kaldır", "x:b.exe", ""),
+            ("Release Notes", "x:notes.html", ""),
+            ("Site", "https://example.com/", ""),
+            ("Rocket", "steam://rungameid/1", ""),
+            ("Silinmiş", "C:\\yok-boyle-bir-yer\\a.exe", ""),
+        ];
+        let found = found.iter().map(|(n, p, a)| (link(n, p, a), format!("C:\\m\\{n}.lnk"))).collect();
+        let names: Vec<String> = missing(listed, found).into_iter().map(|p| p.name).collect();
+        assert_eq!(names, ["Epic Games Launcher", "Oyun 1", "Oyun 2", "Rocket"]);
+    }
+
+    #[test]
+    fn programs_are_opened_by_their_own_names() {
+        assert_eq!(shell_name("C:\\Menü\\Epic Games Launcher.lnk"), "C:\\Menü\\Epic Games Launcher.lnk");
+        assert_eq!(shell_name("C:\\Riot Games\\Riot.exe"), "shell:AppsFolder\\C:\\Riot Games\\Riot.exe");
+        assert_eq!(shell_name("Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"), "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
+    }
+
+    /// Bu bilgisayarın Başlat menüsünde çalışan her kısayol listede olmalı.
+    #[test]
+    fn everything_in_the_start_menu_can_be_found() {
+        let (send, receive) = std::sync::mpsc::channel();
+        programs(move |all| send.send(all).unwrap());
+        let all = receive.recv_timeout(std::time::Duration::from_secs(30)).unwrap();
+        let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let listed: HashSet<String> = all.iter().map(|p| crate::matching::fold(&p.name)).collect();
+        let targets: HashSet<String> = all.iter().map(|p| program_of(&p.id).to_lowercase()).collect();
+        for (path, _) in shortcuts() {
+            let Some(link) = unsafe { SHCreateItemFromParsingName(&HSTRING::from(&path), None) }.ok().and_then(|i: IShellItem| Link::of(&i)) else { continue };
+            let same_job = !link.arguments.is_empty() || targets.contains(&link.path.to_lowercase());
+            assert!(!link.is_program() || listed.contains(&crate::matching::fold(&link.name)) || same_job, "aramada yok: {path}");
+        }
+        if std::env::var_os("SOLIS_LISTE").is_some() {
+            all.iter().for_each(|p| println!("{} | {}", p.name, p.id));
+        }
+    }
+}

@@ -5,29 +5,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Anahtar kabul edilmedi. Sağ üstteki anahtardan yenisini yazabilirsin."
-msgstr "The key was rejected. You can enter a new one with the key button at the top right."
-
-msgid "Servis şu an daha fazla soru almıyor: kota dolmuş ya da çok sık sorulmuş olabilir."
-msgstr "The service is not taking more questions right now. The quota may be used up, or you asked too often."
-
-msgid "{} {} döndürdü."
-msgstr "{} returned {}."
-
 msgid "{} {} döndürdü"
 msgstr "{} returned {}"
-
-msgid "Bu anahtarla kullanılabilen model bulunamadı."
-msgstr "No model is available with this key."
-
-msgid "Claude bu soruyu cevaplamak istemedi."
-msgstr "Claude declined to answer this question."
-
-msgid "Boş cevap geldi, bir daha dener misin?"
-msgstr "The answer came back empty. Could you try again?"
-
-msgid "{}\n\n(Cevap uzunluk sınırında kesildi.)"
-msgstr "{}\n\n(The answer was cut off at the length limit.)"
 
 msgid "Yeni ay"
 msgstr "New moon"
@@ -371,17 +350,8 @@ msgstr "Just reset"
 msgid "Claude limitini görmek için Claude Code'un ayar dosyasına tek satır eklenir. Bilgi bu bilgisayardan çıkmaz."
 msgstr "To show your Claude limit, one line is added to the Claude Code settings file. The information never leaves this computer."
 
-msgid "Claude Code'da bir sonraki cevaptan sonra limitin burada görünür."
-msgstr "Your limit appears here after the next answer in Claude Code."
-
-msgid "Bu bilgisayarda Claude Code veya Codex kullanılınca limitleri burada görünür."
-msgstr "Limits appear here once Claude Code or Codex is used on this computer."
-
 msgid "Claude Code'u bağla"
 msgstr "Connect Claude Code"
-
-msgid "Claude bağlantısını kes"
-msgstr "Disconnect Claude"
 
 msgid "Sayfasını aç"
 msgstr "Open its page"
@@ -674,83 +644,14 @@ msgstr "Recovery"
 msgid "sıfırla format recovery"
 msgstr "reset format"
 
-msgid "Özetle"
-msgstr "Summarize"
-
-msgid "Şu yazıyı kısaca özetle"
-msgstr "Briefly summarize this text"
-
 msgid "Çevir"
 msgstr "Translate"
-
-msgid "Şu yazı Türkçeyse İngilizceye, değilse Türkçeye çevir"
-msgstr "If this text is in English translate it to Turkish, otherwise translate it to English"
-
-msgid "Açıkla"
-msgstr "Explain"
-
-msgid "Şunu basitçe açıkla"
-msgstr "Explain this simply"
-
-msgid "Düzelt"
-msgstr "Fix"
-
-msgid "Şu yazının yazım ve anlatım hatalarını düzelt, yalnızca düzeltilmiş halini ver"
-msgstr "Fix the spelling and wording of this text and give only the corrected version"
-
-msgid "Model seç"
-msgstr "Choose a model"
-
-msgid "Modeller soruluyor…"
-msgstr "Asking for models…"
-
-msgid "Anahtar sayfasını aç"
-msgstr "Open the key page"
-
-msgid "Silinsin mi?"
-msgstr "Delete it?"
-
-msgid "Anahtarı sil"
-msgstr "Delete the key"
 
 msgid "API anahtarı"
 msgstr "API key"
 
-msgid "{} sor"
-msgstr "Ask {}"
-
-msgid "Düşünüyor…"
-msgstr "Thinking…"
-
-msgid "Devam et"
-msgstr "Continue"
-
 msgid "Kopyala"
 msgstr "Copy"
-
-msgid "Yeni konuşma"
-msgstr "New chat"
-
-msgid "Yazı çok uzun, ilk 100.000 harfi sorulur."
-msgstr "The text is very long. Only its first 100,000 characters are sent."
-
-msgid "Soru kendi uygulamasında açılır."
-msgstr "The question opens in its own app."
-
-msgid "Anahtar silinemedi: {}"
-msgstr "Could not delete the key: {}"
-
-msgid "Anahtar yok"
-msgstr "No key"
-
-msgid "Sorun kopyalandı"
-msgstr "Your question was copied"
-
-msgid "{} açılınca Ctrl+V ile yapıştır"
-msgstr "Paste it with Ctrl+V when {} opens"
-
-msgid "Anahtar bulunamadı"
-msgstr "No key found"
 
 msgid "Parola olabilir, gizlendi"
 msgstr "Hidden, it may be a password"
@@ -1466,8 +1367,8 @@ msgstr "First enter your Gmail address."
 msgid "16 harfli uygulama şifresi"
 msgstr "16-letter app password"
 
-msgid "Google'dan bir uygulama şifresi al ve buraya yapıştır. Bunun için hesabında iki adımlı doğrulama açık olmalı. Asıl şifreni yazma."
-msgstr "Get an app password from Google and paste it here. Two-step verification must be on for your account. Do not enter your real password."
+msgid "Google'dan bir uygulama şifresi al ve buraya yapıştır; sen dönene kadar bu kart açık kalır. Hesabında iki adımlı doğrulama açık olmalı. Asıl şifreni yazma."
+msgstr "Get an app password from Google and paste it here; this card stays open until you return. Your account needs two-step verification. Don't enter your real password."
 
 msgid "Google Takvim ayarlarında takvimini seç, \"iCal biçiminde gizli adres\" satırını kopyalayıp buraya yapıştır."
 msgstr "In Google Calendar settings choose your calendar, copy the \"Secret address in iCal format\" line and paste it here."
@@ -1619,54 +1520,6 @@ msgstr "Drop files on the bar and they wait here. Then drag them wherever you li
 msgid "Boşalt"
 msgstr "Empty"
 
-msgid "Mesajlar"
-msgstr "Messages"
-
-msgid "Profesyonel pano"
-msgstr "Professional dashboard"
-
-msgid "Bütün gelen kutuları"
-msgstr "All inboxes"
-
-msgid "Keşfet"
-msgstr "Explore"
-
-msgid "Video yükle"
-msgstr "Upload video"
-
-msgid "Analizler"
-msgstr "Analytics"
-
-msgid "Yorumlar"
-msgstr "Comments"
-
-msgid "Satıcı merkezi"
-msgstr "Seller center"
-
-msgid "WhatsApp uygulaması"
-msgstr "WhatsApp app"
-
-msgid "Numara yaz: 90 5xx xxx xx xx"
-msgstr "Enter a number: 1 555 xxx xxxx"
-
-msgid "Yer işaretleri"
-msgstr "Bookmarks"
-
-msgid "Ne düşünüyorsun?"
-msgstr "What are you thinking?"
-
-msgid "Yeni belge"
-msgstr "New document"
-
-msgid "Yeni tablo"
-msgstr "New spreadsheet"
-
-msgid "Toplantı başlat"
-msgstr "Start a meeting"
-
-msgid "Google'da ara"
-msgstr "Search Google"
-
 msgid "Yapıştırıldı"
 msgstr "Pasted"
 
@@ -1775,8 +1628,8 @@ msgstr "On each one when several are connected"
 msgid "Win+V'yi Solis açsın"
 msgstr "Solis opens Win+V"
 
-msgid "Kopyaladıkların yalnızca bellekte durur"
-msgstr "What you copy stays in memory only"
+msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
+msgstr "Copies stay in memory, pinned ones are kept"
 
 msgid "Ekran görüntüsü adada belirsin"
 msgstr "Show screenshots at the island"
@@ -2774,35 +2627,8 @@ msgstr "Copy text from screen"
 msgid "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz."
 msgstr "Reads the text in the area you select and copies it. The image never leaves your computer."
 
-msgid "Claude'a sor"
-msgstr "Ask Claude"
-
-msgid "Claude'a hızlı soru. Kopyaladığın yazıyı da kullanabilir."
-msgstr "A quick question for Claude. It can also use the text you copied."
-
-msgid "ChatGPT'ye sor"
-msgstr "Ask ChatGPT"
-
-msgid "ChatGPT'ye hızlı soru. Kopyaladığın yazıyı da kullanabilir."
-msgstr "A quick question for ChatGPT. It can also use the text you copied."
-
-msgid "Gemini'ye sor"
-msgstr "Ask Gemini"
-
-msgid "Gemini'ye hızlı soru. Kopyaladığın yazıyı da kullanabilir."
-msgstr "A quick question for Gemini. It can also use the text you copied."
-
-msgid "DeepSeek'e sor"
-msgstr "Ask DeepSeek"
-
-msgid "DeepSeek'e hızlı soru. Kopyaladığın yazıyı da kullanabilir."
-msgstr "A quick question for DeepSeek. It can also use the text you copied."
-
 msgid "Yapay zekâ limitleri"
 msgstr "AI limits"
-
-msgid "Claude ve ChatGPT kullanım limitinin ne kadarı doldu."
-msgstr "How much of your Claude and ChatGPT limits is used."
 
 msgid "Cursor'da son açtığın projeler."
 msgstr "Projects you opened recently in Cursor."
@@ -2830,21 +2656,6 @@ msgstr "Today's orders and revenue."
 
 msgid "Kanalının son videolarının izlenmesi."
 msgstr "Views of the latest videos on your channel."
-
-msgid "Mesajlar, pano ve keşfet tek tıkla."
-msgstr "Messages, dashboard and explore in one click."
-
-msgid "Video yükleme, analiz ve satıcı merkezi."
-msgstr "Uploads, analytics and seller center."
-
-msgid "Numarayı rehbere eklemeden sohbet aç."
-msgstr "Start a chat without saving the number."
-
-msgid "Aklındakini yaz, X'te hazır açılsın."
-msgstr "Write what is on your mind and it opens in X, ready to post."
-
-msgid "Hemen ara, yeni belge veya toplantı aç."
-msgstr "Search, or start a new document or meeting."
 
 msgid "Dünya saatleri"
 msgstr "World clocks"
@@ -2875,9 +2686,6 @@ msgstr "News"
 
 msgid "Müzik"
 msgstr "Music"
-
-msgid "Hızlı soru"
-msgstr "Quick question"
 
 msgid "Cursor projeleri"
 msgstr "Cursor projects"
@@ -2936,9 +2744,6 @@ msgstr "Nothing on this day. Write below, start with a time if you like."
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "New task. With a time: 14:30 meeting"
 
-msgid "Bir yazı kopyalayıp burayı açarsan özetletebilir, çevirtebilirsin. Sen bir iş seçmeden yazı hiçbir yere gönderilmez."
-msgstr "Copy some text and open this to have it summarized or translated. Nothing is sent until you choose what to do."
-
 msgid "Kopyaladığın yazı"
 msgstr "The text you copied"
 
@@ -2966,8 +2771,8 @@ msgstr "Nothing here"
 msgid "Sonuç yok"
 msgstr "No results"
 
-msgid "Kopyaladığın yazı, resim ve dosyalar burada bekler. Yalnızca bellekte dururlar."
-msgstr "Text, pictures and files you copy wait here. They stay in memory only."
+msgid "Kopyaladığın yazı, resim ve dosyalar burada bekler. Yalnızca bellekte dururlar; sabitlediklerin bilgisayar kapanınca da kalır."
+msgstr "The text, pictures and files you copy wait here. They stay only in memory; the ones you pin are kept even after a restart."
 
 msgid "Kopyaladıklarında ara"
 msgstr "Search what you copied"
@@ -3116,9 +2921,6 @@ msgstr "No music"
 msgid "Açık pencere yok"
 msgstr "No open windows"
 
-msgid "Cevaplar bu kartta görünsün istersen {0} API anahtarını yaz. Anahtar Windows'un şifreli kasasında durur, yalnızca {0} sunucusuna gider. API kullanımı aboneliğinden ayrı ücretlendirilir."
-msgstr "To see answers on this card, enter your {0} API key. The key stays in the encrypted Windows vault and is only sent to {0}. API use is billed separately from your subscription."
-
 msgid "Gönder"
 msgstr "Send"
 
@@ -3211,3 +3013,135 @@ msgstr "Open with {}"
 
 msgid "Bu uygulama dosyayı açamadı"
 msgstr "This app could not open the file"
+
+msgid "Hizalama"
+msgstr "Alignment"
+
+msgid "Solda"
+msgstr "Left"
+
+msgid "Ortada"
+msgstr "Center"
+
+msgid "Sağda"
+msgstr "Right"
+
+msgid "Üstte"
+msgstr "Top"
+
+msgid "Altta"
+msgstr "Bottom"
+
+msgid "Sabitle"
+msgstr "Pin"
+
+msgid "Sabitlenemedi"
+msgstr "Couldn't pin"
+
+msgid "Sabitlenenlere ayrılan yer doldu"
+msgstr "There is no room left for pinned copies"
+
+msgid "Sabitlenenler dışındakileri sil"
+msgstr "Clear all but pinned"
+
+msgid "Parolaya benzeyen yazılar diske kaydedilmez"
+msgstr "Text that looks like a password is not saved to disk"
+
+msgid "Devam"
+msgstr "Continue"
+
+msgid "Baştan başla"
+msgstr "Start over"
+
+msgid "Claude limiti"
+msgstr "Claude limit"
+
+msgid "Claude kullanım limitinin ne kadarı doldu."
+msgstr "How much of your Claude usage limit is used."
+
+msgid "ChatGPT limiti"
+msgstr "ChatGPT limit"
+
+msgid "ChatGPT (Codex) kullanım limitinin ne kadarı doldu."
+msgstr "How much of your ChatGPT (Codex) usage limit is used."
+
+msgid "Gemini limiti"
+msgstr "Gemini limit"
+
+msgid "Gemini (Antigravity) kullanım limitinin ne kadarı doldu."
+msgstr "How much of your Gemini (Antigravity) usage limit is used."
+
+msgid "DeepSeek bakiyesi"
+msgstr "DeepSeek balance"
+
+msgid "DeepSeek API bakiyenden kalan."
+msgstr "What is left of your DeepSeek API balance."
+
+msgid "Claude, ChatGPT ve Gemini limitlerinden dolmaya en yakını, tıklayınca hepsi."
+msgstr "The Claude, ChatGPT or Gemini limit closest to full. Click to see them all."
+
+msgid "Antigravity (agy) kurulu değil"
+msgstr "Antigravity (agy) is not installed"
+
+msgid "Antigravity cevap vermedi"
+msgstr "Antigravity did not answer"
+
+msgid "Antigravity'ye giriş yap (agy login)"
+msgstr "Sign in to Antigravity (agy login)"
+
+msgid "Gemini, 5 saat"
+msgstr "Gemini, 5 hours"
+
+msgid "Gemini, hafta"
+msgstr "Gemini, week"
+
+msgid "Anahtar kabul edilmedi"
+msgstr "The key was rejected"
+
+msgid "DeepSeek, bakiye"
+msgstr "DeepSeek, balance"
+
+msgid "Bakiye bitmiş"
+msgstr "Balance used up"
+
+msgid "Kalan API bakiyen"
+msgstr "Your remaining API balance"
+
+msgid "Claude Code kurulu değil"
+msgstr "Claude Code is not installed"
+
+msgid "Bağlamak için tıkla"
+msgstr "Click to connect"
+
+msgid "Terminalde bir şey sorunca gelir, tıkla"
+msgstr "Shows up once you ask something in the terminal, click"
+
+msgid "Codex kullanınca görünür"
+msgstr "Appears once you use Codex"
+
+msgid "Soruluyor…"
+msgstr "Asking…"
+
+msgid "Claude limitini Claude Code verir, o da bu bilgisayarda kurulu değil."
+msgstr "The Claude limit comes from Claude Code, which is not installed on this computer."
+
+msgid "Limiti yalnızca terminaldeki Claude Code yazıyor, masaüstü uygulaması yazmıyor. Terminalde aç, istenirse giriş yap ve bir şey sor; limitin buraya gelir ve orada her cevapta yenilenir."
+msgstr "Only Claude Code in the terminal reports the limit; the desktop app does not. Open it in the terminal, sign in if asked and ask something. Your limit appears here and refreshes with every answer there."
+
+msgid "Terminalde aç"
+msgstr "Open in terminal"
+
+msgid "Codex limitini kendi oturum dosyalarına yazar, oradan okunur. Bağlaman gereken bir şey yok."
+msgstr "Codex writes its limit to its own session files and it is read from there. There is nothing to connect."
+
+msgid "Limit, Google'ın bu bilgisayardaki Antigravity aracına (agy) sorulur. Gemini uygulamasının ayrı limitini Google dışarıya vermiyor."
+msgstr "The limit is asked from Google's Antigravity tool (agy) on this computer. Google does not share the separate limit of the Gemini app."
+
+msgid "DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir."
+msgstr "DeepSeek has no limit that fills up, so your remaining API balance is shown."
+
+msgid "DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir. API anahtarın Windows'un şifreli kasasında durur, yalnızca DeepSeek'e gider."
+msgstr "DeepSeek has no limit that fills up, so your remaining API balance is shown. Your API key stays in the encrypted Windows vault and goes only to DeepSeek."
+
+msgid "Açılamadı"
+msgstr "Could not open"

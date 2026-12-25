@@ -9,6 +9,8 @@ export enum WidgetStyle {
 }
 
 export struct WidgetItem {
+    // Bütün widget'lar arasındaki sırası.
+    index: int,
     style: WidgetStyle,
     // Renk tonu, eksiyse renksiz.
     hue: float,
@@ -798,12 +800,15 @@ component IslandWidget inherits Rectangle {
     in property <brush> surface: Theme.island;
     // Kullanıcının seçtiği en büyük genişlik, 0 ise kendi ölçüsü.
     in property <length> limit;
-    property <bool> buttons: Data.media-active && !Data.timer-over && !(root.limit > 0px && root.limit < 132px);
+    property <length> timer-room: Data.timer-active ? 34px + Data.timer-text.character-count * 8px : 0px;
+    property <bool> buttons: Data.media-active && !Data.timer-over && !(root.limit > 0px && root.limit - root.timer-room < 132px);
+    // Dar adada önce "önceki" düğmesi gider.
+    property <bool> three: root.buttons && !(root.limit > 0px && root.limit - root.timer-room < 176px);
     // Parça adına kalan yer: kapak, dalga, düğmeler, sayaç ve aralar çıkınca.
     property <length> title-room: root.limit > 0px
-        ? root.limit - (root.buttons ? 144px : 76px) - (Data.timer-active ? 34px + Data.timer-text.character-count * 8px : 0px)
+        ? root.limit - (root.three ? 172px : root.buttons ? 144px : 76px) - root.timer-room
         : 170px;
-    property <bool> hovered: touch.has-hover || toggle.has-hover || next.has-hover;
+    property <bool> hovered: touch.has-hover || previous.has-hover || toggle.has-hover || next.has-hover;
     preferred-width: content.preferred-width + (root.hovered ? 10px : 0px);
 
     Rectangle {
@@ -881,10 +886,27 @@ component IslandWidget inherits Rectangle {
                 DayPath { width: 26px; horizon: 14px; body: 8px; stroke: 1.5px; sun: Data.sun; night: Data.night; }
             }
             if !Data.timer-over && !Data.media-active && !Data.timer-active: Label { text: Data.time; }
-            if root.buttons: Rectangle { width: 58px; }
+            if root.buttons: Rectangle { width: root.three ? 86px : 58px; }
         }
 
         // Düğmeler içeriğin üstünde dursun ki tıklamayı alsın.
+        previous := TouchArea {
+            accessible-role: button;
+            accessible-label: @tr("Önceki");
+            accessible-action-default => { Data.media-previous(); }
+            x: parent.width - 90px;
+            y: (parent.height - 26px) / 2;
+            width: 28px;
+            height: 26px;
+            enabled: root.three && Data.media-can-previous;
+            visible: root.three;
+            clicked => { Data.media-previous(); }
+            Rectangle {
+                border-radius: 13px;
+                background: previous.has-hover ? Theme.hover : transparent;
+                Icon { text: "\u{E892}"; font-size: 12px; opacity: Data.media-can-previous ? 1 : 0.35; }
+            }
+        }
         toggle := TouchArea {
             accessible-role: button;
             accessible-label: Data.media-playing ? @tr("Duraklat") : @tr("Oynat");
@@ -910,8 +932,8 @@ component IslandWidget inherits Rectangle {
             y: (parent.height - 26px) / 2;
             width: 28px;
             height: 26px;
-            enabled: root.buttons;
-            visible: self.enabled;
+            enabled: root.buttons && Data.media-can-next;
+            visible: root.buttons;
             clicked => { Data.media-next(); }
             Rectangle {
                 border-radius: 13px;

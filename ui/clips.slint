@@ -7,9 +7,10 @@ export struct ClipRow {
     glyph: string,
     text: string,
     detail: string,
+    pinned: bool,
 }
 
-// Win+V: kopyalananlar, en yenisi başta.
+// Win+V: önce sabitlenenler, sonra kopyalananlar, en yenisi başta.
 export component Clips inherits Window {
     in property <bool> open;
     in property <bool> at-top;
@@ -21,13 +22,17 @@ export component Clips inherits Window {
     callback edited(string);
     callback chosen(int);
     callback removed(int);
+    // Sabitler ya da bırakır; satırın yeni sırasını döndürür.
+    callback pin(int) -> int;
+    // Sabitlenmemiş kopya var mı?
+    in property <bool> clearable;
     callback cleared();
     callback dismissed();
 
     public function reset() {
         input.text = "";
-        root.selected = 0;
         list.content-y = 0px;
+        root.step(0);
         input.focus();
     }
     function step(by: int) {
@@ -72,7 +77,7 @@ export component Clips inherits Window {
             interactive: false;
             content-width: self.width;
             content-height: max(self.height, root.full);
-            for row[i] in root.rows: Rectangle {
+            for row[i] in root.rows: item := Rectangle {
                 accessible-role: button;
                 accessible-label: row.text != "" ? row.text : @tr("Resim");
                 accessible-description: row.detail;
@@ -84,7 +89,30 @@ export component Clips inherits Window {
                 border-radius: 16px;
                 background: self.current ? Theme.accent.with-alpha(20%) : touch.has-hover ? Theme.hover : Theme.pill;
                 animate background { duration: 120ms; }
-                touch := TouchArea { clicked => { root.chosen(i); } }
+                // Düğmeler onun içinde: fare üstlerine geçince satırdan çıkmış sayılıp kaybolurlardı.
+                touch := TouchArea {
+                    clicked => { root.chosen(i); }
+                    bin := IconButton {
+                        visible: item.current || touch.has-hover;
+                        x: parent.width - 70px;
+                        y: row.picture.width > 0 ? 10px : (parent.height - self.height) / 2;
+                        size: 28px;
+                        glyph: "\u{E74D}";
+                        tint: Theme.muted;
+                        label: @tr("Sil");
+                        clicked => { root.removed(i); }
+                    }
+                    pin := IconButton {
+                        visible: row.pinned || bin.visible;
+                        x: parent.width - 38px;
+                        y: bin.y;
+                        size: 28px;
+                        glyph: row.pinned ? "\u{E842}" : "\u{E718}";
+                        label: row.pinned ? @tr("Sabitlemeyi kaldır") : @tr("Sabitle");
+                        tint: row.pinned ? Theme.accent : Theme.muted;
+                        clicked => { root.pin(i); }
+                    }
+                }
                 if row.picture.width > 0: Rectangle {
                     x: 10px;
                     y: 10px;
@@ -105,7 +133,7 @@ export component Clips inherits Window {
                 }
                 if row.picture.width == 0: HorizontalLayout {
                     padding-left: 11px;
-                    padding-right: current || touch.has-hover ? 44px : 14px;
+                    padding-right: current || touch.has-hover ? 76px : row.pinned ? 44px : 14px;
                     spacing: 11px;
                     VerticalLayout { alignment: center; Badge { size: 32px; glyph: row.glyph; } }
                     VerticalLayout {
@@ -115,15 +143,6 @@ export component Clips inherits Window {
                         Text { text: row.text; color: Theme.text; font-size: 13px; font-weight: 500; wrap: row.detail == "" ? word-wrap : no-wrap; max-height: 36px; overflow: elide; }
                         if row.detail != "": Text { text: row.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
                     }
-                }
-                bin := IconButton {
-                    visible: parent.current || touch.has-hover || self.has-hover;
-                    x: parent.width - 38px;
-                    y: row.picture.width > 0 ? 10px : (parent.height - self.height) / 2;
-                    size: 28px;
-                    glyph: "\u{E74D}";
-                    tint: Theme.muted;
-                    clicked => { root.removed(i); }
                 }
             }
         }
@@ -136,7 +155,7 @@ export component Clips inherits Window {
             alignment: center;
             spacing: 6px;
             Text { text: root.query == "" ? @tr("Burası boş") : @tr("Sonuç yok"); color: Theme.text; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
-            Text { text: @tr("Kopyaladığın yazı, resim ve dosyalar burada bekler. Yalnızca bellekte dururlar."); color: Theme.muted; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+            Text { text: @tr("Kopyaladığın yazı, resim ve dosyalar burada bekler. Yalnızca bellekte dururlar; sabitlediklerin bilgisayar kapanınca da kalır."); color: Theme.muted; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
         }
 
         Rectangle {
@@ -167,17 +186,25 @@ export component Clips inherits Window {
                 selection-background-color: Theme.accent;
                 selection-foreground-color: Theme.on-accent;
                 font-size: 14px;
-                edited => { list.content-y = 0px; root.edited(self.text); }
+                edited => { list.content-y = 0px; root.edited(self.text); root.step(0); }
                 accepted => { root.chosen(root.selected); }
                 key-pressed(event) => {
                     if (event.text == Key.Escape) { root.dismissed(); return accept; }
                     if (event.text == Key.DownArrow || event.text == Key.Tab) { root.step(1); return accept; }
                     if (event.text == Key.UpArrow || event.text == Key.Backtab) { root.step(-1); return accept; }
+                    if (event.modifiers.control && (event.text == "p" || event.text == "P")) {
+                        if (root.rows.length > 0) {
+                            root.selected = root.pin(root.selected);
+                            root.step(0);
+                        }
+                        return accept;
+                    }
                     if (event.text == Key.Delete && self.text == "") { root.removed(root.selected); return accept; }
                     reject
                 }
             }
-            if root.rows.length > 0: IconButton {
+            if root.clearable: IconButton {
+                label: @tr("Sabitlenenler dışındakileri sil");
                 x: parent.width - 42px;
                 size: 34px;
                 glyph: "\u{E894}";

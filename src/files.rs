@@ -36,25 +36,28 @@ pub fn find(query: &str, limit: usize) -> Result<Vec<Found>> {
 }
 
 fn sql(query: &str, home: &str, limit: usize) -> Option<String> {
-    // LIKE'ın özel harfleri ve tırnak dışarıda kalır, sorgu bozulamaz.
-    let query: String = query.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '.' | '(' | ')')).collect();
+    // LIKE'ın özel harfleri ve tırnak dışarıda kalır, sorgu bozulamaz. Alt çizgi
+    // orada "herhangi bir harf" demektir, kendisini de bulur.
+    let query: String = query.chars().filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | '(' | ')')).collect();
     let query = query.trim();
     if query.chars().count() < 2 {
         return None;
     }
     let home = home.replace('\\', "/").replace('\'', "''");
     Some(format!(
-        "SELECT TOP {limit} System.ItemNameDisplay, System.ItemPathDisplay FROM SystemIndex \
+        "SELECT TOP {limit} System.ItemNameDisplay, System.ItemUrl FROM SystemIndex \
          WHERE SCOPE='file:{home}' AND System.FileName LIKE '%{query}%' \
-         AND NOT System.ItemPathDisplay LIKE '%\\AppData\\%' \
+         AND NOT System.ItemUrl LIKE '%/AppData/%' \
          ORDER BY System.DateModified DESC"
     ))
 }
 
+/// Adres dosyanın gerçek yoludur. Dizinin "görünen yol"u Türkçe Windows'ta
+/// `C:\Kullanıcılar` diye başlar ve hiçbir programla açılmaz.
 fn parse(text: &str) -> Vec<Found> {
     text.lines()
         .filter_map(|line| line.split_once('\t'))
-        .map(|(name, path)| Found { name: name.into(), path: path.trim().into() })
+        .filter_map(|(name, address)| Some(Found { name: name.into(), path: address.trim().strip_prefix("file:")?.replace('/', "\\") }))
         .collect()
 }
 
@@ -80,14 +83,14 @@ mod tests {
     #[test]
     fn query_cannot_break_out_of_the_text() {
         let sql = sql("rapor' OR '1'='1 %_[", "C:\\Users\\a'b", 5).unwrap();
-        assert!(sql.contains("LIKE '%rapor OR 11%'"), "{sql}");
+        assert!(sql.contains("LIKE '%rapor OR 11 _%'"), "{sql}");
         assert!(sql.contains("file:C:/Users/a''b'"));
         assert_eq!(super::sql("%'", "C:\\", 5), None);
     }
 
     #[test]
     fn rows_are_split_into_name_and_path() {
-        let found = parse("a b.txt\tC:\\x\\a b.txt\nc.pdf\tC:\\c.pdf\n");
+        let found = parse("a b.txt\tfile:C:/x/a b.txt\nc.pdf\tfile:C:/c.pdf\n");
         assert_eq!(found.len(), 2);
         assert_eq!(found[0], Found { name: "a b.txt".into(), path: "C:\\x\\a b.txt".into() });
     }
@@ -96,6 +99,11 @@ mod tests {
     #[test]
     fn index_answers() {
         unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.unwrap();
-        assert!(find("solis", 3).unwrap().len() <= 3);
+        for word in ["solis", "oyun", "epic", "resim"] {
+            let found = find(word, 3).unwrap();
+            assert!(found.len() <= 3);
+            // Dizin silinen dosyayı bir süre daha hatırlayabilir, ama bulunduğu klasör gerçek olmalı.
+            assert!(found.iter().all(|f| f.path.starts_with(&*std::env::home_dir().unwrap().to_string_lossy())), "{word}");
+        }
     }
 }

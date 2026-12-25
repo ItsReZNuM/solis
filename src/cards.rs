@@ -8,17 +8,18 @@ use std::rc::Rc;
 use slint::{Global, Image, Model, ModelRc, VecModel};
 
 use crate::lang::tr;
+use crate::feeds::FRESH_LIMITS;
+use crate::limits::Ai;
 use crate::almanac::{self, CITIES};
 use crate::calendar::Date;
 use crate::catalog::{self, Pixels};
-use crate::chat::{self, Chat};
 use crate::finance::{self, Asset, Range};
 use crate::gauges::link_speed;
 use crate::meters::size;
 use crate::news::Topic;
 use crate::services::Service;
 use crate::widgets::{Card, Kind};
-use crate::{App, CardState, Line, PanelData, Setting, apps, clipboard, launch, limits, moment, recent, shortcuts, with_app};
+use crate::{App, CardState, Line, PanelData, Setting, apps, clipboard, launch, limits, moment, projects, recent, with_app};
 
 /// Kartta yeri olmayan hatalar bildirim olarak görünür.
 pub fn tell(app: &App, name: &'static str, detail: String) {
@@ -50,7 +51,8 @@ pub struct Cards {
     pub downloads: Cell<bool>,
     /// Ajandada seçili gün, bugünse `None`.
     pub agenda_day: Cell<Option<Date>>,
-    pub chat: Chat,
+    /// Limitler kartında açık olan yapay zekâ ve "Bağlantıyı kes"e bir kez basılıp basılmadığı.
+    limit_page: Cell<Option<(Ai, bool)>>,
     /// Bağlanmakta olan hesap için şimdiye kadar yazılanlar.
     answers: RefCell<HashMap<Service, Vec<String>>>,
     /// Son yapılmak istenen işin neden olmadığı.
@@ -129,7 +131,7 @@ impl Cards {
             money: Cell::new(1),
             downloads: Cell::default(),
             agenda_day: Cell::default(),
-            chat: Chat::default(),
+            limit_page: Cell::default(),
             answers: RefCell::default(),
             problem: RefCell::default(),
             sure: Cell::default(),
@@ -611,7 +613,7 @@ impl Cards {
                     .search
                     .favorites(7)
                     .into_iter()
-                    .map(|(name, id)| Line { icon: self.icon(&format!("shell:AppsFolder\\{id}")), ..line("\u{E737}", name) })
+                    .map(|(name, id)| Line { icon: self.icon(&catalog::shell_name(&id)), ..line("\u{E737}", name) })
                     .collect();
                 (none, lines)
             }
@@ -625,7 +627,6 @@ impl Cards {
                 let title = if self.downloads.get() { tr("Son indirilenler") } else { tr("Son dosyalar") };
                 (CardState { title: title.into(), note: tr("Henüz dosya yok").into(), ..none }, lines)
             }
-            Card::Chat => self.chat.state(app),
             Card::Profiles => app.profiles.card(),
             Card::Scenes => app.scenes.card(),
             Card::Shelf => app.shelf.card(app),
@@ -640,10 +641,7 @@ impl Cards {
                 None => (CardState { note: tr("Okunuyor…").into(), ..none }, vec![]),
             },
             _ if let Some(service) = Service::of(card) => self.service(app, service),
-            _ => match shortcuts::page(card) {
-                Some(page) => (CardState { ask: page.ask.into(), mode: 2, ..none }, page.rows.iter().map(|(glyph, name, _)| line(glyph, tr(name))).collect()),
-                None => (none, vec![]),
-            },
+            _ => (none, vec![]),
         }
     }
 
@@ -703,7 +701,7 @@ impl Cards {
                 self.leave_to(app, link);
             }
             Card::Favorites => {
-                let id = app.search.favorites(row + 1).pop().map(|(_, id)| format!("shell:AppsFolder\\{id}"));
+                let id = app.search.favorites(row + 1).pop().map(|(_, id)| catalog::shell_name(&id));
                 self.leave_to(app, id);
             }
             Card::Recent => {
@@ -714,19 +712,19 @@ impl Cards {
                 };
                 self.leave_to(app, path);
             }
-            Card::Chat => self.chat.pick_model(app, row),
+            Card::Limits => {
+                self.problem.borrow_mut().clear();
+                self.limit_page.set(self.limit_rows(app).get(row).map(|(ai, _)| (*ai, false)));
+            }
             Card::Cursor => {
-                let link = app.feeds.projects().and_then(Result::ok).and_then(|all| all.get(row).map(shortcuts::Project::link));
+                let link = app.feeds.projects().and_then(Result::ok).and_then(|all| all.get(row).map(projects::Project::link));
                 self.leave_to(app, link);
             }
             _ if let Some(service) = Service::of(card) => {
                 let link = app.feeds.report(service).and_then(|r| r.entries.get(row).map(|e| e.link.clone())).filter(|l| !l.is_empty());
                 self.leave_to(app, link);
             }
-            _ => {
-                let link = shortcuts::page(card).and_then(|page| page.rows.get(row).map(|r| r.2.to_owned()));
-                self.leave_to(app, link);
-            }
+            _ => {}
         }
         self.refresh_only(app, &[card]);
     }
@@ -786,7 +784,6 @@ impl Cards {
                 let at = all.iter().position(|a| *a == *self.asset.borrow()).unwrap_or(0);
                 self.asset.replace(all[step(at, if which == 0 { -1 } else { 1 }, all.len())].clone());
             }
-            Card::Chat => self.chat.action(app, which),
             Card::Profiles => app.profiles.remove(app, which),
             Card::Scenes => app.scenes.remove(app, which),
             Card::Shelf if which == BUTTONS => app.shelf.copy_all(app),
@@ -795,16 +792,7 @@ impl Cards {
             Card::Snippets if which >= BUTTONS => app.snippets.add_copied(app),
             Card::Snippets => app.snippets.remove(which),
             Card::Cursor => self.leave_to(app, Some("https://cursor.com/".into())),
-            Card::Limits if which == 0 => {
-                let linked = app.feeds.limits().and_then(|l| l.1);
-                let result = match linked {
-                    Some(true) => limits::unlink_claude(),
-                    Some(false) => limits::link_claude(),
-                    None => Ok(()),
-                };
-                self.problem.replace(result.err().unwrap_or_default());
-                app.feeds.forget_limits();
-            }
+            Card::Limits => self.limit_action(app, which),
             _ if let Some(service) = Service::of(card) => self.service_action(app, service, which),
             _ => {}
         }
@@ -825,46 +813,122 @@ impl Cards {
             }
             Card::Notes => return app.tiles.save_note(text),
             Card::Convert => *self.amount.borrow_mut() = text.into(),
-            Card::Chat => self.chat.text(app, text),
+            Card::Limits => {
+                let key = text.trim();
+                if key.is_empty() {
+                    return;
+                }
+                match limits::save_key(key) {
+                    Ok(()) => _ = self.leave_limit(app),
+                    Err(e) => _ = self.problem.replace(e),
+                }
+                app.feeds.forget_limit(Ai::DeepSeek);
+                app.tiles.feeds_changed(app);
+            }
             Card::Profiles => app.profiles.add(app, text),
             Card::Scenes => app.scenes.save(app, text),
             Card::Snippets => app.snippets.add(text),
             _ if let Some(service) = Service::of(card) => self.link(app, service, text),
-            _ => self.leave_to(app, shortcuts::asked(card, text)),
+            _ => {}
         }
         self.refresh_only(app, &[card]);
     }
 
-    fn limits(&self, app: &App) -> (CardState, Vec<Line>) {
+    /// Her yapay zekânın limitleri; bilgisi olmayanın tek satırı nedenini söyler.
+    fn limit_rows(&self, app: &App) -> Vec<(Ai, Line)> {
         let now = moment::now();
-        let found = app.feeds.limits();
-        let linked = found.as_ref().and_then(|f| f.1);
-        let lines: Vec<Line> = found
-            .iter()
-            .flat_map(|f| &f.0)
-            .map(|l| Line {
-                value: trf!("%{}", format_args!("{:.0}", l.used * 100.0)).into(),
-                detail: if l.resets > now { trf!("{} sonra sıfırlanır", almanac::duration((l.resets - now) as u64 / 60)) } else { tr("Yeni sıfırlandı").into() }.into(),
-                share: l.used,
-                warn: l.used >= 0.9,
-                ..line("", l.name.as_str())
-            })
-            .collect();
-        let problem = self.problem.borrow();
-        let note = match linked {
-            _ if found.is_none() => tr("Okunuyor…"),
-            _ if !problem.is_empty() => &problem,
-            Some(false) => tr("Claude limitini görmek için Claude Code'un ayar dosyasına tek satır eklenir. Bilgi bu bilgisayardan çıkmaz."),
-            Some(true) if lines.iter().all(|l| !l.title.starts_with("Claude")) => tr("Claude Code'da bir sonraki cevaptan sonra limitin burada görünür."),
-            _ if lines.is_empty() => tr("Bu bilgisayarda Claude Code veya Codex kullanılınca limitleri burada görünür."),
-            _ => "",
+        let Some(found) = app.feeds.limits() else { return vec![] };
+        let mut rows = vec![];
+        for ai in Ai::ALL {
+            let before = rows.len();
+            rows.extend(found.iter().filter(|l| l.ai == ai).map(|l| {
+                let detail = match () {
+                    _ if !l.left.is_empty() => if l.is_low() { tr("Bakiye bitmiş") } else { tr("Kalan API bakiyen") }.into(),
+                    _ if l.resets > now => trf!("{} sonra sıfırlanır", almanac::duration((l.resets - now) as u64 / 60)),
+                    _ => tr("Yeni sıfırlandı").into(),
+                };
+                let share = if l.left.is_empty() { l.used } else { -1.0 };
+                (ai, Line { value: l.text().into(), detail: detail.into(), share, warn: l.is_low(), ..line("", l.name.as_str()) })
+            }));
+            if rows.len() == before {
+                let why = match (ai, app.feeds.claude_link()) {
+                    (Ai::Claude, None) => tr("Claude Code kurulu değil").into(),
+                    (Ai::Claude, Some(false)) => tr("Bağlamak için tıkla").into(),
+                    (Ai::Claude, _) => tr("Terminalde bir şey sorunca gelir, tıkla").into(),
+                    (Ai::ChatGpt, _) => tr("Codex kullanınca görünür").into(),
+                    (Ai::DeepSeek, _) if !app.feeds.has_deepseek() => tr("Bağlamak için tıkla").into(),
+                    _ => app.feeds.limit_problem(ai).unwrap_or(tr("Soruluyor…").into()),
+                };
+                rows.push((ai, Line { detail: why.into(), ..line("", ai.name()) }));
+            }
+        }
+        rows
+    }
+
+    fn limits(&self, app: &App) -> (CardState, Vec<Line>) {
+        let none = CardState { value: -1.0, ..Default::default() };
+        app.feeds.want_limits(&Ai::ALL, FRESH_LIMITS);
+        let Some((ai, sure)) = self.limit_page.get() else {
+            return (CardState { note: tr("Okunuyor…").into(), ..none }, self.limit_rows(app).into_iter().map(|r| r.1).collect());
         };
-        let actions: &[&str] = match linked {
-            Some(false) => &[tr("Claude Code'u bağla")],
-            Some(true) => &[tr("Claude bağlantısını kes")],
-            None => &[],
+        let leave = if sure { tr("Kesilsin mi?") } else { tr("Bağlantıyı kes") };
+        let (note, actions, ask) = match (ai, app.feeds.claude_link()) {
+            (Ai::Claude, None) => (tr("Claude limitini Claude Code verir, o da bu bilgisayarda kurulu değil."), vec![], ""),
+            (Ai::Claude, Some(false)) => (tr("Claude limitini görmek için Claude Code'un ayar dosyasına tek satır eklenir. Bilgi bu bilgisayardan çıkmaz."), vec![tr("Claude Code'u bağla")], ""),
+            (Ai::Claude, _) => (
+                tr("Limiti yalnızca terminaldeki Claude Code yazıyor, masaüstü uygulaması yazmıyor. Terminalde aç, istenirse giriş yap ve bir şey sor; limitin buraya gelir ve orada her cevapta yenilenir."),
+                vec![tr("Terminalde aç"), leave],
+                "",
+            ),
+            (Ai::ChatGpt, _) => (tr("Codex limitini kendi oturum dosyalarına yazar, oradan okunur. Bağlaman gereken bir şey yok."), vec![], ""),
+            (Ai::Gemini, _) => (tr("Limit, Google'ın bu bilgisayardaki Antigravity aracına (agy) sorulur. Gemini uygulamasının ayrı limitini Google dışarıya vermiyor."), vec![], ""),
+            (Ai::DeepSeek, _) if app.feeds.has_deepseek() => (tr("DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir."), vec![leave], ""),
+            (Ai::DeepSeek, _) => (
+                tr("DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir. API anahtarın Windows'un şifreli kasasında durur, yalnızca DeepSeek'e gider."),
+                vec![tr("Sayfasını aç")],
+                "sk-…",
+            ),
         };
-        (CardState { value: -1.0, note: note.into(), actions: words(actions), ..Default::default() }, lines)
+        let problem = Some(self.problem.borrow().clone()).filter(|p| !p.is_empty()).or_else(|| app.feeds.limit_problem(ai)).map(|p| format!("{p}. "));
+        let note = problem.unwrap_or_default() + note;
+        (CardState { mode: 1, title: ai.name().into(), note: note.into(), ask: ask.into(), secret: true, actions: words(&actions), ..none }, vec![])
+    }
+
+    fn limit_action(&self, app: &App, which: usize) {
+        let Some((ai, sure)) = self.limit_page.get() else { return };
+        if which == 9 {
+            self.leave_limit(app);
+            return;
+        }
+        let result = match (ai, app.feeds.claude_link(), which) {
+            (Ai::Claude, Some(false), _) => limits::link_claude(),
+            (Ai::Claude, Some(true), 0) => {
+                app.make_way();
+                match limits::open_claude() {
+                    Ok(()) => return app.island.close(),
+                    Err(e) => Err(e.to_string()),
+                }
+            }
+            (Ai::DeepSeek, ..) if !app.feeds.has_deepseek() => {
+                launch(limits::KEY_PAGE);
+                return app.island.wait(true);
+            }
+            (Ai::Claude, Some(true), _) | (Ai::DeepSeek, ..) if !sure => return self.limit_page.set(Some((ai, true))),
+            (Ai::Claude, Some(true), _) => limits::unlink_claude(),
+            (Ai::DeepSeek, ..) => limits::forget_key(),
+            _ => return,
+        };
+        self.limit_page.set(Some((ai, false)));
+        self.problem.replace(result.err().unwrap_or_default());
+        app.feeds.forget_limit(ai);
+        app.tiles.feeds_changed(app);
+    }
+
+    /// Limitler kartında listeye döner. Zaten oradaysa `false`.
+    pub fn leave_limit(&self, app: &App) -> bool {
+        app.island.wait(false);
+        self.problem.borrow_mut().clear();
+        self.limit_page.take().is_some()
     }
 
     /// Bağlıysa hesabın özeti, değilse sıradaki soru.
@@ -879,7 +943,12 @@ impl Cards {
                 note: tr(step.help).into(),
                 ask: tr(step.hint).into(),
                 secret: step.secret,
-                actions: words(&[tr("Sayfasını aç")]),
+                // Adres sorulurken anahtar sayfasının işi yok; oradan dönen şifreyi yazacak yer arıyordu.
+                actions: match (done, steps.len()) {
+                    (0, 1) => words(&[tr("Sayfasını aç")]),
+                    (0, _) => words(&[]),
+                    _ => words(&[tr("Sayfasını aç"), tr("Baştan başla")]),
+                },
                 mode: 1,
                 ..none
             };
@@ -912,7 +981,12 @@ impl Cards {
     fn service_action(&self, app: &App, service: Service, which: usize) {
         let sure = self.sure.take() == Some(service);
         match (app.feeds.is_linked(service), which) {
-            (false, _) => self.leave_to(app, Some(service.key_page().into())),
+            // Alınan anahtar bu karta yapıştırılacak, kart beklesin.
+            (false, 0) => {
+                launch(service.key_page());
+                app.island.wait(true);
+            }
+            (false, _) => drop(self.answers.borrow_mut().remove(&service)),
             (true, 0) => self.leave_to(app, Some(service.home().into())),
             // Anahtar çoğu serviste bir kez gösterilir, yanlışlıkla silinmesin.
             (true, _) if service != Service::Youtube && !sure => return self.sure.set(Some(service)),
@@ -940,6 +1014,7 @@ impl Cards {
         if let Err(e) = service.save(&answers) {
             tell(app, tr("Hesap bağlanamadı"), e);
         }
+        app.island.wait(false);
         app.feeds.relink(service);
         app.tiles.feeds_changed(app);
     }
@@ -1114,8 +1189,8 @@ pub fn prepare(app: &App, kind: Kind) {
     if kind == Kind::Shelf {
         app.shelf.tidy();
     }
-    if let Some(ai) = chat::ai_of(kind) {
-        app.cards.chat.opened(Some(ai));
+    if kind.info().card == Some(Card::Limits) {
+        app.cards.leave_limit(app);
     }
 }
 

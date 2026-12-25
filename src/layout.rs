@@ -5,8 +5,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::io;
 
-use serde::{Deserialize, Serialize};
+use serde::de::IntoDeserializer;
+use serde::de::value::StringDeserializer;
+use serde::{Deserialize, Deserializer, Serialize};
 
+pub use crate::config::Align;
 pub use crate::widgets::{Card, Kind};
 
 /// Barın kenarındaki boşluk.
@@ -90,6 +93,23 @@ fn drop_repeats<T: Copy + PartialEq>(items: &mut Vec<T>, seen: &mut Vec<T>) {
     });
 }
 
+/// Dosyadaki adın karşılığı; Solis'ten kaldırılmış ya da yanlış yazılmışsa yok.
+fn meaning<'de, T: Deserialize<'de>>(name: String) -> Option<T> {
+    let from: StringDeserializer<serde::de::value::Error> = name.clone().into_deserializer();
+    T::deserialize(from).inspect_err(|_| crate::log(&format!("yerleşimdeki \"{name}\" artık yok, atlandı"))).ok()
+}
+
+/// Bilinmeyen adlar atlanır, yerleşimin geri kalanı durur. İki kez yazılanın ilki geçerli.
+fn known<'de, D: Deserializer<'de>, T: Deserialize<'de> + Copy + PartialEq>(from: D) -> Result<Vec<T>, D::Error> {
+    let mut items = Vec::<String>::deserialize(from)?.into_iter().filter_map(meaning).collect();
+    drop_repeats(&mut items, &mut Vec::new());
+    Ok(items)
+}
+
+fn known_widths<'de, D: Deserializer<'de>>(from: D) -> Result<BTreeMap<Kind, u32>, D::Error> {
+    Ok(BTreeMap::<String, u32>::deserialize(from)?.into_iter().filter_map(|(name, width)| Some((meaning(name)?, width))).collect())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Zone {
     Left,
@@ -99,30 +119,33 @@ pub enum Zone {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Layout {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known")]
     pub left: Vec<Kind>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known")]
     pub center: Vec<Kind>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known")]
     pub right: Vec<Kind>,
     /// Ada panelindeki kartlar, soldan sağa ve yukarıdan aşağı.
-    #[serde(default = "first_cards")]
+    #[serde(default = "first_cards", deserialize_with = "known")]
     pub panel: Vec<Card>,
     /// Hızlı ayarların kutuları.
-    #[serde(default = "first_switches")]
+    #[serde(default = "first_switches", deserialize_with = "known")]
     pub quick: Vec<Switch>,
     /// Kullanıcının seçtiği genişlikler, mantıksal piksel. Yazılmayanlar içeriğine göre.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[serde(default, deserialize_with = "known_widths", skip_serializing_if = "BTreeMap::is_empty")]
     pub widths: BTreeMap<Kind, u32>,
     /// Klasik düzen: grupların kendi zemini olmadığı için aralarında boşluk da olmaz.
     #[serde(skip)]
     pub classic: bool,
+    /// Orta bölgenin yeri; ayar dosyasından gelir.
+    #[serde(skip)]
+    pub align: Align,
 }
 
 impl Default for Layout {
     /// Açık pencereler hazır gelir, geri kalanı kullanıcıya kalmış.
     fn default() -> Self {
-        Self { left: vec![], center: vec![Kind::Apps], right: vec![], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new(), classic: false }
+        Self { left: vec![], center: vec![Kind::Apps], right: vec![], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new(), classic: false, align: Align::Center }
     }
 }
 
@@ -155,8 +178,6 @@ impl Layout {
         for zone in [&mut layout.left, &mut layout.center, &mut layout.right] {
             drop_repeats(zone, &mut seen);
         }
-        drop_repeats(&mut layout.panel, &mut Vec::new());
-        drop_repeats(&mut layout.quick, &mut Vec::new());
         Ok(layout)
     }
 
@@ -240,9 +261,18 @@ impl Layout {
         [&self.left, &self.center, &self.right]
     }
 
-    /// Her widget'ın sol kenarı. Orta bölge ortalanır, yanlara taşacaksa kayar.
-    /// `reserved`: sağ uçta masaüstü düğmesine ayrılan yer.
-    pub fn positions(&self, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> Vec<(Kind, f32)> {
+    /// Bölgenin genişleyen widget'ı hangi yöne büyür? 2: ortada, iki yana birden.
+    pub fn growth(&self, zone: Zone) -> f32 {
+        match (zone, self.align) {
+            (Zone::Left, _) | (Zone::Center, Align::Left) => 1.0,
+            (Zone::Center, Align::Center) => 2.0,
+            (Zone::Right, _) | (Zone::Center, Align::Right) => -1.0,
+        }
+    }
+
+    /// Sol, orta ve sağ bölgenin başı ile eni. Orta bölge `align`a göre ortalanır,
+    /// en başa ya da sağ bölgenin yanına geçer; yanlara taşacaksa kayar.
+    fn spans(&self, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> [(f32, f32); 3] {
         let zone_width = |zone: &[Kind]| match (zone.first(), zone.last()) {
             (Some(first), Some(last)) => {
                 let gaps: f32 = zone.windows(2).map(|pair| self.gap(pair[0], pair[1])).sum();
@@ -250,14 +280,23 @@ impl Layout {
             }
             _ => 0.0,
         };
-        let after_left = EDGE + if self.left.is_empty() { 0.0 } else { zone_width(&self.left) + BETWEEN };
-        let right = total - EDGE - reserved - zone_width(&self.right);
+        let [left_width, center_width, right_width] = self.zones().map(|zone| zone_width(zone));
+        let after = |width: f32| EDGE + if width > 0.0 { width + BETWEEN } else { 0.0 };
+        let right = total - EDGE - reserved - right_width;
         let before_right = if self.right.is_empty() { right } else { right - BETWEEN };
-        let center_width = zone_width(&self.center);
-        let center = ((total - center_width) / 2.0).min(before_right - center_width).max(after_left);
+        let (left, center) = match self.align {
+            Align::Left => (after(center_width), EDGE),
+            Align::Center => (EDGE, ((total - center_width) / 2.0).min(before_right - center_width).max(after(left_width))),
+            Align::Right => (EDGE, (before_right - center_width).max(after(left_width))),
+        };
+        [(left, left_width), (center, center_width), (right, right_width)]
+    }
 
+    /// Her widget'ın sol kenarı.
+    /// `reserved`: sağ uçta masaüstü düğmesine ayrılan yer.
+    pub fn positions(&self, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> Vec<(Kind, f32)> {
         let mut placed = Vec::new();
-        for (zone, start) in [(&self.left, EDGE), (&self.center, center), (&self.right, right)] {
+        for (zone, (start, _)) in self.zones().into_iter().zip(self.spans(total, reserved, &width)) {
             let mut x = start + zone.first().map_or(0.0, |k| self.pad(*k));
             for (i, &kind) in zone.iter().enumerate() {
                 placed.push((kind, x));
@@ -297,12 +336,42 @@ impl Layout {
     pub fn target(&self, kind: Kind, x: f32, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> (Zone, usize) {
         let mut others = self.clone();
         others.remove(kind);
-        let (zone, members) = if x < total / 3.0 {
-            (Zone::Left, &others.left)
-        } else if x < total * 2.0 / 3.0 {
-            (Zone::Center, &others.center)
-        } else {
-            (Zone::Right, &others.right)
+        let [(left, left_width), (center, center_width), (right, _)] = others.spans(total, reserved, &width);
+        let (first, last) = (x < total / 3.0, x >= total * 2.0 / 3.0);
+        let half = |kind: Option<&Kind>| kind.map(|k| self.pad(*k) + width(*k) / 2.0);
+        let zone = match self.align {
+            Align::Center if first => Zone::Left,
+            Align::Center if last => Zone::Right,
+            Align::Center => Zone::Center,
+            // Yan yana duran iki bölgenin sınırı aralarındaki boşluktur. Kenardaki boşsa
+            // yanındaki bölgenin ilk yarım widget'ı, o da boşsa barın üçte biri onundur.
+            // Üçüncü bölgeyle sınır, aradaki açıklığın ortasıdır.
+            Align::Left => {
+                let near = if others.center.is_empty() { half(others.left.first()).map_or(first, |half| x < left + half) } else { x < center + center_width + BETWEEN / 2.0 };
+                let end = (left + left_width).max(center + center_width);
+                if near {
+                    Zone::Center
+                } else if x < (end + right) / 2.0 {
+                    Zone::Left
+                } else {
+                    Zone::Right
+                }
+            }
+            Align::Right => {
+                let near = if others.right.is_empty() { half(others.center.last()).map_or(last, |half| x >= center + center_width - half) } else { x >= right - BETWEEN / 2.0 };
+                if near {
+                    Zone::Right
+                } else if x < (left + left_width + center) / 2.0 {
+                    Zone::Left
+                } else {
+                    Zone::Center
+                }
+            }
+        };
+        let members = match zone {
+            Zone::Left => &others.left,
+            Zone::Center => &others.center,
+            Zone::Right => &others.right,
         };
         let index = others
             .positions(total, reserved, &width)
@@ -405,6 +474,33 @@ mod tests {
         assert_eq!(layout.at(1900.0, 2000.0, 0.0, hundred), None);
     }
 
+    /// Windows 10'daki gibi: uygulamalar en solda, soldaki widget'lar onlardan sonra.
+    #[test]
+    fn the_middle_can_lean_to_either_side() {
+        let starts = |align| Layout { align, ..sample() }.positions(1000.0, 0.0, hundred);
+        assert_eq!(starts(Align::Left), [(Clock, 131.0), (Apps, 13.0), (Ram, 786.0), (Battery, 887.0)]);
+        assert_eq!(starts(Align::Right), [(Clock, 13.0), (Apps, 668.0), (Ram, 786.0), (Battery, 887.0)]);
+        let alone = Layout { align: Align::Right, ..Layout::default() };
+        assert_eq!(alone.positions(1000.0, 10.0, hundred), [(Apps, 877.0)]);
+    }
+
+    #[test]
+    fn drops_follow_a_leaning_middle() {
+        let target = |align, x| Layout { align, ..sample() }.target(Weather, x, 1000.0, 0.0, hundred);
+        assert_eq!([20.0, 110.0, 140.0, 400.0, 700.0].map(|x| target(Align::Left, x)), [(Zone::Center, 0), (Zone::Center, 1), (Zone::Left, 0), (Zone::Left, 1), (Zone::Right, 0)]);
+        assert_eq!([20.0, 300.0, 670.0, 770.0, 900.0].map(|x| target(Align::Right, x)), [(Zone::Left, 0), (Zone::Left, 1), (Zone::Center, 0), (Zone::Center, 1), (Zone::Right, 1)]);
+        // Boş kalan bölgelere yine girilir, dolu komşularının sırası da bozulmaz.
+        let empty = |align, x| Layout { align, center: vec![], ..sample() }.target(Apps, x, 1000.0, 0.0, hundred);
+        assert_eq!([20.0, 90.0].map(|x| empty(Align::Left, x)), [(Zone::Center, 0), (Zone::Left, 1)]);
+        assert_eq!(empty(Align::Right, 700.0), (Zone::Center, 0));
+        let bare = |align, x| Layout { align, center: vec![], ..Layout::default() }.target(Apps, x, 1000.0, 0.0, hundred).0;
+        assert_eq!([100.0, 400.0, 900.0].map(|x| bare(Align::Left, x)), [Zone::Center, Zone::Left, Zone::Right]);
+        assert_eq!([100.0, 600.0, 900.0].map(|x| bare(Align::Right, x)), [Zone::Left, Zone::Center, Zone::Right]);
+        // Uygulamalar barın çoğunu kaplasa da ondan sonraki sol bölgeye bırakılabilir.
+        let wide = |k| if k == Apps { 700.0 } else { 40.0 };
+        assert_eq!(Layout { align: Align::Left, right: vec![], ..sample() }.target(Weather, 760.0, 1000.0, 0.0, wide), (Zone::Left, 1));
+    }
+
     #[test]
     fn wide_center_moves_away_from_the_sides() {
         let width = |k| if k == Apps { 600.0 } else { 100.0 };
@@ -454,6 +550,14 @@ mod tests {
             let layout = Layout::parse(&format!("left = [\"{}\"]", format!("{kind:?}").to_lowercase())).unwrap();
             assert_eq!(layout.left, [*kind]);
         }
+    }
+
+    #[test]
+    fn widgets_that_no_longer_exist_are_skipped() {
+        let old = "left = [\"whatsapp\", \"clock\", \"instagram\"]\npanel = [\"x\", \"chat\", \"limits\", \"todos\"]\nquick = [\"yok\", \"dark\"]\n[widths]\ngoogle = 90\nclock = 96";
+        let layout = Layout::parse(old).unwrap();
+        assert_eq!((layout.left, layout.panel, layout.quick), (vec![Clock], vec![Card::Limits, Card::Todos], vec![Switch::Dark]));
+        assert_eq!(layout.widths, BTreeMap::from([(Clock, 96)]));
     }
 
     #[test]

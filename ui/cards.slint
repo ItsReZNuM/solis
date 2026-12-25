@@ -3,7 +3,7 @@ import { SkyIcon } from "sky.slint";
 import { Data, TodoItem, DayCell, ForecastDay, PlaceItem, CardState, Line, Setting } from "data.slint";
 
 export enum CardKind { clock, world, calendar, sun, moon, year, hourly, weather, air, todos, timer, pomodoro, habits, notes, water, system, processes, disks, network, devices, markets, asset, convert, news, favorites, recent, music, alarm, workend, break, counter, stopwatch, agenda,
-    chat, limits, cursor, gmail, events, github, linear, stripe, shopify, youtube, instagram, tiktok, whatsapp, x, google, profiles, scenes, shelf, snippets }
+    limits, cursor, gmail, events, github, linear, stripe, shopify, youtube, profiles, scenes, shelf, snippets }
 
 export global PanelData {
     in property <string> weather-city;
@@ -591,8 +591,9 @@ component ServiceCard inherits StateCard {
         height: 24px;
         spacing: 8px;
         VerticalLayout { alignment: center; Mark { glyph: root.glyph; size: 16px; tint: root.tint; } }
-        Title { horizontal-stretch: 1; text: root.name; overflow: elide; }
+        Title { horizontal-stretch: 1; text: root.kind-notes && root.asking ? root.state.title : root.name; overflow: elide; }
         if root.state.sub != "": Text { text: root.state.sub; color: root.tint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
+        if root.kind-notes && root.asking: IconButton { size: 24px; glyph: "\u{E72B}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 9); } }
     }
     if root.state.big != "": Big { text: root.state.big; font-size: root.state.big.character-count > 14 ? 18px : 22px; overflow: elide; }
     if root.asking: VerticalLayout {
@@ -639,13 +640,28 @@ component ServiceCard inherits StateCard {
     }
     if root.state.note != "" && root.state.lines.length > 0 && root.kind-notes: Soft { text: root.state.note; wrap: word-wrap; }
     in property <bool> kind-notes;
-    if root.state.ask != "": entry := Field {
-        accent: root.tint;
-        placeholder: root.state.ask;
-        input-type: root.state.secret ? InputType.password : InputType.text;
-        wants-keyboard => { PanelData.wants-keyboard(); }
-        escaped => { PanelData.escaped(); }
-        accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
+    if root.state.ask != "": HorizontalLayout {
+        spacing: 6px;
+        entry := Field {
+            horizontal-stretch: 1;
+            accent: root.tint;
+            placeholder: root.state.ask;
+            input-type: root.state.secret ? InputType.password : InputType.text;
+            wants-keyboard => { PanelData.wants-keyboard(); }
+            escaped => { PanelData.escaped(); }
+            accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
+        }
+        // Enter'ı bilmeyen de ilerleyebilsin.
+        IconButton {
+            size: 34px;
+            filled: true;
+            accent: root.tint;
+            on-accent: root.on-tint;
+            enabled: entry.text != "";
+            glyph: root.state.secret ? "\u{E73E}" : "\u{E72A}";
+            label: root.state.secret ? @tr("Bağla") : @tr("Devam");
+            clicked => { PanelData.card-text(root.index, entry.text); entry.text = ""; }
+        }
     }
     if root.state.actions.length > 0: HorizontalLayout {
         spacing: 6px;
@@ -658,145 +674,6 @@ component ServiceCard inherits StateCard {
             clicked => { PanelData.card-action(root.index, i); }
         }
     }
-}
-
-// Yapay zekâya hızlı soru: kopyalanan yazı, tek dokunuşluk işler ve soru alanı.
-component ChatCard inherits StateCard {
-    property <color> own: Theme.tint(root.state.value);
-    property <color> on-own: Theme.on-tint(root.state.value);
-    property <bool> asked: root.state.mode == 1;
-    HorizontalLayout {
-        height: 28px;
-        spacing: 4px;
-        for ai[i] in root.state.settings: Rectangle {
-            width: ai.on ? face.preferred-width : 30px;
-            border-radius: 10px;
-            background: ai.on ? root.own.with-alpha(18%) : pick.has-hover ? Theme.hover : transparent;
-            face := HorizontalLayout {
-                padding-left: 7px;
-                padding-right: ai.on ? 11px : 7px;
-                spacing: 7px;
-                VerticalLayout { alignment: center; Mark { glyph: ai.name; size: 16px; tint: ai.on ? root.own : Theme.muted; } }
-                if ai.on: Title { text: ai.value; font-size: 13px; }
-            }
-            pick := TouchArea { clicked => { PanelData.card-action(root.index, 20 + i); } }
-        }
-        Rectangle { horizontal-stretch: 1; }
-        if root.state.sub != "": Rectangle {
-            width: min(model.preferred-width, 190px);
-            border-radius: 10px;
-            background: choose.has-hover || root.state.mode == 2 ? Theme.hover : transparent;
-            model := HorizontalLayout {
-                padding-left: 9px;
-                padding-right: 9px;
-                spacing: 6px;
-                Text { text: root.state.sub; color: Theme.muted; font-size: 11px; vertical-alignment: center; overflow: elide; }
-                Icon { text: root.state.mode == 2 ? "\u{E70E}" : "\u{E70D}"; font-size: 8px; color: Theme.muted; }
-            }
-            choose := TouchArea { clicked => { PanelData.card-action(root.index, 10); } }
-        }
-        IconButton { size: 28px; glyph-size: 14px; glyph: root.state.mode == 3 ? "\u{E711}" : "\u{E8D7}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 11); } }
-    }
-    // Kopyalanan yazı.
-    if root.state.mode == 0: Rectangle {
-        vertical-stretch: 1;
-        border-radius: 13px;
-        background: Theme.pill;
-        clip: true;
-        if root.state.note == "": VerticalLayout {
-            alignment: center;
-            spacing: 8px;
-            padding: 16px;
-            Icon { text: "\u{E8C8}"; font-size: 20px; color: root.own; }
-            Soft { text: @tr("Bir yazı kopyalayıp burayı açarsan özetletebilir, çevirtebilirsin. Sen bir iş seçmeden yazı hiçbir yere gönderilmez."); font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
-        }
-        if root.state.note != "": VerticalLayout {
-            padding: 12px;
-            spacing: 4px;
-            Text { text: @tr("Kopyaladığın yazı"); color: root.own; font-size: 11px; font-weight: 600; }
-            Text { vertical-stretch: 1; text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; overflow: elide; }
-        }
-    }
-    if root.state.mode == 0 && root.state.actions.length > 0: HorizontalLayout {
-        spacing: 6px;
-        for job[i] in root.state.actions: Chip { horizontal-stretch: 1; min-width: 0px; text: job; clicked => { PanelData.card-action(root.index, i); } }
-    }
-    // Soru ve cevap.
-    if root.asked: Rectangle {
-        vertical-stretch: 1;
-        clip: true;
-        Trail { x: parent.width - 3px; view: talk.height; full: talk.content-height; at: talk.content-y; }
-        talk := Flickable {
-            property <string> shown: root.state.note;
-            changed shown => { talk.content-y = 0px; }
-            interactive: false;
-            content-height: max(self.height, words.preferred-height);
-            words := VerticalLayout {
-                alignment: start;
-                spacing: 8px;
-                Rectangle {
-                    border-radius: 11px;
-                    background: root.own.with-alpha(16%);
-                    height: min(question.preferred-height, 50px);
-                    question := VerticalLayout {
-                        padding: 9px;
-                        padding-left: 12px;
-                        padding-right: 12px;
-                        Text { text: root.state.big; color: Theme.text; font-size: 12px; font-weight: 600; wrap: word-wrap; overflow: elide; }
-                    }
-                }
-                Text { text: root.state.note; color: root.state.warn ? Theme.muted : Theme.text; font-size: 13px; wrap: word-wrap; }
-            }
-        }
-    }
-    if root.asked: HorizontalLayout {
-        spacing: 6px;
-        alignment: start;
-        for action[i] in root.state.actions: Chip { text: action; enabled: !root.state.warn || i > 0; clicked => { PanelData.card-action(root.index, i); } }
-    }
-    // Modeller.
-    if root.state.mode == 2: Lines {
-        vertical-stretch: 1;
-        card: root.index;
-        lines: root.state.lines;
-        tint: root.own;
-        if root.state.lines.length == 0: Text { width: 100%; text: root.state.note; color: Theme.muted; font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
-    }
-    // Anahtar.
-    if root.state.mode == 3: VerticalLayout {
-        vertical-stretch: 1;
-        alignment: center;
-        spacing: 12px;
-        Text { text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; }
-        if root.state.big != "": Text { text: root.state.big; color: Theme.warning; font-size: 12px; wrap: word-wrap; }
-        HorizontalLayout {
-            spacing: 6px;
-            alignment: start;
-            for action[i] in root.state.actions: Chip { text: action; clicked => { PanelData.card-action(root.index, i); } }
-        }
-    }
-    if root.state.mode != 2: HorizontalLayout {
-        spacing: 6px;
-        entry := Field {
-            horizontal-stretch: 1;
-            accent: root.own;
-            placeholder: root.state.ask;
-            input-type: root.state.secret ? InputType.password : InputType.text;
-            wants-keyboard => { PanelData.wants-keyboard(); }
-            escaped => { PanelData.escaped(); }
-            accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
-        }
-        IconButton {
-            size: 34px;
-            filled: true;
-            accent: root.own;
-            on-accent: root.on-own;
-            enabled: !root.state.warn && entry.text != "";
-            glyph: root.state.secret ? "\u{E73E}" : "\u{E74A}";
-            clicked => { PanelData.card-text(root.index, entry.text); entry.text = ""; }
-        }
-    }
-    if root.state.fill != "": Soft { text: root.state.fill; font-size: 10px; horizontal-alignment: center; }
 }
 
 component ClockCard inherits StateCard {
@@ -1376,8 +1253,7 @@ export component CardBody inherits Rectangle {
     in property <string> glyph;
     property <bool> serves: root.kind == CardKind.limits || root.kind == CardKind.cursor || root.kind == CardKind.gmail || root.kind == CardKind.events
         || root.kind == CardKind.github || root.kind == CardKind.linear || root.kind == CardKind.stripe || root.kind == CardKind.shopify
-        || root.kind == CardKind.youtube || root.kind == CardKind.instagram || root.kind == CardKind.tiktok || root.kind == CardKind.whatsapp
-        || root.kind == CardKind.x || root.kind == CardKind.google;
+        || root.kind == CardKind.youtube;
     if root.kind == CardKind.clock: ClockCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.sun: SunCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.moon: MoonCard { index: root.index; hue: root.hue; name: root.name; }
@@ -1398,7 +1274,6 @@ export component CardBody inherits Rectangle {
         || root.kind == CardKind.markets || root.kind == CardKind.favorites || root.kind == CardKind.recent: ListCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.news: ListCard { index: root.index; hue: root.hue; name: root.name; wrap: true; browse: true; }
     if root.kind == CardKind.agenda: AgendaCard { index: root.index; hue: root.hue; name: root.name; }
-    if root.kind == CardKind.chat: ChatCard { index: root.index; hue: root.hue; name: root.name; }
     if root.serves: ServiceCard { index: root.index; hue: root.hue; name: root.name; glyph: root.glyph; kind-notes: root.kind == CardKind.limits; }
     if root.kind == CardKind.calendar: CalendarCard { hue: root.hue; }
     if root.kind == CardKind.weather: WeatherCard { hue: root.hue; }

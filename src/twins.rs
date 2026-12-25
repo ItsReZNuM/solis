@@ -146,6 +146,7 @@ impl Twins {
                 app.board.set_faces(self.faces());
                 app.apply_colors();
                 self.show();
+                app.sync_sleep();
             }
             Err(e) => crate::log(&format!("öteki ekrandaki bar açılamadı: {e}")),
         }
@@ -183,6 +184,7 @@ impl Twins {
         match event {
             Event::Moved => {
                 self.show();
+                app.sync_sleep();
                 if self.seat.borrow().as_ref().is_some_and(|t| t.name == name) {
                     app.close_popups();
                 }
@@ -230,7 +232,7 @@ impl Twin {
             crate::island::connect_hover(&data);
             ui.set_desktop_width(app.ui.get_desktop_width());
         });
-        let face = Face::new(&ui, || _ = with_app(|app| app.board.refresh()));
+        let face = Face::new(&ui, crate::board::refresh_soon);
         Ok(Self { name: name.to_owned(), ui, bar, face })
     }
 }

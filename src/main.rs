@@ -4,7 +4,6 @@ use crate::lang::tr;
 // `trf!` ötekilerden önce tanımlanmalı.
 #[macro_use]
 mod lang;
-mod ai;
 mod almanac;
 mod appbar;
 mod appearance;
@@ -19,7 +18,6 @@ mod calendar;
 mod cards;
 mod catalog;
 mod capture;
-mod chat;
 mod clips;
 mod clipboard;
 mod config;
@@ -59,11 +57,13 @@ mod network;
 mod news;
 mod notice;
 mod palette;
+mod pins;
 mod popup;
 mod preview;
 mod privilege;
 mod profiles;
 mod quick;
+mod projects;
 mod recent;
 mod registry;
 mod scenes;
@@ -72,7 +72,6 @@ mod search;
 mod services;
 mod shelf;
 mod shot;
-mod shortcuts;
 mod snippets;
 mod store;
 mod studio;
@@ -333,7 +332,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     popup::prepare(tooltip_hwnd, true);
     let preview = PreviewBox::new().await?;
     let lens = LensBox::new().await?;
-    let clips = ClipsBox::new().await?;
+    let clips = ClipsBox::new(&dir).await?;
     let capture = CaptureBox::new().await?;
     let studio = StudioBox::new().await?;
 
@@ -342,7 +341,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     data.set_apps(apps.model());
     connect(&data);
 
-    let board = Board::new(&ui, &dir, config.surface.is_classic());
+    let board = Board::new(&ui, &dir, &config);
     studio.ui.set_items(board.palette());
     let island = Island::new(&ui, &dir).await?;
     island.panel().set_cards(board.cards());
@@ -502,7 +501,7 @@ impl App {
         if let Some(config) = config.filter(|config| *config != self.bar.config()) {
             let start = self.bar.config().start_with_windows != config.start_with_windows;
             // Dosyada elle yapılan değişiklik de geri alınabilsin, geri alırken ezilmesin.
-            self.board.set_classic(config.surface.is_classic());
+            self.board.dress(&config);
             self.studio.config_changed(config, self.board.layout());
             show_edge(&self.ui, config.edge);
             self.bar.apply(config);
@@ -563,7 +562,9 @@ impl App {
     fn sync_keys(&self) {
         let config = self.bar.config();
         keys::configure(config.replace_start, config.replace_alt_tab, config.replace_clipboard);
-        if !config.replace_clipboard {
+        if config.replace_clipboard {
+            self.clips.recall();
+        } else {
             self.clips.forget();
         }
         self.watch_clipboard();
@@ -952,13 +953,25 @@ impl App {
         if self.bar.is_hidden() { self.ui.hide() } else { self.ui.show() }
     }
 
+    /// Barların hiçbirini kimse göremiyor. Bir ekranda oyun açıkken ötekindeki
+    /// bar yaşamaya devam eder.
+    fn is_asleep(&self) -> bool {
+        let mut seen = false;
+        self.twins.each(|twin| seen |= !twin.bar.is_hidden());
+        self.bar.is_away() || self.bar.is_asleep() && !seen
+    }
+
     /// Kimse görmüyorken barda hiçbir şey kıpırdamasın.
     fn sync_sleep(&self) {
-        let asleep = self.bar.is_asleep();
-        if Data::get(&self.ui).get_asleep() == asleep {
+        let away = self.bar.is_away();
+        Data::get(&self.ui).set_asleep(self.bar.is_asleep());
+        self.twins.each(|twin| Data::get(&twin.ui).set_asleep(away || twin.bar.is_hidden()));
+        let (asleep, panel, quick) = (self.is_asleep(), Data::get(self.island.panel()), self.quick.data());
+        if panel.get_asleep() == asleep {
             return;
         }
-        self.each_data(|data| data.set_asleep(asleep));
+        panel.set_asleep(asleep);
+        quick.set_asleep(asleep);
         if !asleep {
             // Uykuda atlanan işler bir kez yapılır.
             self.tiles.minute(self);
@@ -1071,7 +1084,7 @@ fn change_config(app: &App, change: impl FnOnce(&mut Config)) {
     if let Err(e) = config.save(path) {
         log(&format!("ayar kaydedilemedi: {e}"));
     }
-    app.board.set_classic(config.surface.is_classic());
+    app.board.dress(&config);
     app.studio.config_changed(config, app.board.layout());
 }
 

@@ -49,10 +49,16 @@ fn tokens(text: &str) -> Option<Vec<Token>> {
     Some(tokens)
 }
 
+fn english_number(text: &str) -> Option<f64> {
+    // "1,250" bin iki yüz elli; "12,5" ise Avrupa'da yazılan ondalıktır.
+    let decimal = !text.contains('.') && text.split_once(',').is_some_and(|(whole, part)| !part.contains(',') && (part.len() != 3 || whole == "0"));
+    text.replace(',', if decimal { "." } else { "" }).parse().ok()
+}
+
 /// Türkçe yazım: ondalık virgül, binlik nokta. "1250.5" gibi noktalı ondalık da okunur.
 pub fn number(text: &str) -> Option<f64> {
     if crate::lang::english() {
-        return text.replace(',', "").parse().ok();
+        return english_number(text);
     }
     if text.contains(',') {
         return text.replace('.', "").replacen(',', ".", 1).parse().ok();
@@ -179,6 +185,11 @@ mod tests {
 
     fn eq(text: &str, value: &str) {
         assert_eq!(evaluate(text).as_deref(), Some(value), "{text}");
+    }
+
+    #[test]
+    fn english_commas_are_read_by_their_place() {
+        assert_eq!(["1,250", "12,5", "0,125", "1,250.5", "1,000,000"].map(|t| english_number(t).unwrap()), [1250.0, 12.5, 0.125, 1250.5, 1e6]);
     }
 
     #[test]

@@ -25,7 +25,12 @@ export component Bar inherits Window {
     property <length> depth: (root.upright ? root.width : root.height) - 8px;
     in property <bool> editing: false;
     in property <bool> empty: false;
+    // Uygulamalar ortada: bölgeler barı üçe böler.
+    in property <bool> thirds: true;
+    // Barda duranlar.
     in property <[WidgetItem]> widgets;
+    // Bardakiler ve konabilecekler, `index` sırasıyla.
+    in property <[WidgetItem]> all-widgets;
     in property <[PillItem]> pills;
     // En sağdaki masaüstü düğmesi, 0 ise yok.
     in property <length> desktop-width: 0px;
@@ -108,7 +113,7 @@ export component Bar inherits Window {
     }
 
     // Düzenlerken sol, orta ve sağ bölgenin sınırları.
-    if root.editing: Rectangle {
+    if root.editing && root.thirds: Rectangle {
         for i in [1, 2]: Rectangle {
             x: root.upright ? 10px : parent.width * i / 3;
             y: root.upright ? parent.height * i / 3 : 10px;
@@ -137,24 +142,24 @@ export component Bar inherits Window {
         animate x, y { duration: 260ms; easing: Motion.soft; }
     }
 
-    for item[i] in root.widgets: WidgetHost {
+    for item in root.widgets: WidgetHost {
         item: item;
-        index: i;
+        index: item.index;
         depth: root.depth;
         editing: root.editing;
-        width-changed(w) => { root.widget-width(i, w); }
-        drag-started => { root.drag-started(i); }
+        width-changed(w) => { root.widget-width(item.index, w); }
+        drag-started => { root.drag-started(item.index); }
         drag-moved => { root.drag-moved(); }
         drag-ended => { root.drag-ended(); }
-        removed => { root.removed(i); }
-        resize-started => { root.resize-started(i); }
+        removed => { root.removed(item.index); }
+        resize-started => { root.resize-started(item.index); }
         resize-moved => { root.resize-moved(); }
         resize-ended => { root.resize-ended(); }
-        resize-reset => { root.resize-reset(i); }
+        resize-reset => { root.resize-reset(item.index); }
     }
 
     if root.dragged >= 0: WidgetHost {
-        item: root.widgets[root.dragged];
+        item: root.all-widgets[root.dragged];
         index: root.dragged;
         depth: root.depth;
         editing: true;

@@ -1,26 +1,98 @@
 //! Yapay zekâ kullanım limitleri. Codex kendi oturum dosyalarına, Claude Code
-//! ise durum satırına yazar; ikisi de yalnızca bu bilgisayarda okunur ve
-//! hiçbir yere gönderilmez.
+//! ise durum satırına yazar; ikisi de bu bilgisayarda okunur. Gemini'ninki
+//! Google'ın kendi aracı `agy`ye, DeepSeek'in bakiyesi kendi sunucusuna sorulur.
 
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
+use std::os::windows::io::AsRawHandle;
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
+use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
+use windows::Win32::System::Threading::{CREATE_NEW_CONSOLE, CREATE_NO_WINDOW, WaitForSingleObject};
 
+use crate::finance::number;
+use crate::http::Call;
 use crate::lang::tr;
-use crate::{config, moment};
+use crate::widgets::Kind;
+use crate::{config, moment, vault};
 
 /// Claude Code'un durum satırı olarak çalıştırdığı komutun bayrağı.
 const FLAG: &str = "--claude-limits";
 
+/// `agy` en çok bu kadar beklenir, milisaniye.
+const PATIENCE: u32 = 30_000;
+/// DeepSeek anahtarının kasadaki adı.
+const KEY: &str = "deepseek";
+/// DeepSeek anahtarının alındığı sayfa.
+pub const KEY_PAGE: &str = "https://platform.deepseek.com/api_keys";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Ai {
+    Claude,
+    ChatGpt,
+    Gemini,
+    DeepSeek,
+}
+
+impl Ai {
+    pub const ALL: [Ai; 4] = [Ai::Claude, Ai::ChatGpt, Ai::Gemini, Ai::DeepSeek];
+
+    pub fn name(self) -> &'static str {
+        ["Claude", "ChatGPT", "Gemini", "DeepSeek"][self as usize]
+    }
+
+    /// Yalnızca bunu gösteren widget.
+    pub fn kind(self) -> Kind {
+        [Kind::Claude, Kind::ChatGpt, Kind::Gemini, Kind::DeepSeek][self as usize]
+    }
+
+    /// Diskte durmayıp sorulanlar.
+    pub fn is_remote(self) -> bool {
+        matches!(self, Ai::Gemini | Ai::DeepSeek)
+    }
+
+    /// Uzaktakinin limitleri. Bekletir, ayrı iş parçacığından çağrılmalı.
+    pub fn ask(self) -> Result<Vec<Limit>, String> {
+        match self {
+            Ai::Gemini => ask_gemini(),
+            Ai::DeepSeek => ask_deepseek(),
+            _ => Ok(vec![]),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Limit {
+    pub ai: Ai,
     pub name: String,
     /// 0 ile 1 arası.
     pub used: f32,
     /// Sıfırlanacağı an, 1970'ten beri saniye.
     pub resets: i64,
+    /// Yüzde yerine kalan para, limiti olmayan DeepSeek'te.
+    pub left: String,
+}
+
+impl Limit {
+    /// Süresi dolan pencere sıfırlanmıştır, eski oranı gösterilmez.
+    pub fn at(mut self, now: i64) -> Self {
+        if self.resets > 0 && self.resets <= now {
+            self.used = 0.0;
+        }
+        self
+    }
+
+    pub fn is_low(&self) -> bool {
+        self.used >= 0.9
+    }
+
+    /// "%42" ya da kalan para.
+    pub fn text(&self) -> String {
+        if self.left.is_empty() { trf!("%{}", format_args!("{:.0}", self.used * 100.0)) } else { self.left.clone() }
+    }
 }
 
 fn file() -> Option<PathBuf> {
@@ -51,7 +123,7 @@ pub fn run_if_requested() -> bool {
             let _ = config::write(&file, &kept);
         }
     }
-    let short: Vec<String> = claude(limits, 0).iter().map(|l| format!("{} %{:.0}", l.name.trim_start_matches("Claude, "), l.used * 100.0)).collect();
+    let short: Vec<String> = claude(limits).iter().map(|l| format!("{} %{:.0}", l.name.trim_start_matches("Claude, "), l.used * 100.0)).collect();
     let _ = write!(std::io::stdout(), "{}", if short.is_empty() { word(&body["model"]["display_name"]) } else { short.join(" · ") });
     true
 }
@@ -60,18 +132,15 @@ fn word(value: &Value) -> String {
     value.as_str().unwrap_or_default().into()
 }
 
-/// Süresi dolan pencere sıfırlanmıştır, eski oranı gösterilmez.
-fn limit(name: String, window: &Value, percent: &str, now: i64) -> Option<Limit> {
-    let used = window[percent].as_f64()? as f32 / 100.0;
-    let resets = window["resets_at"].as_i64().unwrap_or(0);
-    Some(Limit { name, used: if resets > 0 && resets <= now { 0.0 } else { used }, resets })
+fn limit(ai: Ai, name: String, window: &Value, percent: &str) -> Option<Limit> {
+    Some(Limit { ai, name, used: window[percent].as_f64()? as f32 / 100.0, resets: window["resets_at"].as_i64().unwrap_or(0), left: String::new() })
 }
 
-fn claude(limits: &Value, now: i64) -> Vec<Limit> {
-    [("five_hour", tr("Claude, 5 saat")), ("seven_day", tr("Claude, hafta"))].iter().filter_map(|(key, name)| limit((*name).into(), &limits[*key], "used_percentage", now)).collect()
+fn claude(limits: &Value) -> Vec<Limit> {
+    [("five_hour", tr("Claude, 5 saat")), ("seven_day", tr("Claude, hafta"))].iter().filter_map(|(key, name)| limit(Ai::Claude, (*name).into(), &limits[*key], "used_percentage")).collect()
 }
 
-fn codex(line: &str, now: i64) -> Option<Vec<Limit>> {
+fn codex(line: &str) -> Option<Vec<Limit>> {
     let value: Value = serde_json::from_str(line).ok()?;
     let limits = &value["payload"]["rate_limits"];
     if value["payload"]["type"] != "token_count" || !limits.is_object() {
@@ -86,7 +155,7 @@ fn codex(line: &str, now: i64) -> Option<Vec<Limit>> {
                 10_080 => tr("ChatGPT, hafta").into(),
                 m => trf!("ChatGPT, {} gün", (m as f64 / 1440.0).round()),
             };
-            limit(name, window, "used_percent", now)
+            limit(Ai::ChatGpt, name, window, "used_percent")
         })
         .collect();
     Some(found)
@@ -115,16 +184,110 @@ fn tail(path: &Path) -> Option<String> {
 
 /// Diskten okur, ayrı iş parçacığından çağrılmalı.
 pub fn read() -> Vec<Limit> {
-    let now = moment::now();
     let mut found = file()
         .and_then(|f| fs::read_to_string(f).ok())
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .map(|v| claude(&v, now))
+        .map(|v| claude(&v))
         .unwrap_or_default();
     if let Some(root) = home(".codex\\sessions") {
-        found.extend(sessions(&root).iter().filter_map(|f| tail(f)?.lines().rev().find_map(|l| codex(l, now))).next().unwrap_or_default());
+        found.extend(sessions(&root).iter().filter_map(|f| tail(f)?.lines().rev().find_map(codex)).next().unwrap_or_default());
     }
     found
+}
+
+/// `agy usage --json` hesabın limitlerini yazar; soruyu Google'a o sorar, girişi de ondadır.
+fn ask_gemini() -> Result<Vec<Limit>, String> {
+    let mut child = Command::new("agy")
+        .args(["usage", "--json"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .spawn()
+        .map_err(|_| tr("Antigravity (agy) kurulu değil"))?;
+    let out = child.stdout.take();
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut text = String::new();
+        out.map(|o| o.take(1 << 20).read_to_string(&mut text));
+        let _ = send.send(text);
+    });
+    let ended = unsafe { WaitForSingleObject(HANDLE(child.as_raw_handle()), PATIENCE) } == WAIT_OBJECT_0;
+    if !ended {
+        let _ = child.kill();
+    }
+    let well = child.wait().is_ok_and(|status| status.success());
+    // Aracın geride bıraktığı bir süreç çıktıyı açık tutarsa da beklemeyiz.
+    let text = receive.recv_timeout(std::time::Duration::from_secs(2)).ok().filter(|_| ended && well).ok_or(tr("Antigravity cevap vermedi"))?;
+    let found = gemini(&serde_json::from_str(&text).unwrap_or_default());
+    if found.is_empty() { Err(tr("Antigravity'ye giriş yap (agy login)").into()) } else { Ok(found) }
+}
+
+fn gemini(body: &Value) -> Vec<Limit> {
+    let groups = body["command"]["data"]["groups"].as_array().into_iter().flatten();
+    // Antigravity başka modelleri de sunabiliyor, onların limiti ayrı.
+    let buckets = groups.filter(|g| g["name"].as_str().is_some_and(|n| n.contains("Gemini"))).flat_map(|g| g["buckets"].as_array().into_iter().flatten());
+    let mut found: Vec<Limit> = buckets
+        .filter_map(|b| {
+            let name = match b["window"].as_str()? {
+                "5h" => tr("Gemini, 5 saat"),
+                "weekly" => tr("Gemini, hafta"),
+                _ => return None,
+            };
+            let used = 1.0 - b["remaining_fraction"].as_f64()?.clamp(0.0, 1.0) as f32;
+            let resets = b["reset_time"].as_str().and_then(moment::parse).unwrap_or(0);
+            Some(Limit { ai: Ai::Gemini, name: name.into(), used, resets, left: String::new() })
+        })
+        .collect();
+    found.sort_by_key(|l| l.resets);
+    found
+}
+
+pub fn has_key() -> bool {
+    vault::load(KEY).is_some()
+}
+
+pub fn save_key(key: &str) -> Result<(), String> {
+    vault::save(KEY, key)
+}
+
+pub fn forget_key() -> Result<(), String> {
+    vault::forget(KEY).map_err(|e| e.message())
+}
+
+fn ask_deepseek() -> Result<Vec<Limit>, String> {
+    let bearer = format!("Bearer {}", vault::load(KEY).ok_or(tr("Bağlı değil"))?);
+    let (status, text) = Call { host: "api.deepseek.com", path: "/user/balance", headers: &[("Authorization", &bearer)], ..Default::default() }.send()?;
+    match status {
+        200 => deepseek(&serde_json::from_str(&text).unwrap_or_default()).ok_or(tr("Anlaşılmayan bir cevap geldi").into()),
+        401 | 403 => Err(tr("Anahtar kabul edilmedi").into()),
+        _ => Err(trf!("Servis {} döndürdü", status)),
+    }
+}
+
+/// Yetmeyen bakiye dolmuş limit sayılır, uyarı rengini alır.
+fn deepseek(body: &Value) -> Option<Vec<Limit>> {
+    let enough = body["is_available"].as_bool()?;
+    let wallets = body["balance_infos"].as_array()?.iter().filter_map(|w| {
+        let total = number(w["total_balance"].as_str()?.parse().ok()?, 2);
+        Some(match w["currency"].as_str()? {
+            "USD" => format!("${total}"),
+            "CNY" => format!("¥{total}"),
+            other => format!("{total} {other}"),
+        })
+    });
+    let left = wallets.collect::<Vec<_>>().join(" · ");
+    (!left.is_empty()).then(|| vec![Limit { ai: Ai::DeepSeek, name: tr("DeepSeek, bakiye").into(), used: if enough { 0.0 } else { 1.0 }, resets: 0, left }])
+}
+
+/// Claude Code'u kendi terminal penceresinde açar.
+pub fn open_claude() -> std::io::Result<()> {
+    let exe = home(".local\\bin\\claude.exe").filter(|p| p.exists()).map_or("claude".into(), |p| p.to_string_lossy().into_owned());
+    let mut terminal = Command::new("cmd.exe");
+    if let Some(home) = home("") {
+        terminal.current_dir(home);
+    }
+    terminal.raw_arg(format!("/d /s /k \"\"{exe}\"\"")).creation_flags(CREATE_NEW_CONSOLE.0).spawn().map(drop)
 }
 
 fn settings() -> Option<PathBuf> {
@@ -256,13 +419,29 @@ mod tests {
 
     #[test]
     fn limits_are_read_from_both_tools() {
-        let all = claude(&json!({"five_hour": {"used_percentage": 42.4, "resets_at": 200}, "seven_day": {"used_percentage": 80, "resets_at": 50}}), 100);
+        let all = claude(&json!({"five_hour": {"used_percentage": 42.4, "resets_at": 200}, "seven_day": {"used_percentage": 80, "resets_at": 50}}));
+        let all: Vec<Limit> = all.into_iter().map(|l| l.at(100)).collect();
         assert_eq!((all[0].name.as_str(), all[1].used), ("Claude, 5 saat", 0.0));
         assert!((all[0].used - 0.424).abs() < 1e-5);
         let line = r#"{"payload":{"type":"token_count","rate_limits":{"primary":{"used_percent":12.0,"window_minutes":300,"resets_at":900},"secondary":{"used_percent":5,"window_minutes":10080,"resets_at":900}}}}"#;
-        let all = codex(line, 100).unwrap();
+        let all = codex(line).unwrap();
         assert_eq!((all[0].name.as_str(), all[1].name.as_str(), all[0].used), ("ChatGPT, 5 saat", "ChatGPT, hafta", 0.12));
-        assert_eq!(codex("{}", 0), None);
+        assert_eq!(codex("{}"), None);
+    }
+
+    #[test]
+    fn gemini_and_deepseek_answers_are_read() {
+        let bucket = |window, left, reset| json!({"window": window, "remaining_fraction": left, "reset_time": reset});
+        let body = json!({"command": {"data": {"groups": [
+            {"name": "Gemini Models", "buckets": [bucket("weekly", 0.75, "1970-01-08T00:00:00Z"), bucket("5h", 0.5, "1970-01-01T05:00:00Z"), json!({"window": "daily"})]},
+            {"name": "Other Models", "buckets": [bucket("5h", 0.0, "1970-01-01T05:00:00Z")]}]}}});
+        let all = gemini(&body);
+        assert_eq!(all.iter().map(|l| (l.name.as_str(), l.used, l.resets)).collect::<Vec<_>>(), [("Gemini, 5 saat", 0.5, 18_000), ("Gemini, hafta", 0.25, 604_800)]);
+        assert!(gemini(&json!({"status": "ERROR"})).is_empty());
+        let body = json!({"is_available": false, "balance_infos": [{"currency": "USD", "total_balance": "1110.5"}, {"currency": "CNY", "total_balance": "2.00"}]});
+        let all = deepseek(&body).unwrap();
+        assert_eq!((all[0].text().as_str(), all[0].is_low()), ("$1.110,50 · ¥2,00", true));
+        assert_eq!(deepseek(&json!({"error": {}})), None);
     }
 
     #[test]

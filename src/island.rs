@@ -37,6 +37,7 @@ const FADE: Duration = Duration::from_millis(270);
 const SECOND: Duration = Duration::from_secs(1);
 const RING: Duration = Duration::from_secs(30);
 const WEATHER_AGE: Duration = Duration::from_secs(30 * 60);
+const WEATHER_RETRY: Duration = Duration::from_secs(30);
 
 /// Panel penceresinin boyu ve barla arası, mantıksal piksel.
 const WIDTH: f32 = 976.0;
@@ -59,6 +60,8 @@ pub struct Island {
     place: RefCell<Option<Place>>,
     places: RefCell<Vec<Place>>,
     fetched: Cell<Option<Instant>>,
+    /// Hava durumunun en son sorulduğu an, cevap gelmese de.
+    tried: Cell<Option<Instant>>,
     /// Son istek cevapsız kaldı.
     unreachable: Cell<bool>,
     forecast: RefCell<Option<Forecast>>,
@@ -75,6 +78,8 @@ pub struct Island {
     keyboard_from: Cell<Option<HWND>>,
     /// Karttan dosya sürükleniyor; fare uzaklaşsa da panel kapanmasın.
     held: Cell<bool>,
+    /// Kullanıcı tarayıcıdan anahtar alıp dönecek: fare ve klavye gitse de kapanmaz.
+    waiting: Cell<bool>,
     hover_timer: Timer,
     hide_timer: Timer,
     countdown_timer: Timer,
@@ -153,6 +158,7 @@ impl Island {
             place: RefCell::new(place),
             places: RefCell::default(),
             fetched: Cell::default(),
+            tried: Cell::default(),
             unreachable: Cell::default(),
             forecast: RefCell::default(),
             room: Cell::new(700.0),
@@ -162,6 +168,7 @@ impl Island {
             surface: Cell::default(),
             keyboard_from: Cell::default(),
             held: Cell::default(),
+            waiting: Cell::default(),
             hover_timer: Timer::default(),
             hide_timer: Timer::default(),
             countdown_timer: Timer::default(),
@@ -208,9 +215,9 @@ impl Island {
         });
         data.on_escaped(|| {
             call(|i, app| {
-                // Anahtar ve model sayfasından önce sohbete dönülür.
-                if i.visible_cards(app).contains(&Card::Chat) && app.cards.chat.back() {
-                    app.cards.refresh_only(app, &[Card::Chat]);
+                // Bir yapay zekânın sayfasından önce limitlere dönülür.
+                if i.visible_cards(app) == [Card::Limits] && app.cards.leave_limit(app) {
+                    app.cards.refresh_only(app, &[Card::Limits]);
                 } else {
                     i.close();
                 }
@@ -284,7 +291,13 @@ impl Island {
             }
         } else if self.over_island.get() && !app.bar.editing.get() {
             self.hover_timer.start(TimerMode::SingleShot, OPEN_DELAY, || {
-                with_app(|app| app.island.open(app));
+                with_app(|app| {
+                    // Ada açılırken öteki kutuları kapatır; fare yalnızca üstünden
+                    // geçti diye açık arama ya da kopyalama geçmişi gitmesin.
+                    if !app.has_open_box() {
+                        app.island.open(app);
+                    }
+                });
             });
         } else {
             self.hover_timer.stop();
@@ -305,7 +318,7 @@ impl Island {
     }
 
     fn close_if_left(&self) {
-        if !self.held.get() && !self.over_island.get() && !self.cursor_inside() && self.keyboard_from.get().is_none() && !self.panel.get_editing() {
+        if !self.held.get() && !self.waiting.get() && !self.over_island.get() && !self.cursor_inside() && self.keyboard_from.get().is_none() && !self.panel.get_editing() {
             self.close();
         }
     }
@@ -316,6 +329,7 @@ impl Island {
 
     fn open_with(&self, app: &App, solo: Option<Card>) {
         app.close_popups();
+        self.waiting.set(false);
         // Açık olan panel az önce kapandıysa gecikmeli gizleme yenisini götürmesin.
         self.hide_timer.stop();
         let rect = app.here().rect();
@@ -427,6 +441,7 @@ impl Island {
     }
 
     pub fn close(&self) {
+        self.waiting.set(false);
         self.hover_timer.stop();
         self.media_timer.stop();
         if let Some(before) = self.keyboard_from.take() {
@@ -454,6 +469,11 @@ impl Island {
         self.keyboard_from.get().is_some() && !self.over_island.get()
     }
 
+    /// Kart, `false` denene, kapatılana ya da yerine başkası açılana kadar durur.
+    pub fn wait(&self, on: bool) {
+        self.waiting.set(on);
+    }
+
     /// Bırakınca panel, fare dışarıdaysa birazdan kapanır.
     pub fn hold_open(&self, on: bool) {
         self.held.set(on);
@@ -476,7 +496,7 @@ impl Island {
 
     /// Kullanıcı yazarken başka pencereye geçti.
     fn keyboard_left(&self) {
-        if self.keyboard_from.take().is_some() && !self.over_island.get() && !self.cursor_inside() {
+        if self.keyboard_from.take().is_some() && !self.waiting.get() && !self.over_island.get() && !self.cursor_inside() {
             self.close();
         }
     }
@@ -533,7 +553,9 @@ impl Island {
     }
 
     pub fn refresh_weather(&self) {
-        if self.fetched.get().is_none_or(|at| at.elapsed() > WEATHER_AGE) {
+        // İnternet yokken her bakışta yeniden denenmesin.
+        let tried = self.tried.get().is_some_and(|at| at.elapsed() < WEATHER_RETRY);
+        if !tried && self.fetched.get().is_none_or(|at| at.elapsed() > WEATHER_AGE) {
             self.fetch_weather();
         }
     }
@@ -899,6 +921,7 @@ impl Island {
         if data.get_weather_temperature().is_empty() {
             data.set_weather_status(tr("Yükleniyor…").into());
         }
+        self.tried.set(Some(Instant::now()));
         let name = place.name.clone();
         weather::fetch(
             place,

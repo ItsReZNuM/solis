@@ -92,9 +92,14 @@ impl Facts {
         kinds.iter().any(|k| app.board.shows(*k)) || cards.iter().any(|c| open.contains(c))
     }
 
+    /// Kullanıcı ölçülere bakıyor mu?
+    fn watched(app: &App) -> bool {
+        app.here().has_pointer() || app.island.visible_cards(app).contains(&Card::System)
+    }
+
     fn sampling(app: &App) -> bool {
         let live = app.bar.config().live_gauges || app.here().has_pointer() || app.facts.beat.get() < FIRST;
-        !app.bar.is_asleep()
+        !app.is_asleep()
             && (Self::wanted(app, &[], &[Card::System, Card::Processes, Card::Network]) || live && Self::wanted(app, METERS, &[]))
     }
 
@@ -137,14 +142,14 @@ impl Facts {
             (now.down, now.up) = meters.network().unwrap_or_default();
         }
         if Self::wanted(app, &[Kind::Gpu, Kind::Bars], &[Card::System]) {
-            self.gauges.sample();
+            // Çubuklar ve ekran kartı bu cevapla birlikte bir kez çizilir.
+            self.gauges.sample(Self::watched(app));
         }
         let beat = self.beat.replace(self.beat.get() + 1);
         if beat.is_multiple_of(SLOW) {
             self.read_slow(app);
         }
         app.tiles.sampled(app);
-        app.tiles.facts_changed(app);
         app.cards.refresh_only(app, &[Card::System, Card::Network]);
     }
 
@@ -159,7 +164,7 @@ impl Facts {
 
     /// Dakikada bir ve bir kart açılınca: diskler, dosyalar, ağ adresi.
     pub fn minute(&self, app: &App) {
-        if !self.timer.running() && !app.bar.is_asleep() && Self::wanted(app, METERS, &[]) {
+        if !self.timer.running() && !app.is_asleep() && Self::wanted(app, METERS, &[]) {
             self.beat.set(0);
             self.sample(app);
             self.beat.set(FIRST);
@@ -192,7 +197,7 @@ impl Facts {
     pub fn card_opened(&self, app: &App) {
         self.sync(app);
         if self.timer.running() && Self::wanted(app, &[], &[Card::System]) {
-            self.gauges.sample();
+            self.gauges.sample(true);
         }
         if self.timer.running() && self.beat.get() > 1 {
             self.read_slow(app);

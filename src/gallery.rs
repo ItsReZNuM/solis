@@ -138,7 +138,8 @@ fn tile(kind: Kind) -> Tile {
         return Tile { text: "25".into(), sub: "CUM".into(), value: 0.42, more: list(vec![0.38, 0.6, 0.75]), names: words(&["Toplantı", "14:30, 2 sa sonra"]), ..Default::default() };
     }
     let short = match kind {
-        Kind::Claude | Kind::ChatGpt | Kind::Gemini | Kind::DeepSeek => info.title,
+        Kind::Claude | Kind::ChatGpt | Kind::Gemini => "%42",
+        Kind::DeepSeek => "$12,40",
         Kind::GoogleCalendar => "14:30 Toplantı",
         Kind::Stripe | Kind::Shopify => "₺4.280,00",
         Kind::YouTube => "12.480",
@@ -260,13 +261,15 @@ fn state(card: Card) -> CardState {
                 Line { on: true, ..line("", "Kahvaltı", "", "09:00", 0.375) },
             ]);
         }
-        Card::Chat => state = chat(0),
         Card::Limits => {
-            state = CardState { value: -1.0, actions: words(&["Claude bağlantısını kes"]), ..Default::default() };
+            state = CardState { value: -1.0, ..Default::default() };
             state.lines = rows(vec![
                 line("", "Claude, 5 saat", "2 sa 10 dk sonra sıfırlanır", "%42", 0.42),
                 Line { warn: true, ..line("", "Claude, hafta", "3 gün sonra sıfırlanır", "%93", 0.93) },
-                line("", "ChatGPT, 5 saat", "4 sa sonra sıfırlanır", "%12", 0.12),
+                line("", "ChatGPT", "Codex kullanınca görünür", "", -1.0),
+                line("", "Gemini, 5 saat", "1 sa 14 dk sonra sıfırlanır", "%44", 0.44),
+                line("", "Gemini, hafta", "6 gün sonra sıfırlanır", "%31", 0.31),
+                line("", "DeepSeek, bakiye", "Kalan API bakiyen", "$12,40", -1.0),
             ]);
         }
         Card::Github | Card::Linear => {
@@ -279,11 +282,6 @@ fn state(card: Card) -> CardState {
                 actions: words(&["Sayfasını aç"]),
                 ..Default::default()
             };
-        }
-        Card::Whatsapp | Card::X | Card::Google | Card::Instagram | Card::Tiktok => {
-            let page = crate::shortcuts::page(card).unwrap();
-            state = CardState { value: -1.0, mode: 2, ask: page.ask.into(), ..Default::default() };
-            state.lines = rows(page.rows.iter().map(|r| line(r.0, tr(r.1), "", "", -1.0)).collect());
         }
         Card::Gmail | Card::Events | Card::Stripe | Card::Shopify | Card::Youtube | Card::Cursor => {
             let big = if matches!(card, Card::Stripe | Card::Shopify) { "₺4.280,00" } else { "" };
@@ -327,41 +325,6 @@ fn state(card: Card) -> CardState {
                 Line { on: true, ..line("\u{E734}", "Üçüncü satır", "Dün", "12 MB", -1.0) },
                 Line { warn: true, ..line("\u{E814}", "Dördüncü satır", "", "%93", 0.93) },
             ])
-        }
-    }
-    state
-}
-
-fn chat(mode: i32) -> CardState {
-    use crate::ai::Ai;
-    let mut state = CardState {
-        value: Ai::Claude.hue(),
-        sub: "claude-opus-5-6".into(),
-        mode,
-        ask: "Claude'a sor".into(),
-        settings: list(Ai::ALL.map(|a| Setting { name: a.mark().into(), value: a.name().into(), on: a == Ai::Claude, ..Default::default() }).to_vec()),
-        ..Default::default()
-    };
-    match mode {
-        0 => {
-            state.note = "Toplantı perşembe 14:30'a alındı. Sunumu Ada hazırlayacak, bütçe tablosunu çarşambaya kadar göndermemiz gerekiyor.".into();
-            state.actions = words(&["Özetle", "Çevir", "Açıkla", "Düzelt"]);
-        }
-        1 => {
-            state.big = "Bu metni özetle".into();
-            state.note = "Toplantı perşembe 14:30'da.\n\n• Sunum: Ada\n• Bütçe tablosu: çarşambaya kadar\n\nİstersen takvime ekleyebileceğin kısa bir hatırlatma da yazabilirim.".into();
-            state.ask = "Devam et".into();
-            state.actions = words(&["Kopyala", "Yeni konuşma"]);
-        }
-        2 => {
-            state.lines = list(["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"].iter().enumerate().map(|(i, m)| line(if i == 0 { "\u{E73E}" } else { " " }, m, "", "", -1.0)).collect());
-        }
-        _ => {
-            state.sub = "".into();
-            state.note = "Cevaplar bu kartta görünsün istersen Claude API anahtarını yaz. Anahtar Windows'un şifreli kasasında durur, yalnızca Claude sunucusuna gider. API kullanımı aboneliğinden ayrı ücretlendirilir.".into();
-            state.ask = "API anahtarı".into();
-            state.secret = true;
-            state.actions = words(&["Anahtar sayfasını aç"]);
         }
     }
     state
@@ -469,7 +432,7 @@ fn gallery() {
                 let mut items = vec![];
                 for ((kind, limit), width) in kinds.iter().zip(widths.borrow().iter()) {
                     let handle = (editing && kind.widths().is_some()) as i32;
-                    items.push(WidgetItem { style: kind.info().style, hue: kind.info().hue, x, shown: true, limit: *limit, handle, ..Default::default() });
+                    items.push(WidgetItem { index: items.len() as i32, style: kind.info().style, hue: kind.info().hue, x, shown: true, limit: *limit, handle, ..Default::default() });
                     x += width + if editing { 12.0 } else { 4.0 };
                 }
                 bar.set_pills(list(vec![PillItem { x: 8.0, width: x + 2.0 }]));
@@ -550,21 +513,41 @@ fn gallery() {
         shoot(&format!("panel{page}"), 976, 1100, || panel.show().unwrap());
     }
 
-    for mode in 0..5 {
+    for mode in 0..3 {
         let panel = Panel::new().unwrap();
         tint(Theme::get(&panel));
         let mut states: Vec<CardState> = Card::ALL.iter().map(|c| state(*c)).collect();
-        states[Card::Chat as usize] = if mode == 4 { CardState { note: "".into(), actions: words(&[]), fill: "Soru kendi uygulamasında açılır.".into(), sub: "".into(), ..chat(0) } } else { chat(mode) };
+        let page = CardState { value: -1.0, mode: 1, secret: true, ..Default::default() };
+        match mode {
+            1 => {
+                states[Card::Limits as usize] = CardState {
+                    title: "Claude".into(),
+                    note: tr("Limiti yalnızca terminaldeki Claude Code yazıyor, masaüstü uygulaması yazmıyor. Terminalde aç, istenirse giriş yap ve bir şey sor; limitin buraya gelir ve orada her cevapta yenilenir.").into(),
+                    actions: words(&["Terminalde aç", "Bağlantıyı kes"]),
+                    ..page
+                }
+            }
+            2 => {
+                states[Card::Limits as usize] = CardState {
+                    title: "DeepSeek".into(),
+                    note: tr("DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir. API anahtarın Windows'un şifreli kasasında durur, yalnızca DeepSeek'e gider.").into(),
+                    ask: "sk-…".into(),
+                    actions: words(&["Sayfasını aç"]),
+                    ..page
+                }
+            }
+            _ => {}
+        }
         PanelData::get(&panel).set_states(list(states));
         panel.set_cards(list(Card::ALL.iter().map(|card| {
             let info = card.info();
             CardItem { kind: info.kind, name: info.title.into(), glyph: info.glyph.into(), hue: info.hue, span: info.span as i32, ..Default::default() }
         }).collect()));
-        panel.set_solo(Card::Chat as i32);
+        panel.set_solo(Card::Limits as i32);
         panel.set_room(320.0);
         panel.set_anchor(488.0);
         panel.set_open(true);
-        shoot(&format!("sohbet{mode}"), 976, 320, || panel.show().unwrap());
+        shoot(&format!("limitler{mode}"), 976, 320, || panel.show().unwrap());
     }
 
     let quick = Quick::new().unwrap();
@@ -748,7 +731,7 @@ fn gallery() {
     let row = |(glyph, text, detail, height): (&str, &str, &str, f32)| {
         let picture = if height > 80.0 { icon(90, 160, 240) } else { Image::default() };
         y += height + 6.0;
-        ClipRow { y: y - height - 6.0, height, picture, glyph: glyph.into(), text: text.into(), detail: detail.into() }
+        ClipRow { y: y - height - 6.0, height, picture, glyph: glyph.into(), text: text.into(), detail: detail.into(), pinned: glyph == "\u{E8A5}" || y < 70.0 }
     };
     clips.set_rows(list(
         [
@@ -762,6 +745,8 @@ fn gallery() {
         .collect(),
     ));
     clips.set_full(320.0);
+    clips.set_clearable(true);
+    clips.set_selected(1);
     clips.set_open(true);
     shoot("kopya", 420, 580, || clips.show().unwrap());
 

@@ -10,9 +10,9 @@ use std::time::Duration;
 use std::fs;
 
 use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
 use windows::Win32::System::Shutdown::*;
-use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::Shell::{SEE_MASK_NOASYNC, SHELLEXECUTEINFOW, ShellExecuteExW};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
@@ -240,15 +240,20 @@ impl SearchBox {
         ranked.into_iter().take(count).map(|(_, p)| (p.name.clone(), p.id.clone())).collect()
     }
 
-    /// Uygulamanın daha önce okunmuş simgesi, yoksa boş.
+    /// Uygulamanın simgesi. İlk sorulduğunda boştur, okununca pencere geçişi yenilenir.
     pub fn icon(&self, id: &str) -> Image {
-        self.icons.borrow().get(&format!("shell:AppsFolder\\{id}")).cloned().unwrap_or_default()
+        let name = catalog::shell_name(id);
+        if let Some(icon) = self.icons.borrow().get(&name) {
+            return icon.clone();
+        }
+        self.load_icons(vec![name]);
+        Image::default()
     }
 
     pub fn start_program(&self, id: &str) {
         *self.usage.borrow_mut().entry(id.to_owned()).or_default() += 1;
         self.save_usage();
-        open(&format!("shell:AppsFolder\\{id}"), false);
+        open(&catalog::shell_name(id), false);
     }
 
     fn obey(&self, app: &App, order: Order) {
@@ -285,7 +290,10 @@ impl SearchBox {
             return;
         }
         self.programs.replace(programs.into_iter().map(|p| (fold(&p.name), p)).collect());
-        self.again();
+        // Simgeler bellekte yer tutar, arama ilk açılana kadar okunmaz.
+        if self.ui.get_open() {
+            self.again();
+        }
     }
 
     /// Klasöre konacak uygulamaları seçtirir.
@@ -549,6 +557,9 @@ impl SearchBox {
             return;
         }
         let mut entries = self.entries.borrow().clone();
+        // Uygulama olarak zaten görünen kısayol bir de dosya diye çıkmasın.
+        let shown = |file: &files::Found| catalog::is_shortcut(&file.path) && entries.iter().any(|e| matches!(e.target, Target::Program(_)) && fold(&file.name).starts_with(&fold(&e.title)));
+        let found: Vec<files::Found> = found.into_iter().filter(|file| !shown(file)).collect();
         let at = entries.len().saturating_sub(ALWAYS);
         // Dosyalar araya girince seçim, altındaki satırda kalsın.
         let selected = self.ui.get_selected();
@@ -573,6 +584,10 @@ impl SearchBox {
         };
         self.entries.replace(entries);
         self.publish();
+        self.load_icons(missing);
+    }
+
+    fn load_icons(&self, missing: Vec<String>) {
         if missing.is_empty() {
             return;
         }
@@ -601,7 +616,10 @@ impl SearchBox {
         self.icons
             .borrow_mut()
             .extend(icons.into_iter().map(|(name, pixels)| (name, crate::icon::fit(&Image::from_rgba8_premultiplied(pixels), ICON))));
-        self.publish();
+        if self.ui.get_open() {
+            self.publish();
+        }
+        with_app(|app| app.switcher.icons_changed(app));
     }
 
     fn publish(&self) {
@@ -657,11 +675,12 @@ impl SearchBox {
                 *self.usage.borrow_mut().entry(id.clone()).or_default() += 1;
                 self.save_usage();
                 // Öne geçme hakkı bizdeyken başlat, sonra kapan.
-                open(&format!("shell:AppsFolder\\{id}"), admin);
+                let what = catalog::shell_name(&id);
+                if admin { open(&what, true) } else { open_now(&what, false) }
                 self.close(false);
             }
             Target::Open(what) => {
-                open(&what, admin);
+                if admin { open(&what, true) } else { open_now(&what, false) }
                 self.close(false);
             }
             // Kurlar daha gelmedi, kopyalanacak bir şey yok.
@@ -695,7 +714,7 @@ fn program_entry(program: &Program) -> Entry {
         title: program.name.clone(),
         detail: tr("Uygulama").into(),
         glyph: "\u{E737}",
-        icon: Some(format!("shell:AppsFolder\\{}", program.id)),
+        icon: Some(catalog::shell_name(&program.id)),
         letter: String::new(),
         target: Target::Program(program.id.clone()),
     }
@@ -756,14 +775,37 @@ fn folder_of(path: &str) -> String {
     std::path::Path::new(path).parent().map(|p| p.display().to_string()).unwrap_or_default()
 }
 
+/// Yönetici yetkisi isteyen program ya da ağdaki dosya geç cevap verir; menü
+/// kapanırken bar takılmasın diye arka planda açılır.
 pub fn open(what: &str, admin: bool) {
+    let what = what.to_owned();
+    crate::catalog::worker(move || open_now(&what, admin));
+}
+
+/// Windows cevap verene kadar bekler. Arama kutusu öne geçme hakkını kapanmadan
+/// önce yeni pencereye böyle devreder.
+fn open_now(what: &str, admin: bool) {
     let verb = HSTRING::from(if admin { "runas" } else { "open" });
-    let result = unsafe { ShellExecuteW(None, &verb, &HSTRING::from(what), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL) };
-    // 32 ve altı hata demek. Kullanıcı yönetici sorusunu reddederse de buraya düşer.
-    if result.0 as usize <= 32 {
+    let file = HSTRING::from(what);
+    let mut order = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        // Çağıran iş parçacığı hemen bitebilir; iş yarım kalmasın.
+        fMask: SEE_MASK_NOASYNC,
+        lpVerb: PCWSTR(verb.as_ptr()),
+        lpFile: PCWSTR(file.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    if let Err(e) = unsafe { ShellExecuteExW(&mut order) } {
+        // Yönetici sorusuna "hayır" demek bir hata değil.
+        if e.code() == ERROR_CANCELLED.to_hresult() {
+            return;
+        }
         // Adresin sorudan sonrası kullanıcının yazdığı şey olabilir, günlüğe girmez.
         let place = what.split(['?', '#']).next().unwrap_or_default();
-        crate::log(&format!("açılamadı ({}): {place}", result.0 as usize));
+        crate::log(&format!("açılamadı ({e}): {place}"));
+        let detail = place.trim_end_matches('\\').rsplit('\\').next().unwrap_or(place).to_owned();
+        crate::on_app(move |app| app.notice.show(app, crate::notice::News { glyph: "\u{E783}", name: tr("Açılamadı").into(), detail, ..Default::default() }));
     }
 }
 

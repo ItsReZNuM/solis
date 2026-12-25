@@ -107,7 +107,7 @@ impl Service {
     pub fn steps(self) -> &'static [Step] {
         const GMAIL: [Step; 2] = [
             step("ad@gmail.com", false, "Önce Gmail adresini yaz."),
-            step("16 harfli uygulama şifresi", true, "Google'dan bir uygulama şifresi al ve buraya yapıştır. Bunun için hesabında iki adımlı doğrulama açık olmalı. Asıl şifreni yazma."),
+            step("16 harfli uygulama şifresi", true, "Google'dan bir uygulama şifresi al ve buraya yapıştır; sen dönene kadar bu kart açık kalır. Hesabında iki adımlı doğrulama açık olmalı. Asıl şifreni yazma."),
         ];
         const EVENTS: [Step; 1] =
             [step("https://calendar.google.com/…/basic.ics", true, "Google Takvim ayarlarında takvimini seç, \"iCal biçiminde gizli adres\" satırını kopyalayıp buraya yapıştır.")];
@@ -143,7 +143,8 @@ impl Service {
         let answers: Vec<&str> = saved.split('\n').map(str::trim).collect();
         let answer = |i: usize| answers.get(i).copied().unwrap_or_default();
         match self {
-            Service::Gmail => gmail(answer(0), answer(1)),
+            // Google şifreyi dörderli, araları bölünemez boşlukla gösterir.
+            Service::Gmail => gmail(answer(0), &answer(1).split_whitespace().collect::<String>()),
             Service::Events => events(answer(0)),
             Service::Github => github(answer(0)),
             Service::Linear => linear(answer(0)),

@@ -77,6 +77,9 @@ export component Studio inherits Window {
     in property <[string]> edges;
     in property <int> edge;
     callback pick-edge(int);
+    in property <[string]> aligns;
+    in property <int> align;
+    callback pick-align(int);
     in property <int> surface;
     in-out property <float> solid;
     in-out property <float> size;
@@ -318,6 +321,17 @@ export component Studio inherits Window {
                     Rectangle { x: parent.width - 29px; width: 22px; height: 6px; border-radius: 3px; background: theme.light ? #1a1b20a6 : #ffffffa6; }
                 }
                 theme-touch := TouchArea { clicked => { root.pick-theme(i); } }
+            }
+            // Temaların son sırasında boş kalan iki yer.
+            VerticalLayout {
+                x: 300px;
+                y: 4 * 69px;
+                width: 292px;
+                height: 62px;
+                alignment: center;
+                spacing: 7px;
+                Label { text: @tr("Hizalama"); }
+                Segments { names: root.aligns; selected: root.align; picked(i) => { root.pick-align(i); } }
             }
 
             VerticalLayout {

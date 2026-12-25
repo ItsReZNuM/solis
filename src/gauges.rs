@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Mutex;
 use std::sync::mpsc::{Sender, channel};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use windows::Wdk::Graphics::Direct3D::*;
 use windows::Win32::Foundation::{CloseHandle, ERROR_BUFFER_OVERFLOW, LUID};
@@ -26,26 +26,31 @@ pub struct Load {
 }
 
 /// Ekran kartı ve diski kendi iş parçacığında okur.
-pub struct Gauges(Sender<()>);
+pub struct Gauges(Sender<bool>);
 
 impl Gauges {
     pub fn start(on_load: impl Fn(Load) + Send + 'static) -> Self {
         let (send, receive) = channel();
         thread::spawn(move || {
             let mut counters = Counters::default();
-            while receive.recv().is_ok() {
-                let load = Load { gpu: counters.gpu(), disk: counters.disk() };
-                // Yüzde iki okumanın farkından çıkar, ilkinde yoktur.
-                if load != Load::default() {
-                    on_load(load);
+            let (mut gpu, mut asked) = (None, None::<Instant>);
+            while let Ok(first) = receive.recv() {
+                let closely = receive.try_iter().fold(first, |a, b| a || b);
+                // Yüzde iki okumanın farkından çıkar, ilkinden sonra beklenmez.
+                let second = gpu.is_none() && counters.engines_at.is_some();
+                if closely || second || asked.is_none_or(|at| at.elapsed() > GPU_AGE) {
+                    asked = Some(Instant::now());
+                    gpu = counters.gpu();
                 }
+                on_load(Load { gpu, disk: counters.disk() });
             }
         });
         Self(send)
     }
 
-    pub fn sample(&self) {
-        let _ = self.0.send(());
+    /// Cevabı her zaman gelir. `closely`: kullanıcı bakıyor, ekran kartı da hemen okunsun.
+    pub fn sample(&self, closely: bool) {
+        let _ = self.0.send(closely);
     }
 }
 
@@ -58,6 +63,9 @@ struct Counters {
     engines: HashMap<(i32, u32, u32), i64>,
     engines_at: Option<Instant>,
     disks: HashMap<u32, (i64, i64)>,
+    /// Takılı diskler ve ne zaman arandıkları.
+    known_disks: Vec<u32>,
+    disks_at: Option<Instant>,
 }
 
 impl Counters {
@@ -87,7 +95,16 @@ impl Counters {
 
     /// En yoğun diskin yüzdesi.
     fn disk(&mut self) -> Option<i32> {
-        let now: HashMap<u32, (i64, i64)> = (0..DISKS).filter_map(|n| Some((n, disk_times(n)?))).collect();
+        let now: HashMap<u32, (i64, i64)> = {
+            // Olmayan diskleri her seferinde yoklamak, olanı okumaktan pahalı.
+            let search = self.disks_at.is_none_or(|at| at.elapsed() > DISKS_AGE);
+            let numbers = if search { (0..DISKS).collect() } else { std::mem::take(&mut self.known_disks) };
+            if search {
+                self.disks_at = Some(Instant::now());
+            }
+            numbers.into_iter().filter_map(|n| Some((n, disk_times(n)?))).collect()
+        };
+        self.known_disks = now.keys().copied().collect();
         let before = std::mem::replace(&mut self.disks, now);
         self.disks
             .iter()
@@ -101,6 +118,10 @@ impl Counters {
 
 /// Bakılan en büyük disk sırası.
 const DISKS: u32 = 16;
+/// Yeni takılan disk en geç bu kadar sonra görülür.
+const DISKS_AGE: Duration = Duration::from_secs(60);
+/// Ekran kartını okumak ötekilerden pahalı; kimse bakmıyorken seyrek okunur.
+const GPU_AGE: Duration = Duration::from_secs(11);
 
 fn share(part: f64, whole: f64) -> i32 {
     if whole <= 0.0 { 0 } else { (part / whole * 100.0).round().clamp(0.0, 100.0) as i32 }

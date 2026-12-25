@@ -4,9 +4,10 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, FilterModel, Global, Model, ModelRc, VecModel};
 
-use crate::layout::{self, Card, Kind, Layout, Switch, Zone};
+use crate::config::Config;
+use crate::layout::{self, Align, Card, Kind, Layout, Switch, Zone};
 use crate::matching::fold;
 use crate::{Bar, CardItem, Data, PaletteItem, PillItem, WidgetItem};
 
@@ -56,7 +57,9 @@ impl Face {
         });
         let names: Vec<slint::SharedString> = Kind::ALL.iter().map(|k| k.info().title.into()).collect();
         ui.global::<crate::Data>().set_widget_names(names.as_slice().into());
-        ui.set_widgets(face.widgets.clone().into());
+        // Bara konmamış yüzden çok widget için boş yere eleman kurulmasın.
+        ui.set_widgets(ModelRc::new(FilterModel::new(ModelRc::from(face.widgets.clone()), |w: &WidgetItem| w.shown || w.dragging)));
+        ui.set_all_widgets(face.widgets.clone().into());
         ui.set_pills(face.pills.clone().into());
         ui.on_resized(changed.clone());
         let f = Rc::downgrade(&face);
@@ -88,6 +91,7 @@ impl Face {
         crate::cards::sync_rows(&self.pills, pills.into_iter().map(|(x, width)| PillItem { x, width }).collect());
         Data::get(&ui).set_apps_max_width(layout.room_for_apps(total, reserved, |k| self.width(k)));
         ui.set_empty(layout.is_empty());
+        ui.set_thirds(layout.align == Align::Center);
         for kind in Kind::ALL.iter().copied() {
             let place = placed.iter().find(|(k, _)| *k == kind).map(|(_, x)| *x);
             let dragged = drag.filter(|drag| drag.kind == kind);
@@ -98,7 +102,7 @@ impl Face {
                 item.limit = layout.limit(kind).filter(|_| !upright || matches!(kind, Kind::Apps | Kind::Space)).map_or(0.0, |width| width as f32);
                 item.resizing = resizing == Some(kind);
                 item.handle = match layout.zone(kind) {
-                    Some(zone) if kind.widths().is_some() && !upright => if zone == Zone::Right { -1 } else { 1 },
+                    Some(zone) if kind.widths().is_some() && !upright => if layout.growth(zone) < 0.0 { -1 } else { 1 },
                     _ => 0,
                 };
                 if let Some(x) = dragged.map(|drag| drag.x).or(place) {
@@ -112,6 +116,8 @@ impl Face {
 
 pub struct Board {
     ui: slint::Weak<Bar>,
+    /// Ayarlardan gelir; yerleşim dosyasının ve geri almanın parçası değildir.
+    align: Cell<Align>,
     /// Asıl barın görünüşü; düzenleme yalnızca onda yapılır.
     main: Rc<Face>,
     others: RefCell<Vec<Rc<Face>>>,
@@ -143,7 +149,7 @@ fn index(kind: Kind) -> usize {
 }
 
 fn item(kind: Kind) -> WidgetItem {
-    WidgetItem { style: kind.info().style, hue: kind.info().hue, x: 0.0, shown: false, ..Default::default() }
+    WidgetItem { index: index(kind) as i32, style: kind.info().style, hue: kind.info().hue, x: 0.0, shown: false, ..Default::default() }
 }
 
 fn card(kind: Kind) -> PaletteItem {
@@ -213,17 +219,29 @@ fn write(dir: &Path, layout: &Layout) {
     }
 }
 
+/// Yeni kurulan widget enini dizilişin ortasında söyler; hepsi tek seferde, iş bitince dizilir.
+pub fn refresh_soon() {
+    thread_local!(static WAITS: Cell<bool> = const { Cell::new(false) });
+    if !WAITS.replace(true) {
+        crate::on_ui(|| {
+            WAITS.set(false);
+            crate::with_app(|app| app.board.refresh());
+        });
+    }
+}
+
 impl Board {
-    pub fn new(ui: &Bar, dir: &Path, classic: bool) -> Rc<Self> {
-        let layout = open(dir, classic);
+    pub fn new(ui: &Bar, dir: &Path, config: &Config) -> Rc<Self> {
+        let layout = open(dir, config.surface.is_classic());
         // Tahta kurulurken bar daha açılmamıştır; ilk dizilişi kurulum yapar.
-        let refresh = || _ = crate::with_app(|app| app.board.refresh());
+        let refresh = refresh_soon;
         let board = Rc::new(Self {
             ui: ui.as_weak(),
             main: Face::new(ui, refresh),
             others: RefCell::default(),
             here: RefCell::default(),
             dir: dir.into(),
+            align: Cell::new(config.align),
             layout: RefCell::new(layout),
             drag: RefCell::default(),
             resize: RefCell::default(),
@@ -268,6 +286,11 @@ impl Board {
         found
     }
 
+    /// Bardaki dizilişi: yerleşim ve ayarlardaki hizalama birlikte.
+    fn laid(&self) -> Layout {
+        Layout { align: self.align.get(), ..self.layout() }
+    }
+
     pub fn layout(&self) -> Layout {
         self.layout.borrow().clone()
     }
@@ -277,15 +300,19 @@ impl Board {
         self.change(|old| *old = Layout { classic, ..layout });
     }
 
-    /// Klasik düzene ya da ondan geri geçer. Her ikisi kendi widget'larını hatırlar.
-    pub fn set_classic(&self, classic: bool) {
-        if self.layout.borrow().classic == classic {
-            return;
+    /// Barın düzenini ve uygulamaların yerini uygular. Klasik düzen de öteki de
+    /// kendi widget'larını hatırlar.
+    pub fn dress(&self, config: &Config) {
+        let classic = config.surface.is_classic();
+        let turned = self.layout.borrow().classic != classic;
+        if turned {
+            self.drag.take();
+            self.resize.take();
+            self.layout.replace(open(&self.dir, classic));
         }
-        self.drag.take();
-        self.resize.take();
-        self.layout.replace(open(&self.dir, classic));
-        self.refresh();
+        if self.align.replace(config.align) != config.align || turned {
+            self.refresh();
+        }
     }
 
     pub fn cards(&self) -> ModelRc<CardItem> {
@@ -335,13 +362,13 @@ impl Board {
     pub fn under_pointer(&self) -> Option<Kind> {
         let x = crate::with_app(|app| app.here().along().map(|at| at as f32 / app.scale()))??;
         let face = self.here();
-        self.layout.borrow().at(x, face.total(), self.reserved.get(), |k| face.width(k))
+        self.laid().at(x, face.total(), self.reserved.get(), |k| face.width(k))
     }
 
     /// Widget'ın ortası, bara göre mantıksal piksel.
     pub fn center_of(&self, kind: Kind) -> Option<f32> {
         let face = self.here();
-        let placed = self.layout.borrow().positions(face.total(), self.reserved.get(), |k| face.width(k));
+        let placed = self.laid().positions(face.total(), self.reserved.get(), |k| face.width(k));
         placed.into_iter().find(|(k, _)| *k == kind).map(|(_, x)| x + face.width(kind) / 2.0)
     }
 
@@ -421,12 +448,7 @@ impl Board {
 
     fn resize_started(&self, kind: Kind) {
         let (Some((start, _)), Some(zone)) = (self.pointer(), self.layout.borrow().zone(kind)) else { return };
-        // Ortadaki widget iki yana birden büyür, sağdaki soluna doğru.
-        let share = match zone {
-            Zone::Left => 1.0,
-            Zone::Center => 2.0,
-            Zone::Right => -1.0,
-        };
+        let share = self.laid().growth(zone);
         let before = self.layout.borrow().clone();
         self.resize.replace(Some(Resize { kind, before, start, width: self.width(kind), share }));
     }
@@ -489,7 +511,8 @@ impl Board {
             if drag.leaving {
                 layout.remove(drag.kind);
             } else {
-                let (zone, at) = layout.target(drag.kind, x, total, self.reserved.get(), |k| self.width(k));
+                let laid = Layout { align: self.align.get(), ..layout.clone() };
+                let (zone, at) = laid.target(drag.kind, x, total, self.reserved.get(), |k| self.width(k));
                 layout.put(drag.kind, zone, at);
             }
         }
@@ -523,7 +546,7 @@ impl Board {
 
     pub fn refresh(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let layout = self.layout.borrow().clone();
+        let layout = self.laid();
         let drag = self.drag.borrow();
         let drag = drag.as_ref().filter(|drag| drag.moved);
         let resizing = self.resize.borrow().as_ref().map(|resize| resize.kind);

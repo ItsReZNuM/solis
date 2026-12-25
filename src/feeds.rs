@@ -2,48 +2,61 @@
 //! tazeyken yeniden sorulmaz.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::Hash;
 use std::time::{Duration, Instant};
 
 use crate::finance::{self, Asset, Quote, Range};
-use crate::limits::{self, Limit};
+use crate::limits::{self, Ai, Limit};
 use crate::news::{self, Item, Topic};
 use crate::services::{Report, Service};
-use crate::shortcuts::{self, Project};
-use crate::{App, catalog};
+use crate::projects::{self, Project};
+use crate::{App, catalog, moment};
 
 const QUOTE_AGE: Duration = Duration::from_secs(5 * 60);
 const NEWS_AGE: Duration = Duration::from_secs(15 * 60);
 const REPORT_AGE: Duration = Duration::from_secs(5 * 60);
 /// Diskten okunanlar.
 const LOCAL_AGE: Duration = Duration::from_secs(50);
+/// Bardaki Gemini ve DeepSeek limitleri: Gemini'yi sormak her seferinde bir program açar.
+pub const SLOW_LIMITS: Duration = Duration::from_secs(30 * 60);
+/// Kart açıkken daha tazesi istenir.
+pub const FRESH_LIMITS: Duration = Duration::from_secs(2 * 60);
 /// Hata sonrası bu kadar beklenir.
 const RETRY: Duration = Duration::from_secs(60);
+/// Bardaki limit sorulamadıysa bir sonraki deneme.
+const FAILED_LIMITS: Duration = Duration::from_secs(5 * 60);
 
 struct Shelf<K, V> {
     ready: HashMap<K, (V, Instant)>,
-    asked: HashSet<K>,
+    /// Yoldaki istekler ve sıra numaraları. Bu arada unutulanın cevabı geçersizdir.
+    asked: HashMap<K, u32>,
+    turn: u32,
     failed: HashMap<K, (Instant, String)>,
 }
 
 impl<K, V> Default for Shelf<K, V> {
     fn default() -> Self {
-        Self { ready: HashMap::new(), asked: HashSet::new(), failed: HashMap::new() }
+        Self { ready: HashMap::new(), asked: HashMap::new(), turn: 0, failed: HashMap::new() }
     }
 }
 
 impl<K: Hash + Eq + Clone, V> Shelf<K, V> {
-    /// İstenmesi gerekiyorsa işaretler ve `true` döner.
-    fn ask(&mut self, key: &K, age: Duration, now: Instant) -> bool {
+    /// İstenmesi gerekiyorsa işaretler ve cevabın getireceği sıra numarasını döner.
+    fn ask(&mut self, key: &K, age: Duration, now: Instant) -> Option<u32> {
         let fresh = |at: &Instant, age| now.duration_since(*at) < age;
-        if self.ready.get(key).is_some_and(|(_, at)| fresh(at, age)) || self.failed.get(key).is_some_and(|(at, _)| fresh(at, RETRY)) {
-            return false;
+        if self.ready.get(key).is_some_and(|(_, at)| fresh(at, age)) || self.failed.get(key).is_some_and(|(at, _)| fresh(at, RETRY)) || self.asked.contains_key(key) {
+            return None;
         }
-        self.asked.insert(key.clone())
+        self.turn += 1;
+        self.asked.insert(key.clone(), self.turn);
+        Some(self.turn)
     }
 
-    fn answer(&mut self, key: K, value: Result<V, String>, now: Instant) {
+    fn answer(&mut self, key: K, turn: u32, value: Result<V, String>, now: Instant) {
+        if self.asked.get(&key) != Some(&turn) {
+            return;
+        }
         self.asked.remove(&key);
         match value {
             Ok(value) => {
@@ -72,9 +85,9 @@ pub struct Feeds {
     news: RefCell<Shelf<Topic, Vec<Item>>>,
     reports: RefCell<Shelf<Service, Report>>,
     linked: RefCell<HashMap<Service, bool>>,
-    /// Hesap değişince eski hesabın yoldaki cevabı atılsın diye artar.
-    round: Cell<u32>,
     limits: RefCell<Shelf<(), Limits>>,
+    asked_limits: RefCell<Shelf<Ai, Vec<Limit>>>,
+    deepseek: Cell<Option<bool>>,
     projects: RefCell<Shelf<(), Vec<Project>>>,
 }
 
@@ -110,51 +123,85 @@ impl Feeds {
 
     /// Hesap bağlandı, ayrıldı veya elle yenilendi: eldeki bilgi atılır.
     pub fn relink(&self, service: Service) {
-        self.round.set(self.round.get() + 1);
         self.linked.borrow_mut().remove(&service);
         self.reports.borrow_mut().forget(&service);
     }
 
     pub fn want_report(&self, service: Service) {
-        if !self.is_linked(service) || !self.reports.borrow_mut().ask(&service, REPORT_AGE, Instant::now()) {
+        if !self.is_linked(service) {
             return;
         }
-        let round = self.round.get();
+        let Some(turn) = self.reports.borrow_mut().ask(&service, REPORT_AGE, Instant::now()) else { return };
         catalog::worker(move || {
             let report = service.fetch();
-            arrived(move |app| {
-                let mut reports = app.feeds.reports.borrow_mut();
-                if app.feeds.round.get() == round {
-                    reports.answer(service, report, Instant::now());
-                } else {
-                    // Bu arada bir hesap değişti: hangisininki belli değil, yeniden sorulur.
-                    reports.asked.remove(&service);
-                }
-            });
+            arrived(move |app| app.feeds.reports.borrow_mut().answer(service, turn, report, Instant::now()));
         });
     }
 
-    /// Limitler ve Claude Code'un bağlı olup olmadığı.
-    pub fn limits(&self) -> Option<(Vec<Limit>, Option<bool>)> {
-        if self.limits.borrow_mut().ask(&(), LOCAL_AGE, Instant::now()) {
-            catalog::worker(|| {
+    /// Bu yapay zekâların limitlerini gerekiyorsa yeniler; `age` sorulanlar içindir.
+    pub fn want_limits(&self, all: &[Ai], age: Duration) {
+        if let Some(turn) = self.limits.borrow_mut().ask(&(), LOCAL_AGE, Instant::now()) {
+            catalog::worker(move || {
                 let found = (limits::read(), limits::claude_link());
-                arrived(move |app| app.feeds.limits.borrow_mut().answer((), Ok(found), Instant::now()));
+                arrived(move |app| app.feeds.limits.borrow_mut().answer((), turn, Ok(found), Instant::now()));
             });
         }
-        self.limits.borrow().ready.get(&()).map(|(found, _)| found.clone())
+        for ai in all.iter().copied().filter(|ai| ai.is_remote()) {
+            let mut shelf = self.asked_limits.borrow_mut();
+            // Kurulu olmayan araç da her dakika yeniden aranmasın.
+            let waits = shelf.failed.get(&ai).is_some_and(|(at, _)| at.elapsed() < age.min(FAILED_LIMITS));
+            if waits || (ai == Ai::DeepSeek && !self.has_deepseek()) {
+                continue;
+            }
+            let Some(turn) = shelf.ask(&ai, age, Instant::now()) else { continue };
+            catalog::worker(move || {
+                let found = ai.ask();
+                arrived(move |app| app.feeds.asked_limits.borrow_mut().answer(ai, turn, found, Instant::now()));
+            });
+        }
     }
 
-    pub fn forget_limits(&self) {
-        self.limits.borrow_mut().forget(&());
+    /// Eldeki limitler, `Ai::ALL` sırasıyla. Diskten henüz okunmadıysa boş.
+    pub fn limits(&self) -> Option<Vec<Limit>> {
+        let (local, asked, now) = (self.limits.borrow(), self.asked_limits.borrow(), moment::now());
+        let local = &local.ready.get(&())?.0.0;
+        let asked = Ai::ALL.iter().filter_map(|ai| asked.ready.get(ai)).flat_map(|(found, _)| found);
+        Some(local.iter().chain(asked).map(|l| l.clone().at(now)).collect())
+    }
+
+    /// Claude Code bu bilgisayarda var mı, varsa bağlı mı?
+    pub fn claude_link(&self) -> Option<bool> {
+        self.limits.borrow().ready.get(&())?.0.1
+    }
+
+    pub fn has_deepseek(&self) -> bool {
+        self.deepseek.get().unwrap_or_else(|| {
+            self.deepseek.set(Some(limits::has_key()));
+            self.deepseek.get() == Some(true)
+        })
+    }
+
+    /// Limitin son sorulduğunda neden gelmediği.
+    pub fn limit_problem(&self, ai: Ai) -> Option<String> {
+        self.asked_limits.borrow().failed.get(&ai).map(|(_, e)| e.clone())
+    }
+
+    /// Claude ya da DeepSeek bağlandı veya ayrıldı.
+    pub fn forget_limit(&self, ai: Ai) {
+        if ai == Ai::DeepSeek {
+            self.asked_limits.borrow_mut().forget(&ai);
+            self.deepseek.set(None);
+        } else {
+            self.limits.borrow_mut().forget(&());
+        }
     }
 
     /// Cursor'ın son projeleri. Cursor kurulu değilse hata, okunurken `None`.
     pub fn projects(&self) -> Option<Result<Vec<Project>, ()>> {
-        if self.projects.borrow_mut().ask(&(), LOCAL_AGE, Instant::now()) {
-            catalog::worker(|| {
-                let found = shortcuts::projects().ok_or_else(String::new);
-                arrived(move |app| app.feeds.projects.borrow_mut().answer((), found, Instant::now()));
+        if let Some(turn) = self.projects.borrow_mut().ask(&(), LOCAL_AGE, Instant::now()) {
+            catalog::worker(move || {
+                let found = projects::all().ok_or_else(String::new);
+                arrived(move |app| app.feeds.projects.borrow_mut().answer((), turn, found, Instant::now()));
             });
         }
         let shelf = self.projects.borrow();
@@ -163,22 +210,18 @@ impl Feeds {
 
     pub fn want_quote(&self, asset: &Asset, range: Range) {
         let key = (asset.clone(), range);
-        if !self.quotes.borrow_mut().ask(&key, QUOTE_AGE, Instant::now()) {
-            return;
-        }
+        let Some(turn) = self.quotes.borrow_mut().ask(&key, QUOTE_AGE, Instant::now()) else { return };
         catalog::worker(move || {
             let quote = finance::fetch(&key.0, key.1).inspect_err(|e| crate::log(&format!("fiyat alınamadı ({}): {e}", key.0.name())));
-            arrived(move |app| app.feeds.quotes.borrow_mut().answer(key, quote, Instant::now()));
+            arrived(move |app| app.feeds.quotes.borrow_mut().answer(key, turn, quote, Instant::now()));
         });
     }
 
     pub fn want_news(&self, topic: Topic) {
-        if !self.news.borrow_mut().ask(&topic, NEWS_AGE, Instant::now()) {
-            return;
-        }
+        let Some(turn) = self.news.borrow_mut().ask(&topic, NEWS_AGE, Instant::now()) else { return };
         catalog::worker(move || {
             let items = news::fetch(topic).inspect_err(|e| crate::log(&format!("haberler alınamadı ({}): {e}", topic.name())));
-            arrived(move |app| app.feeds.news.borrow_mut().answer(topic, items, Instant::now()));
+            arrived(move |app| app.feeds.news.borrow_mut().answer(topic, turn, items, Instant::now()));
         });
     }
 }
@@ -200,13 +243,26 @@ mod tests {
     fn nothing_is_asked_twice_while_fresh() {
         let (t, s) = (Instant::now(), Duration::from_secs);
         let mut shelf: Shelf<u8, u8> = Shelf::default();
-        assert!(shelf.ask(&1, s(300), t));
-        assert!(!shelf.ask(&1, s(300), t));
-        shelf.answer(1, Err("yok".into()), t);
-        assert!(!shelf.ask(&1, s(300), t + s(30)));
-        assert!(shelf.ask(&1, s(300), t + s(61)));
-        shelf.answer(1, Ok(7), t + s(61));
-        assert!(!shelf.ask(&1, s(300), t + s(300)));
-        assert!(shelf.ask(&1, s(300), t + s(361)));
+        let first = shelf.ask(&1, s(300), t).unwrap();
+        assert!(shelf.ask(&1, s(300), t).is_none());
+        shelf.answer(1, first, Err("yok".into()), t);
+        assert!(shelf.ask(&1, s(300), t + s(30)).is_none());
+        let second = shelf.ask(&1, s(300), t + s(61)).unwrap();
+        shelf.answer(1, second, Ok(7), t + s(61));
+        assert!(shelf.ask(&1, s(300), t + s(300)).is_none());
+        assert!(shelf.ask(&1, s(300), t + s(361)).is_some());
+    }
+
+    #[test]
+    fn answers_for_a_forgotten_account_are_thrown_away() {
+        let (t, s) = (Instant::now(), Duration::from_secs(300));
+        let mut shelf: Shelf<u8, u8> = Shelf::default();
+        let old = shelf.ask(&1, s, t).unwrap();
+        shelf.forget(&1);
+        let new = shelf.ask(&1, s, t).unwrap();
+        shelf.answer(1, old, Ok(1), t);
+        assert!(shelf.ready.is_empty() && shelf.ask(&1, s, t).is_none());
+        shelf.answer(1, new, Ok(2), t);
+        assert_eq!(shelf.ready[&1].0, 2);
     }
 }
