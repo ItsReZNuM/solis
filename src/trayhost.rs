@@ -6,6 +6,9 @@
 //! hangi pencereye ait olduğu not edilir. Böylece tıklama doğrudan uygulamaya
 //! gider ve onun kendi menüsü açılır. Süreç biterse pencere de gider,
 //! Windows'un tepsisi hiçbir şey kaçırmamış olur.
+//!
+//! Uygulamalar indirme ve kopyalama ilerlemesini de bu pencerenin
+//! `TaskbandHWND` özelliğindeki pencereye söyler; o da buradadır.
 
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicIsize, AtomicBool, Ordering};
@@ -15,6 +18,7 @@ use slint::{Rgba8Pixel, SharedPixelBuffer};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::GetCurrentProcessId;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
@@ -29,8 +33,22 @@ const PLACE: usize = 3;
 const SELECT: u32 = WM_USER;
 const RAISE: u32 = WM_APP + 1;
 
+/// Uygulamaların `ITaskbarList` ile söylediklerinin geldiği pencerenin adı.
+const BAND: PCWSTR = w!("TaskbandHWND");
+const BAND_CLASS: PCWSTR = w!("SolisBand");
+/// Belgelenmemiş ama Windows 7'den beri aynı: oran 0 ile `FULL` arası, durum `TBPFLAG`.
+const PROGRESS_VALUE: u32 = WM_USER + 64;
+const PROGRESS_STATE: u32 = WM_USER + 65;
+const FULL: f32 = 0xFFFE as f32;
+/// Pencere numarası ve sayı taşıyan, Windows'un çubuğuna olduğu gibi iletilebilenler.
+const PLAIN: [u32; 8] = [50, 60, 64, 65, 67, 68, 71, 72];
+/// Bizim sürecimiz için ayrılmış bellek taşıyanlar; bırakılmazsa birikir.
+const SHARED: [u32; 5] = [76, 77, 80, 81, 85];
+
 /// Açık pencerenin tutamağı, yoksa sıfır.
 static HOST: AtomicIsize = AtomicIsize::new(0);
+/// Pencere başka iş parçacığında açılırken `HOST`un değeri.
+const STARTING: isize = -1;
 /// Uygulamalara simgelerini yeniden bildirmelerini söylediğimiz an.
 static CALLED: AtomicBool = AtomicBool::new(false);
 
@@ -126,9 +144,22 @@ impl Note {
 
 type Changed = Box<dyn Fn(Vec<Live>)>;
 
+/// Uygulamanın pencere simgesinde gösterilmesini istediği ilerleme.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Progress {
+    /// 0 ile 1 arası.
+    Value(f32),
+    /// `TBPFLAG`: 0 yok, 1 belirsiz, 2 sürüyor, 4 hata, 8 duraklatıldı.
+    State(u32),
+}
+
+type Moved = Box<dyn Fn(isize, Progress)>;
+
 thread_local! {
     static ICONS: RefCell<Vec<Live>> = const { RefCell::new(Vec::new()) };
     static CHANGED: RefCell<Option<Changed>> = const { RefCell::new(None) };
+    static MOVED: RefCell<Option<Moved>> = const { RefCell::new(None) };
+    static LAST: Cell<Option<(isize, Progress)>> = const { Cell::new(None) };
     static REAL: Cell<HWND> = const { Cell::new(HWND(std::ptr::null_mut())) };
 }
 
@@ -144,23 +175,33 @@ pub fn real() -> Option<HWND> {
     }
 }
 
-/// `changed` arka plandaki iş parçacığında, her değişiklikte çağrılır.
-pub fn start(area: RECT, changed: impl Fn(Vec<Live>) + Send + 'static) {
+/// İkisi de arka plandaki iş parçacığında, her değişiklikte çağrılır.
+/// `moved`: bir pencerenin ilerlemesi.
+pub fn start(area: RECT, changed: impl Fn(Vec<Live>) + Send + 'static, moved: impl Fn(isize, Progress) + Send + 'static) {
     // Explorer kendi görev çubuğunu kurmadan aynı adlı bir pencere açmak onu şaşırtabilir.
     if HOST.load(Ordering::Relaxed) != 0 || real().is_none() {
         return;
     }
+    HOST.store(STARTING, Ordering::Relaxed);
     thread::spawn(move || {
         CHANGED.set(Some(Box::new(changed)));
+        MOVED.set(Some(Box::new(moved)));
         if let Err(e) = run(area) {
+            claim(0);
             crate::log(&format!("tepsi dinlenemiyor: {e}"));
         }
-        HOST.store(0, Ordering::Relaxed);
     });
 }
 
+/// Açılmakta olan pencerenin yerini alır; bu arada vazgeçildiyse olmaz.
+fn claim(host: isize) -> bool {
+    HOST.compare_exchange(STARTING, host, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+}
+
+/// Eski pencere kapanırken yenisi açılabilir.
 pub fn stop() {
     post(WM_CLOSE);
+    HOST.store(0, Ordering::Relaxed);
 }
 
 /// Uygulamalar en üstteki `Shell_TrayWnd`'yi bulur; Windows'unki öne geçmiş olabilir.
@@ -170,7 +211,7 @@ pub fn raise() {
 
 fn post(message: u32) {
     let host = HOST.load(Ordering::Relaxed);
-    if host != 0 {
+    if host > 0 {
         let _ = unsafe { PostMessageW(Some(HWND(host as *mut _)), message, WPARAM(0), LPARAM(0)) };
     }
 }
@@ -200,7 +241,12 @@ fn run(area: RECT) -> windows::core::Result<()> {
             Some(instance),
             None,
         )?;
-        HOST.store(hwnd.0 as isize, Ordering::Relaxed);
+        if let Err(e) = open_band(hwnd, instance) {
+            crate::log(&format!("ilerleme bilgisi alınamıyor: {e}"));
+        }
+        if !claim(hwnd.0 as isize) {
+            return DestroyWindow(hwnd);
+        }
         for message in [WM_COPYDATA, WM_COMMAND] {
             // Yönetici olmayan bir bar da her uygulamadan haber alabilsin.
             let _ = ChangeWindowMessageFilterEx(hwnd, message, MSGFLT_ALLOW, None);
@@ -214,6 +260,58 @@ fn run(area: RECT) -> windows::core::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Tepsi penceresiyle birlikte kapanır; özelliği Windows'unkine dokunmaz.
+fn open_band(host: HWND, instance: HINSTANCE) -> windows::core::Result<()> {
+    unsafe {
+        let class = WNDCLASSW { lpfnWndProc: Some(listen), hInstance: instance, lpszClassName: BAND_CLASS, ..Default::default() };
+        RegisterClassW(&class);
+        let band = CreateWindowExW(WS_EX_NOACTIVATE, BAND_CLASS, PCWSTR::null(), WS_CHILD, 0, 0, 1, 1, Some(host), None, Some(instance), None)?;
+        // Yönetici olarak çalışan bir bar da her uygulamadan haber alabilsin.
+        for number in PLAIN.into_iter().chain(SHARED) {
+            let _ = ChangeWindowMessageFilterEx(band, WM_USER + number, MSGFLT_ALLOW, None);
+        }
+        SetPropW(host, BAND, Some(HANDLE(band.0)))
+    }
+}
+
+unsafe extern "system" fn listen(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    // Sekme ekleyip kaldırma, kabuğun kendi haberi olarak gelir.
+    let shell = msg == unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) };
+    let Some(number) = msg.checked_sub(WM_USER).filter(|n| *n < 0x400 || shell) else {
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    };
+    let owner = wparam.0 as isize;
+    match msg {
+        PROGRESS_VALUE => report(owner, Progress::Value(((lparam.0 as f32 / FULL).clamp(0.0, 1.0) * 100.0).round() / 100.0)),
+        PROGRESS_STATE => report(owner, Progress::State(lparam.0 as u32)),
+        _ if SHARED.contains(&number) && lparam.0 != 0 => unsafe {
+            let _ = SHFreeShared(HANDLE(lparam.0 as *mut _), GetCurrentProcessId());
+        },
+        _ => {}
+    }
+    // Solis kapanınca Windows'un çubuğu kaldığı yerden sürdürsün.
+    if (shell || PLAIN.contains(&number))
+        && let Some(tray) = windows_own()
+    {
+        let band = HWND(unsafe { GetPropW(tray, BAND) }.0);
+        if !band.is_invalid() {
+            let _ = unsafe { SendNotifyMessageW(band, msg, wparam, lparam) };
+        }
+    }
+    LRESULT(0)
+}
+
+/// Yüzdesi değişmeyen haber arayüzü uyandırmaz.
+fn report(owner: isize, progress: Progress) {
+    if LAST.replace(Some((owner, progress))) != Some((owner, progress)) {
+        MOVED.with_borrow(|to| {
+            if let Some(to) = to {
+                to(owner, progress);
+            }
+        });
+    }
 }
 
 fn lift(hwnd: HWND) {
@@ -250,7 +348,7 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             LRESULT(0)
         }
         WM_DESTROY => {
-            HOST.store(0, Ordering::Relaxed);
+            let _ = HOST.compare_exchange(hwnd.0 as isize, 0, Ordering::Relaxed, Ordering::Relaxed);
             unsafe { PostQuitMessage(0) };
             LRESULT(0)
         }
@@ -260,13 +358,19 @@ unsafe extern "system" fn receive(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
     }
 }
 
-fn forward(msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    let mut to = REAL.get();
-    if to.is_invalid() || !unsafe { IsWindow(Some(to)) }.as_bool() {
-        let Some(found) = real() else { return LRESULT(0) };
-        REAL.set(found);
-        to = found;
+/// `real`, bir kez aranır; Explorer yeniden başlayınca tazelenir.
+fn windows_own() -> Option<HWND> {
+    let known = REAL.get();
+    if unsafe { IsWindow(Some(known)) }.as_bool() {
+        return Some(known);
     }
+    let found = real()?;
+    REAL.set(found);
+    Some(found)
+}
+
+fn forward(msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let Some(to) = windows_own() else { return LRESULT(0) };
     let mut answer = 0usize;
     unsafe { SendMessageTimeoutW(to, msg, wparam, lparam, SMTO_ABORTIFHUNG, 3000, Some(&mut answer)) };
     LRESULT(answer as isize)

@@ -47,6 +47,14 @@ pub fn greeting(hour: u32) -> &'static str {
     }
 }
 
+/// Güneşin doğuştan batışa yolunun neresinde olduğu ve gece mi. Gece aynı yolu
+/// batıştan doğuşa ay yürür.
+pub fn sky(now: u32, (up, down): (u32, u32)) -> (f32, bool) {
+    let day = down.saturating_sub(up).clamp(1, 1439);
+    let since = (now + 1440 - up) % 1440;
+    if since < day { (since as f32 / day as f32, false) } else { ((since - day) as f32 / (1440 - day) as f32, true) }
+}
+
 /// Gece yarısından beri geçen dakika.
 pub fn minute_of_day() -> u32 {
     let now = unsafe { GetLocalTime() };
@@ -128,6 +136,15 @@ pub fn duration(minutes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sun_crosses_the_day_and_the_moon_the_night() {
+        let day = (420, 1140);
+        assert_eq!([sky(420, day), sky(780, day), sky(1140, day)], [(0.0, false), (0.5, false), (0.0, true)]);
+        assert_eq!(sky(60, day), (0.5, true));
+        assert!(sky(419, day).0 < 1.0);
+        assert!(sky(0, (0, 0)).0.is_finite());
+    }
 
     #[test]
     fn weeks_follow_the_iso_rule() {

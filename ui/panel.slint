@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, Mark, IconButton, Chip, Slider, Glass } from "theme.slint";
+import { Theme, Motion, Icon, Mark, IconButton, Chip, Slider, Glass, DayPath, Daylight } from "theme.slint";
 import { Data } from "data.slint";
 import { PanelData, CardKind, CardBody } from "cards.slint";
 export { PanelData, CardKind }
@@ -15,16 +15,18 @@ export struct CardItem {
     shown: bool,
 }
 
+// Çalan parça: solda kapak, sağda ad, düğmeler ve altında süre ile ses.
 component Player inherits Rectangle {
-    height: 84px;
-    border-radius: 20px;
+    height: 88px;
+    border-radius: 18px;
     background: Theme.pill;
     HorizontalLayout {
         padding: 10px;
-        spacing: 14px;
+        padding-right: 14px;
+        spacing: 13px;
         Rectangle {
-            width: 64px;
-            border-radius: 11px;
+            width: 68px;
+            border-radius: 12px;
             clip: true;
             background: Theme.pill;
             if Data.media-cover-middle.width > 0: Image { width: 100%; height: 100%; source: Data.media-cover-middle; image-fit: cover; }
@@ -32,16 +34,26 @@ component Player inherits Rectangle {
         }
         VerticalLayout {
             horizontal-stretch: 1;
-            alignment: center;
-            spacing: 3px;
-            Text { text: Data.media-title; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
-            Text { text: Data.media-artist; color: Theme.muted; font-size: 12px; overflow: elide; }
-            if Data.media-length != "": HorizontalLayout {
+            alignment: space-between;
+            HorizontalLayout {
+                spacing: 4px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: Data.media-title; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
+                    Text { text: Data.media-artist; color: Theme.muted; font-size: 12px; overflow: elide; }
+                }
+                IconButton { size: 34px; glyph: "\u{E892}"; enabled: Data.media-can-previous; clicked => { Data.media-previous(); } }
+                IconButton { size: 34px; filled: true; glyph: Data.media-playing ? "\u{E769}" : "\u{E768}"; clicked => { Data.media-toggle(); } }
+                IconButton { size: 34px; glyph: "\u{E893}"; enabled: Data.media-can-next; clicked => { Data.media-next(); } }
+            }
+            HorizontalLayout {
+                height: 28px;
                 spacing: 8px;
-                height: 16px;
-                Text { text: Data.media-position; color: Theme.muted; font-size: 10px; vertical-alignment: center; }
+                if Data.media-length != "": Text { text: Data.media-position; color: Theme.muted; font-size: 10px; vertical-alignment: center; }
                 Rectangle {
                     horizontal-stretch: 1;
+                    visible: Data.media-length != "";
                     Rectangle {
                         height: seek.has-hover ? 6px : 4px;
                         border-radius: self.height / 2;
@@ -56,36 +68,91 @@ component Player inherits Rectangle {
                     }
                     seek := TouchArea { clicked => { Data.media-seek(self.mouse-x / self.width); } }
                 }
-                Text { text: Data.media-length; color: Theme.muted; font-size: 10px; vertical-alignment: center; }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            HorizontalLayout {
-                spacing: 6px;
-                IconButton { size: 34px; glyph: "\u{E892}"; enabled: Data.media-can-previous; clicked => { Data.media-previous(); } }
-                IconButton { size: 34px; filled: true; glyph: Data.media-playing ? "\u{E769}" : "\u{E768}"; clicked => { Data.media-toggle(); } }
-                IconButton { size: 34px; glyph: "\u{E893}"; enabled: Data.media-can-next; clicked => { Data.media-next(); } }
-            }
-        }
-        // Yalnızca çalan uygulamanın sesi, bilgisayarınki değil.
-        if Data.media-has-volume: VerticalLayout {
-            alignment: center;
-            HorizontalLayout {
-                spacing: 4px;
-                padding-right: 6px;
-                IconButton { size: 34px; glyph: Data.media-volume-glyph; tint: Data.media-muted ? Theme.muted : Theme.text; clicked => { Data.media-mute(); } }
-                VerticalLayout {
-                    alignment: center;
-                    Slider {
-                        width: clamp(root.width * 0.15, 64px, 130px);
-                        value: Data.media-volume;
-                        muted: Data.media-muted;
-                        moved(to) => { Data.media-volume-set(to); }
-                    }
+                if Data.media-length != "": Text { text: Data.media-length; color: Theme.muted; font-size: 10px; vertical-alignment: center; }
+                // Yalnızca çalan uygulamanın sesi, bilgisayarınki değil.
+                if Data.media-has-volume: IconButton { size: 28px; glyph: Data.media-volume-glyph; tint: Data.media-muted ? Theme.muted : Theme.text; clicked => { Data.media-mute(); } }
+                if Data.media-has-volume: Slider {
+                    width: 60px;
+                    value: Data.media-volume;
+                    muted: Data.media-muted;
+                    moved(to) => { Data.media-volume-set(to); }
                 }
             }
         }
+    }
+}
+
+// Panelin başı günün ufkudur: solda selam ve günün özeti, ortada güneşin (gece
+// ayın) yolu ve onunla birlikte ilerleyen saat, müzik varsa sağda çalan parça.
+component Horizon inherits Rectangle {
+    in property <bool> player;
+    in-out property <bool> editing;
+    property <color> sky: Daylight.sky(Data.sun, Data.night);
+    property <length> player-width: root.player ? 410px : 0px;
+    property <length> path-width: root.width - 236px - 44px - root.player-width;
+    property <bool> path-shown: !root.editing && root.path-width >= 130px;
+    height: 112px;
+    border-radius: 22px;
+    clip: true;
+    background: @linear-gradient(100deg, root.sky.with-alpha(Theme.light ? 30% : 38%) 0%, root.sky.with-alpha(Theme.light ? 14% : 16%) 55%, Daylight.light(Data.sun, Data.night).with-alpha(16%) 100%);
+
+    VerticalLayout {
+        x: 18px;
+        width: 218px;
+        height: 100%;
+        alignment: center;
+        spacing: 2px;
+        Text { text: root.editing ? "Paneli düzenle" : Data.greeting; color: Theme.text; font-family: Theme.display; font-size: 25px; font-weight: 700; letter-spacing: -0.5px; overflow: elide; }
+        Text {
+            text: root.editing ? "Kartları sürükle, alttan yenisini seç." : root.path-shown ? Data.long-date : Data.time + "  " + Data.long-date;
+            color: Theme.text;
+            font-size: 13px;
+            font-weight: 500;
+            overflow: elide;
+        }
+        if !root.editing && Data.day-note != "": Text { text: Data.day-note; color: Theme.muted; font-size: 12px; overflow: elide; }
+    }
+
+    if root.path-shown: Rectangle {
+        x: 236px;
+        width: root.path-width;
+        height: 100%;
+        path := DayPath {
+            x: (parent.width - self.width) / 2;
+            y: 13px;
+            width: min(parent.width - 20px, 360px);
+            horizon: 62px;
+            sun: Data.sun;
+            night: Data.night;
+        }
+        // Ufuk çizgisi, altında güneşle birlikte yürüyen saat.
+        Rectangle { y: 75px; height: 1px; background: Theme.text.with-alpha(22%); }
+        Text {
+            x: clamp(path.x + path.at-x - self.width / 2, 0px, parent.width - self.width);
+            y: 80px;
+            width: 60px;
+            text: Data.time;
+            color: Theme.text;
+            font-family: Theme.display;
+            font-size: 19px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+    }
+
+    if root.player: Player {
+        x: root.width - 44px - self.width;
+        y: 12px;
+        width: root.player-width - 8px;
+    }
+
+    if !root.editing: IconButton { x: parent.width - 38px; y: 10px; glyph: "\u{E70F}"; tint: Theme.muted; clicked => { root.editing = true; } }
+    if root.editing: HorizontalLayout {
+        x: parent.width - self.width - 14px;
+        y: 14px;
+        width: self.preferred-width;
+        height: self.preferred-height;
+        Chip { text: "Bitti"; filled: true; clicked => { root.editing = false; } }
     }
 }
 
@@ -121,7 +188,10 @@ export component Panel inherits Window {
     property <length> full-width: root.alone ? root.cards[root.solo].span * root.step - 10px
         : max(root.columns, root.editing ? 4 : 2) * root.step - 10px + 32px;
     property <length> full-height: root.alone ? 290px
-        : min(root.room, 32px + 44px + 10px + (Data.media-active ? 94px : 0px) + root.grid-height + root.tray-height);
+        : min(root.room, 32px + 112px + 10px + (Data.media-active && !root.roomy ? 98px : 0px) + root.grid-height + root.tray-height);
+
+    // Çalan parça baştaki ufkun içine sığıyor mu?
+    property <bool> roomy: root.full-width > 820px;
 
     title: "Solis paneli";
     no-frame: true;
@@ -181,23 +251,11 @@ export component Panel inherits Window {
                 padding: 16px;
                 spacing: 10px;
 
-                HorizontalLayout {
-                    height: 44px;
-                    padding-left: 6px;
-                    padding-right: 4px;
-                    spacing: 14px;
-                    Text { text: Data.time; color: Theme.text; font-family: Theme.display; font-size: 34px; font-weight: 700; letter-spacing: -1px; vertical-alignment: center; }
-                    Text { text: Data.long-date; color: Theme.muted; font-size: 14px; font-weight: 500; vertical-alignment: center; }
-                    Rectangle { horizontal-stretch: 1; }
-                    if root.editing: Text { text: "Sürükleyerek yerini değiştir, alttan kart seç."; color: Theme.muted; font-size: 12px; vertical-alignment: center; }
-                    VerticalLayout {
-                        alignment: center;
-                        if root.editing: Chip { text: "Bitti"; filled: true; clicked => { root.editing = false; } }
-                        if !root.editing: IconButton { glyph: "\u{E70F}"; tint: Theme.muted; clicked => { root.editing = true; } }
-                    }
+                Horizon {
+                    player: Data.media-active && root.roomy && !root.editing;
+                    editing <=> root.editing;
                 }
-
-                if Data.media-active: Player { }
+                if Data.media-active && !root.roomy: Player { }
 
                 Flickable {
                     interactive: false;

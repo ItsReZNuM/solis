@@ -11,6 +11,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::config::Edge;
+use crate::jumps::{Jump, Jumps};
 use crate::widgets::{Card, Kind};
 use crate::{App, Menu, MenuRow, apps, launch, popup, search, with_app};
 
@@ -88,6 +89,8 @@ pub struct MenuBox {
     folder: RefCell<Option<String>>,
     /// Tepsi okuyla mı açıldı?
     of_tray: Cell<bool>,
+    /// Her doldurulduğunda artar; geç gelen satırlar başka menüye girmesin.
+    turn: Cell<u32>,
     before: Cell<HWND>,
     timer: Timer,
     /// Bardan çıkan fare barın etiketini susturur; ızgaranınki ayrı sayılır.
@@ -157,6 +160,7 @@ impl MenuBox {
             width_of: Cell::new(Kind::Apps),
             folder: RefCell::default(),
             of_tray: Cell::default(),
+            turn: Cell::default(),
             before: Cell::default(),
             timer: Timer::default(),
             label_timer: Timer::default(),
@@ -227,6 +231,7 @@ impl MenuBox {
     }
 
     fn fill(&self, items: Vec<Item>) {
+        self.turn.set(self.turn.get().wrapping_add(1));
         let rows: Vec<MenuRow> = items.iter().map(|item| item.row.clone()).collect();
         self.items.replace(items);
         self.rows.set_vec(rows);
@@ -327,6 +332,29 @@ impl MenuBox {
         action(app);
     }
 
+    /// Uygulamanın kendi kısayolları bardan en uzağa konur: farenin altındaki
+    /// satırlar yerinden oynamasın.
+    fn add_jumps(&self, app: &App, jumps: Jumps, title: slint::SharedString) {
+        let mut items = self.items.take();
+        // Klavyeyle ya da fareyle seçili satır seçili kalsın.
+        let selected = self.ui.get_selected();
+        let mut moved = 0;
+        let mut rows = jump_items(jumps, title);
+        if app.bar.config().edge == Edge::Bottom {
+            rows.push(separator());
+            let at = items.iter().take_while(|item| item.row.header).count();
+            moved = rows.len() as i32;
+            items.splice(at..at, rows);
+        } else {
+            items.push(separator());
+            items.extend(rows);
+        }
+        self.fill(items);
+        if selected >= 0 {
+            self.ui.set_selected(selected + moved);
+        }
+    }
+
     fn show_page(&self, parent: Option<fn(&App) -> Vec<Item>>, items: Vec<Item>) {
         self.fill(items);
         self.parent.set(parent);
@@ -345,10 +373,75 @@ pub fn open_for_pointer(app: &App) {
             return app.menu.open(app, crate::folders::items(app, &folder, &name));
         }
         if app.apps.program(row).is_some() {
-            return app.menu.open(app, app_items(app, row));
+            let program = app.apps.program(row).unwrap_or_default();
+            return open_for_program(app, app_items(app, row, &program), program, app.apps.hwnd(row), app.apps.title(row).unwrap_or_default());
         }
     }
     app.menu.open(app, pointer_items(app, kind));
+}
+
+/// Uygulamanın menüsünü açar; son dosyaları ve kısayolları okununca eklenir.
+pub fn open_for_program(app: &App, items: Vec<Item>, program: String, window: Option<HWND>, title: slint::SharedString) {
+    app.menu.open(app, items);
+    let turn = app.menu.turn.get();
+    let (window, title) = (window.map(|hwnd| hwnd.0 as isize), title.to_string());
+    crate::catalog::worker(move || {
+        let id = window.and_then(|hwnd| {
+            crate::icon::any_id(HWND(hwnd as *mut _))
+        });
+        let jumps = crate::jumps::read(&program, id);
+        if !jumps.is_empty() {
+            crate::on_app(move |app| {
+                if app.menu.is_open() && app.menu.turn.get() == turn {
+                    app.menu.add_jumps(app, jumps, title.into());
+                }
+            });
+        }
+    });
+}
+
+/// Menüde görünen kısayol sayısı; kalanı ayrı sayfada.
+const JUMPS: usize = 6;
+
+/// Son dosyalar ve kısayollar arasında yeri paylaştırır: biri azsa öteki doldurur.
+fn share(recent: usize, tasks: usize) -> (usize, usize) {
+    let all = recent + tasks <= JUMPS;
+    // Hepsi sığmıyorsa bir satır "Hepsi" için kalır.
+    let room = if all { JUMPS } else { JUMPS - 1 };
+    let mine = tasks.min((room / 2).max(room.saturating_sub(recent)));
+    (recent.min(room - mine), mine)
+}
+
+fn jump_items(jumps: Jumps, title: slint::SharedString) -> Vec<Item> {
+    let rows = |list: &[Jump], glyph: &'static str| -> Vec<Item> {
+        list.iter()
+            .map(|jump| {
+                let open = jump.open.clone();
+                item(glyph, jump.name.as_str(), move |app| {
+                    app.make_way();
+                    crate::jumps::open(open.clone());
+                })
+            })
+            .collect()
+    };
+    let both = move |recent: &[Jump], tasks: &[Jump]| {
+        let mut items = rows(recent, "\u{E8A5}");
+        if !recent.is_empty() && !tasks.is_empty() {
+            items.push(separator());
+        }
+        items.extend(rows(tasks, "\u{E8A7}"));
+        items
+    };
+    let (recent, tasks) = share(jumps.recent.len(), jumps.tasks.len());
+    let mut items = both(&jumps.recent[..recent], &jumps.tasks[..tasks]);
+    if recent + tasks < jumps.recent.len() + jumps.tasks.len() {
+        items.push(item("\u{E712}", "Hepsi", move |app| {
+            let mut page = vec![header(Image::default(), "\u{E737}", title.clone())];
+            page.extend(both(&jumps.recent, &jumps.tasks));
+            app.menu.show_page(None, page);
+        }).page());
+    }
+    items
 }
 
 fn pointer_items(app: &App, kind: Option<Kind>) -> Vec<Item> {
@@ -485,12 +578,11 @@ fn general_items(app: &App) -> Vec<Item> {
     ]
 }
 
-fn app_items(app: &App, row: usize) -> Vec<Item> {
+fn app_items(app: &App, row: usize, program: &str) -> Vec<Item> {
     let window = app.apps.hwnd(row);
     let title = app.apps.title(row).unwrap_or_default();
     let mut items = vec![header(app.apps.icon(row), "\u{E737}", title.clone())];
-    let program = app.apps.program(row).unwrap_or_default();
-    items.extend(program_items(app, &program, window));
+    items.extend(program_items(app, program, window));
     items
 }
 
@@ -630,6 +722,12 @@ pub fn tray_items(app: &App, name: &str, icon: Image, path: String) -> Vec<Item>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn files_and_shortcuts_share_the_room() {
+        assert_eq!([share(0, 0), share(2, 3), share(0, 6), share(6, 0)], [(0, 0), (2, 3), (0, 6), (6, 0)]);
+        assert_eq!([share(8, 0), share(8, 8), share(1, 8), share(8, 1)], [(5, 0), (3, 2), (1, 4), (4, 1)]);
+    }
 
     #[test]
     fn grids_stay_close_to_square() {

@@ -39,10 +39,11 @@ export global Theme {
     out property <color> bad: root.light ? #c0332f : #ff8f8f;
     // Her widget kendi renginde mi, yoksa hepsi temanın renginde mi?
     in-out property <bool> colorful: true;
-    out property <string> font: "Segoe UI Variable Text";
+    // Windows 10'da bunların yerine eskileri gelir.
+    in-out property <string> font: "Segoe UI Variable Text";
     // Büyük rakam ve başlıklar için aynı ailenin iri kesimi.
-    out property <string> display: "Segoe UI Variable Display";
-    out property <string> icons: "Segoe Fluent Icons";
+    in-out property <string> display: "Segoe UI Variable Display";
+    in-out property <string> icons: "Segoe Fluent Icons";
 
     // Bir widget'ın renk tonundan şeması: vurgu, vurgunun üstündeki yazı, zemin.
     // Eksi ton renksiz demektir.
@@ -80,6 +81,78 @@ export global Motion {
     out property <easing> ease: cubic-bezier(0.2, 0.9, 0.3, 1);
     // Hedefi biraz aşıp geri oturur.
     out property <easing> spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+}
+
+// Günün gökyüzü: gece çivit, gündüz mavi, ufka yakınken kızıl.
+export global Daylight {
+    public pure function sky(sun: float, night: bool) -> color {
+        night ? #5b62d6 : #4a9df0.mix(#f0764a, clamp(sin(180deg * sun) * 1.6 - 0.15, 0, 1))
+    }
+    public pure function light(sun: float, night: bool) -> color {
+        night ? (Theme.light ? #6a70c8 : #e4e6ff) : (Theme.light ? #e08a12 : #ffd36b).mix(#ff8a4c, clamp(sin(180deg * sun) * 1.6 - 0.15, 0, 1))
+    }
+}
+
+// Ufkun üstünde günün yolu ve şu an nerede olduğu.
+export component DayPath inherits Rectangle {
+    in property <float> sun;
+    in property <bool> night;
+    // Ufkun yukarıdan uzaklığı ve gökcisminin boyu.
+    in property <length> horizon;
+    in property <length> body: 22px;
+    in property <length> stroke: 2px;
+    property <length> rx: root.width / 2 - root.body / 2 - 2px;
+    property <length> ry: root.horizon - root.body / 2 - 2px;
+    property <float> t: clamp(root.sun, 0, 1);
+    out property <length> at-x: root.width / 2 - root.rx * cos(180deg * root.t);
+    out property <length> at-y: root.horizon - root.ry * sin(180deg * root.t);
+    property <color> glow: Daylight.light(root.sun, root.night);
+    // Ufka inen gökcisminin altı görünmez.
+    height: root.horizon + 1px;
+    clip: true;
+
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        stroke: Theme.text.with-alpha(20%);
+        stroke-width: root.stroke;
+        MoveTo { x: (root.width / 2 - root.rx) / 1px; y: root.horizon / 1px; }
+        ArcTo { x: (root.width / 2 + root.rx) / 1px; y: root.horizon / 1px; radius-x: root.rx / 1px; radius-y: root.ry / 1px; sweep: true; }
+    }
+    if root.t > 0.02: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: root.width / 1px;
+        viewbox-height: root.height / 1px;
+        stroke: root.glow;
+        stroke-width: root.stroke;
+        MoveTo { x: (root.width / 2 - root.rx) / 1px; y: root.horizon / 1px; }
+        ArcTo { x: root.at-x / 1px; y: root.at-y / 1px; radius-x: root.rx / 1px; radius-y: root.ry / 1px; sweep: true; }
+    }
+    if !root.night: Rectangle {
+        x: root.at-x - self.width / 2;
+        y: root.at-y - self.height / 2;
+        width: root.body;
+        height: root.body;
+        border-radius: self.width / 2;
+        background: root.glow;
+    }
+    // Hilal: dış yay ve onu kesen iç yay.
+    if root.night: Path {
+        x: root.at-x - self.width / 2;
+        y: root.at-y - self.height / 2;
+        width: root.body;
+        height: root.body;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: root.glow;
+        MoveTo { x: 14; y: 1; }
+        ArcTo { x: 23; y: 14; radius-x: 11.2; radius-y: 11.2; large-arc: true; sweep: false; }
+        ArcTo { x: 14; y: 1; radius-x: 9.4; radius-y: 9.4; large-arc: false; sweep: true; }
+        Close { }
+    }
 }
 
 // Cam temada pencerenin arkasındaki görüntü. Köşeleri yuvarlak ve kırpan bir

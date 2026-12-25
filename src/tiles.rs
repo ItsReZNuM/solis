@@ -312,7 +312,7 @@ impl Tiles {
         let shown: Vec<Kind> = Kind::ALL.iter().copied().filter(|k| app.board.shows(*k)).collect();
         if *self.shown.borrow() != shown {
             let changed = |kind: Kind| shown.contains(&kind) != self.shown.borrow().contains(&kind);
-            let (tray_changed, copied_changed) = (changed(Kind::Tray), changed(Kind::Copied));
+            let (tray_changed, copied_changed) = (changed(Kind::Tray) || changed(Kind::Apps), changed(Kind::Copied));
             self.shown.replace(shown);
             self.minute(app);
             self.levels_changed(app);
@@ -1070,9 +1070,10 @@ impl Tiles {
         self.update_tray();
     }
 
-    /// Tepsi widget'ı bardayken simgelerin sahipleri dinlenir.
+    /// Tepsi widget'ı bardayken simgelerin sahipleri, uygulamalar bardayken
+    /// ilerlemeleri dinlenir.
     pub fn sync_tray(&self, app: &App) {
-        if !app.board.shows(Kind::Tray) {
+        if !self.shows(app, &[Kind::Tray, Kind::Apps]) {
             trayhost::stop();
             self.tray_live.borrow_mut().clear();
             return;
@@ -1083,8 +1084,12 @@ impl Tiles {
                 app.tiles.tray_live.replace(icons);
                 app.tiles.show_tray(app);
             });
+        }, |hwnd, progress| {
+            crate::on_app(move |app| app.apps.progressed(windows::Win32::Foundation::HWND(hwnd as *mut _), progress));
         });
-        self.update_tray();
+        if app.board.shows(Kind::Tray) {
+            self.update_tray();
+        }
     }
 
     pub fn tray_menu(&self, app: &App, row: usize) {

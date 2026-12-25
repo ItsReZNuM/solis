@@ -8,13 +8,14 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use slint::{Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, w};
 
 use crate::icon::Face;
+use crate::trayhost::Progress;
 use crate::{AppItem, icon, popup};
 
 /// `HSHELL_REDRAW`, pencere dikkat isterken gelen biçimi.
@@ -30,6 +31,32 @@ struct Window {
     program: String,
     /// Başlat menüsündeki adı; oradan eklenen uygulamayı penceresiyle eşler.
     menu_name: Option<String>,
+}
+
+/// Pencerenin simgesinde gösterilecekler.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Mark {
+    /// Yanıp sönerek dikkat istedi, kullanıcı daha bakmadı.
+    calling: bool,
+    /// `Progress::State`ın değeri.
+    state: u32,
+    value: f32,
+}
+
+impl Mark {
+    fn take(&mut self, progress: Progress) {
+        match progress {
+            Progress::Value(value) => {
+                self.value = value;
+                // Durum söylemeden yalnızca oran veren uygulama "sürüyor" demek ister.
+                if matches!(self.state, 0 | 1) {
+                    self.state = 2;
+                }
+            }
+            Progress::State(0) => (self.state, self.value) = (0, 0.0),
+            Progress::State(state) => self.state = state,
+        }
+    }
 }
 
 /// Kapalıyken de barda duran uygulama ya da bir uygulama klasörü.
@@ -171,6 +198,8 @@ pub struct FolderApp {
 pub struct Apps {
     windows: RefCell<Vec<Window>>,
     active: Cell<HWND>,
+    /// Barda olmasa da haber gönderen pencerelerin işaretleri.
+    marks: RefCell<HashMap<isize, Mark>>,
     model: Rc<VecModel<AppItem>>,
     refresh: Timer,
     pins: RefCell<Vec<Pin>>,
@@ -208,6 +237,7 @@ impl Apps {
         let apps = Rc::new(Self {
             windows: RefCell::default(),
             active: Cell::default(),
+            marks: RefCell::default(),
             model: Rc::default(),
             refresh: Timer::default(),
             pins: RefCell::new(saved.apps),
@@ -290,6 +320,15 @@ impl Apps {
             return Vec::new();
         }
         self.windows.borrow().iter().filter(|w| same(&w.program, program)).map(|w| w.hwnd).collect()
+    }
+
+    pub fn windows_here(&self) -> Vec<HWND> {
+        self.windows.borrow().iter().map(|w| w.hwnd).collect()
+    }
+
+    /// Bir simge sürükleniyor mu?
+    pub fn is_held(&self) -> bool {
+        self.held.get()
     }
 
     pub fn open_count(&self) -> usize {
@@ -564,13 +603,15 @@ impl Apps {
             windows.extend(new);
         }
         self.follow_versions();
-        self.active.set(foreground());
+        self.marks.borrow_mut().retain(|hwnd, _| unsafe { IsWindow(Some(HWND(*hwnd as *mut _))) }.as_bool());
+        self.arrived();
         self.publish();
         crate::with_app(|app| {
             app.tiles.windows_changed(app);
             app.preview.windows_changed(app);
             app.scenes.opened(app, &fresh);
             crate::folders::refresh(app);
+            app.tuck.sync(app);
         });
     }
 
@@ -612,10 +653,58 @@ impl Apps {
         }
     }
 
+    /// Öne gelen pencerenin beklediği dikkat verilmiş olur.
+    fn arrived(&self) {
+        let front = foreground();
+        self.active.set(front);
+        if let Some(mark) = self.marks.borrow_mut().get_mut(&(front.0 as isize)) {
+            mark.calling = false;
+        }
+    }
+
+    /// Pencere dikkat istiyor. Öndeyse zaten bakılıyordur.
+    fn called(&self, hwnd: HWND) {
+        let hwnd = root_owner(hwnd);
+        if hwnd == foreground() || !self.lists(hwnd) {
+            return;
+        }
+        let before = std::mem::replace(&mut self.marks.borrow_mut().entry(hwnd.0 as isize).or_default().calling, true);
+        if !before {
+            self.publish();
+            crate::with_app(|app| app.tuck.call(app));
+        }
+    }
+
+    /// Uygulama bir penceresinin ilerlemesini bildirdi.
+    pub fn progressed(&self, hwnd: HWND, progress: Progress) {
+        let hwnd = root_owner(hwnd);
+        let before = self.mark(hwnd);
+        let mut mark = before;
+        mark.take(progress);
+        if mark != before {
+            self.marks.borrow_mut().insert(hwnd.0 as isize, mark);
+            if self.lists(hwnd) {
+                self.publish();
+            }
+        }
+    }
+
+    fn lists(&self, hwnd: HWND) -> bool {
+        self.windows.borrow().iter().any(|w| w.hwnd == hwnd)
+    }
+
+    fn mark(&self, hwnd: HWND) -> Mark {
+        self.marks.borrow().get(&(hwnd.0 as isize)).copied().unwrap_or_default()
+    }
+
     /// Bir simgenin bardaki görünüşü.
     fn row(&self, slot: &Slot) -> Option<AppItem> {
         if !slot.hwnd.is_invalid() {
+            let mark = self.mark(slot.hwnd);
             return self.windows.borrow().iter().find(|w| w.hwnd == slot.hwnd).map(|w| AppItem {
+                calling: mark.calling,
+                progress: mark.value,
+                progress_state: mark.state as i32,
                 active: w.hwnd == self.active.get(),
                 minimized: unsafe { IsIconic(w.hwnd) }.as_bool(),
                 ..item(w.face.clone())
@@ -626,7 +715,12 @@ impl Apps {
             return Some(AppItem { closed: true, ..item(self.pin_face(&pin.program)) });
         }
         let open: Vec<HWND> = pin.apps.iter().flat_map(|app| self.windows_of(&app.program)).collect();
+        let marks: Vec<Mark> = open.iter().map(|hwnd| self.mark(*hwnd)).collect();
+        let busy = marks.iter().find(|m| m.state != 0).copied().unwrap_or_default();
         Some(AppItem {
+            calling: marks.iter().any(|m| m.calling),
+            progress: busy.value,
+            progress_state: busy.state as i32,
             active: open.contains(&self.active.get()),
             closed: open.is_empty(),
             folder: true,
@@ -655,7 +749,7 @@ impl Apps {
                 if listed {
                     // Liste değişmedi, yalnızca öndeki değişti.
                     self.reload_icon(hwnd);
-                    self.active.set(foreground());
+                    self.arrived();
                     self.publish();
                 } else {
                     self.reload_soon();
@@ -663,6 +757,9 @@ impl Apps {
                 crate::trayhost::raise();
                 crate::with_app(|app| {
                     app.bar.update_fullscreen();
+                    if listed {
+                        app.tuck.sync(app);
+                    }
                     // Hareketli duvar kağıdı programları değişikliği haber
                     // vermez; masaüstüne dönüşte, en çok dakikada bir bakmak yeter.
                     let due = self.looked.get().is_none_or(|at| at.elapsed() > LOOK_AGAIN);
@@ -696,7 +793,11 @@ impl Apps {
 pub fn shell_event(code: usize, hwnd: HWND) {
     with(|apps| match code as u32 {
         HSHELL_WINDOWCREATED | HSHELL_WINDOWDESTROYED | HSHELL_WINDOWREPLACED => apps.reload_soon(),
-        HSHELL_REDRAW | HSHELL_FLASH => apps.renamed(hwnd),
+        HSHELL_FLASH => {
+            apps.renamed(hwnd);
+            apps.called(hwnd);
+        }
+        HSHELL_REDRAW => apps.renamed(hwnd),
         _ => {}
     });
 }
@@ -763,7 +864,7 @@ fn program_of(hwnd: HWND, processes: &Processes) -> String {
     let path = icon::exe_path(hwnd).unwrap_or_default();
     // Mağaza uygulamaları dosyasından değil kimliğinden açılır.
     let packaged = class(hwnd) == "ApplicationFrameWindow" || path.to_lowercase().contains("\\windowsapps\\");
-    match packaged.then(|| icon::app_id(hwnd).or_else(|| icon::package_id(hwnd))).flatten() {
+    match packaged.then(|| icon::any_id(hwnd)).flatten() {
         Some(id) => format!("shell:AppsFolder\\{id}"),
         None => launcher(hwnd, &path, processes).unwrap_or(path),
     }
@@ -878,11 +979,30 @@ fn is_top_level(hwnd: HWND) -> bool {
 
 /// Öndeki pencere bir iletişim kutusuysa onu açan ana pencere.
 pub fn foreground() -> HWND {
-    unsafe { GetAncestor(GetForegroundWindow(), GA_ROOTOWNER) }
+    root_owner(unsafe { GetForegroundWindow() })
+}
+
+fn root_owner(hwnd: HWND) -> HWND {
+    unsafe { GetAncestor(hwnd, GA_ROOTOWNER) }
 }
 
 pub fn desktop_in_front() -> bool {
     matches!(class(foreground()).as_str(), "Progman" | "WorkerW")
+}
+
+/// Ekranı kaplayan pencerelerin en üstteki yalnızca büyütülmüş mü? Oyunlar ve
+/// tarayıcının tam ekranı çerçevesini bırakır, onlar tam ekrandır.
+pub fn is_under_maximized(screen: crate::geometry::Rect) -> bool {
+    let covers = |hwnd: &HWND| {
+        let mut r = RECT::default();
+        let known = unsafe { !IsIconic(*hwnd).as_bool() && GetWindowRect(*hwnd, &mut r).is_ok() };
+        known && r.left <= screen.left && r.top <= screen.top && r.right >= screen.right && r.bottom >= screen.bottom
+    };
+    // Barda listelenmeyen bir pencere de ekranı kaplıyor olabilir.
+    let front = foreground();
+    std::iter::once(front).filter(|_| !desktop_in_front()).chain(by_recency()).find(covers).is_some_and(|hwnd| unsafe {
+        IsZoomed(hwnd).as_bool() && WINDOW_STYLE(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32).contains(WS_THICKFRAME)
+    })
 }
 
 fn title(hwnd: HWND) -> SharedString {
@@ -915,6 +1035,18 @@ pub fn item(face: Face) -> AppItem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn progress_follows_what_the_app_says() {
+        let mut mark = Mark::default();
+        mark.take(Progress::Value(0.25));
+        assert_eq!((mark.state, mark.value), (2, 0.25));
+        mark.take(Progress::State(4));
+        mark.take(Progress::Value(0.5));
+        assert_eq!((mark.state, mark.value), (4, 0.5));
+        mark.take(Progress::State(0));
+        assert_eq!(mark, Mark::default());
+    }
 
     #[test]
     #[ignore = "ölçüm"]

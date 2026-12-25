@@ -165,6 +165,22 @@ impl Accent {
     }
 }
 
+/// Yazı, iri yazı ve simge yazı tipleri. Windows 11'inkiler Windows 10'da yoktur;
+/// oradaki simge yazı tipi aynı numaralarla aynı simgeleri taşır.
+pub fn fonts() -> [&'static str; 3] {
+    static FOUND: std::sync::LazyLock<[&str; 3]> = std::sync::LazyLock::new(|| {
+        let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let has = |file: &str| std::path::Path::new(&windows).join("Fonts").join(file).exists();
+        choose(has("SegUIVar.ttf"), has("SegoeIcons.ttf"))
+    });
+    *FOUND
+}
+
+fn choose(variable: bool, fluent: bool) -> [&'static str; 3] {
+    let [text, display] = if variable { ["Segoe UI Variable Text", "Segoe UI Variable Display"] } else { ["Segoe UI"; 2] };
+    [text, display, if fluent { "Segoe Fluent Icons" } else { "Segoe MDL2 Assets" }]
+}
+
 impl Shape {
     /// `height` boyundaki bir kutunun köşesi.
     pub fn radius(self, height: f32) -> f32 {
@@ -180,6 +196,12 @@ impl Shape {
 mod tests {
     use super::*;
     use crate::palette::contrast;
+
+    #[test]
+    fn windows_10_gets_its_own_fonts() {
+        assert_eq!(choose(false, false), ["Segoe UI", "Segoe UI", "Segoe MDL2 Assets"]);
+        assert_eq!(choose(true, true)[2], "Segoe Fluent Icons");
+    }
 
     #[test]
     fn everything_is_readable_in_every_theme() {

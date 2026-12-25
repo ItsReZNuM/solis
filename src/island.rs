@@ -14,6 +14,7 @@ use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_LOOP};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::{PCWSTR, w};
 
+use crate::almanac;
 use crate::calendar::{self, Date};
 use crate::config::Edge;
 use crate::countdown::{self, Countdown};
@@ -276,6 +277,10 @@ impl Island {
         } else {
             self.hover_timer.stop();
         }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.panel.get_open()
     }
 
     fn cursor_inside(&self) -> bool {
@@ -730,7 +735,39 @@ impl Island {
         data.set_todos(ModelRc::new(VecModel::from(rows)));
         data.set_todo_day(self.day.get().map(|d| day_name(d, today)).unwrap_or_default().into());
         self.update_calendar();
+        self.update_sky();
         with_app(|app| app.tiles.todos_changed(app));
+    }
+
+    /// Panelin başındaki ufuk ve adadaki küçük güneş.
+    pub fn update_sky(&self) {
+        let now = almanac::minute_of_day();
+        let forecast = self.forecast.borrow();
+        // Şehir seçilmediyse orta bir gün.
+        let sun = forecast.as_ref().and_then(|f| f.sun.first().copied()).unwrap_or((420, 1140));
+        let (at, night) = almanac::sky(now, sun);
+        let note = self.day_note(now, forecast.as_ref());
+        self.each(|data| {
+            data.set_sun(at);
+            data.set_night(night);
+            data.set_greeting(almanac::greeting(now / 60).into());
+            data.set_day_note(note.as_str().into());
+        });
+    }
+
+    /// Önce sıradaki saatli iş, yoksa kalan işler, o da yoksa hava.
+    fn day_note(&self, now: u32, forecast: Option<&Forecast>) -> String {
+        let today = Date::today();
+        let todos = self.todos.borrow();
+        let left: Vec<_> = todos.of_day(today, today).into_iter().map(|i| &todos.items()[i]).filter(|t| !t.done).collect();
+        if let Some((time, todo)) = left.iter().filter(|t| t.date() == Some(today) && t.minute() >= Some(now)).find_map(|t| Some((t.time.as_deref()?, t))) {
+            return format!("{time} {}", todo.text);
+        }
+        match (left.len(), forecast) {
+            (0, Some(f)) => format!("{}° {}", f.temperature, f.text),
+            (0, None) => String::new(),
+            (n, _) => format!("{n} iş seni bekliyor"),
+        }
     }
 
     pub fn update_calendar(&self) {
@@ -759,6 +796,7 @@ impl Island {
         data.set_weather_temperature("".into());
         data.set_weather_status("".into());
         self.forecast.take();
+        self.update_sky();
         with_app(|app| self.show_weather(app));
     }
 
@@ -886,6 +924,7 @@ impl Island {
         data.set_weather_temperature(format!("{}°", forecast.temperature).into());
         data.set_weather_days(ModelRc::new(VecModel::from(days)));
         self.forecast.replace(Some(forecast));
+        self.update_sky();
         with_app(|app| self.show_weather(app));
     }
 }

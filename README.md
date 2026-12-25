@@ -5,7 +5,11 @@ Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun b
 - Açık pencereler, klasörler, sabitlenen uygulamalar ve 100'den fazla widget
 - Windows'un kendi çubuğunu sevenler için klasik düzen: tek parça bar, ortada başlat, arama ve uygulamalar
 - Arama ve uygulama ekranı, hızlı ayarlar, pencere değiştirici, ada ve paneli
+- Ada panelinin başı günün ufku: güneş ya da ay yolunda ilerler, saat onunla birlikte yürür
 - Kullanıma göre profiller, pencere düzenleri, simge üstünde canlı önizleme
+- Dikkat isteyen uygulamanın simgesi renklenir, indirme ve kopyalama yüzdesi simgenin altında dolar
+- Sağ tıkta uygulamanın son dosyaları ve kendi kısayolları. Windows'un tuttuğu listeden yalnızca menü açılırken okunur, hiçbir yere yazılmaz
+- İstenirse bir pencere ekranı kaplayınca gizlenir, fare kenara gelince geri döner
 - Dosya rafı, hazır metinler, renk seçici ve ekrandan yazı kopyalama
 - Temalar, vurgu renkleri, köşe ve yüzey seçenekleri. "Cam" temasında arkası görünür, açılan pencerelerde çok hafif bulanıktır; bunun için pencere açılırken ekrana bir kez bakılır, görüntü yalnızca bellekte durur ve pencere kapanınca silinir
 - Yapay zekâ sohbet kartları ve hesap kartları (Gmail, Google Takvim, GitHub, Linear, Stripe, Shopify, YouTube)

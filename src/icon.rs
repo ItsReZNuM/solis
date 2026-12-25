@@ -3,6 +3,7 @@
 use std::ffi::c_void;
 
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
+use windows::Win32::Foundation::PROPERTYKEY;
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
@@ -60,12 +61,23 @@ fn window_icon(hwnd: HWND) -> Option<HICON> {
 pub fn app_id(hwnd: HWND) -> Option<String> {
     unsafe {
         let store: IPropertyStore = SHGetPropertyStoreForWindow(hwnd).ok()?;
-        let value = store.GetValue(&PKEY_AppUserModel_ID).ok()?;
-        let text = PropVariantToStringAlloc(&value).ok()?;
-        let id = text.to_string().ok();
-        CoTaskMemFree(Some(text.0 as *const c_void));
-        id.filter(|id| !id.is_empty())
+        property(&store, &PKEY_AppUserModel_ID)
     }
+}
+
+/// Özelliğin yazı hali; boşsa yoktur.
+pub fn property(store: &IPropertyStore, key: &PROPERTYKEY) -> Option<String> {
+    unsafe {
+        let text = PropVariantToStringAlloc(&store.GetValue(key).ok()?).ok()?;
+        let owned = text.to_string().ok();
+        CoTaskMemFree(Some(text.0 as *const c_void));
+        owned.filter(|t| !t.trim().is_empty())
+    }
+}
+
+/// Pencerenin söylediği kimlik, yoksa paketinin kimliği.
+pub fn any_id(hwnd: HWND) -> Option<String> {
+    app_id(hwnd).or_else(|| package_id(hwnd))
 }
 
 /// Mağaza paketinden çalışan sürecin kimliği. Penceresi kendi kimliğini

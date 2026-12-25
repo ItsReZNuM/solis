@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, IconButton, Badge, Pop, Lift, WinLogo, Ring, ClockFace, MoonFace } from "theme.slint";
+import { Theme, Motion, Icon, IconButton, Badge, Pop, Lift, WinLogo, Ring, ClockFace, MoonFace, DayPath } from "theme.slint";
 import { Data, AppItem, Tile, Hour, Equalizer } from "data.slint";
 import { SkyIcon } from "sky.slint";
 
@@ -576,6 +576,16 @@ component AppButton inherits Rectangle {
         border-color: Theme.accent;
         animate background { duration: 120ms; }
 
+        // Dikkat isteyen uygulama birkaç kez yanıp söner, bakılana kadar renkli kalır.
+        Rectangle {
+            border-radius: Theme.inner;
+            background: Theme.warning.with-alpha(38%);
+            border-width: 1px;
+            border-color: Theme.warning.with-alpha(70%);
+            opacity: app.calling ? 1 : 0;
+            animate opacity { duration: app.calling ? 420ms : 160ms; iteration-count: app.calling ? 5 : 1; direction: alternate; }
+        }
+
         // Simgenin kendi renginden, alttan vuran ışık.
         Rectangle {
             border-radius: Theme.inner;
@@ -592,12 +602,34 @@ component AppButton inherits Rectangle {
             animate size, y { duration: 200ms; easing: Motion.spring; }
         }
 
-        if !app.closed: Rectangle {
+        if app.progress-state != 0: Rectangle {
+            property <color> ink: app.progress-state == 4 ? Theme.bad : app.progress-state == 8 ? Theme.warning : Theme.good;
+            y: parent.height - self.height - 1px;
+            width: 28px;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.track;
+            if app.progress-state != 1: Rectangle {
+                x: 0;
+                width: max(4px, parent.width * clamp(app.progress, 0, 1));
+                border-radius: 2px;
+                background: parent.ink;
+                animate width { duration: 200ms; easing: ease-out; }
+            }
+            // Ne kadar kaldığı bilinmiyor: üç kısa parça.
+            for i in app.progress-state == 1 ? 3 : 0: Rectangle {
+                x: i * 10px;
+                width: 8px;
+                border-radius: 2px;
+                background: parent.ink;
+            }
+        }
+        if !app.closed && app.progress-state == 0: Rectangle {
             y: parent.height - self.height - 1px;
             width: app.active ? 14px : root.away == 0 ? 10px : 4px;
             height: 3px;
             border-radius: 1.5px;
-            background: app.active ? Theme.accent : root.away == 0 ? (Theme.light ? root.glow.darker(40%) : root.glow) : Theme.muted;
+            background: app.calling ? Theme.warning : app.active ? Theme.accent : root.away == 0 ? (Theme.light ? root.glow.darker(40%) : root.glow) : Theme.muted;
             animate width { duration: 180ms; easing: ease-out; }
         }
     }
@@ -816,6 +848,10 @@ component IslandWidget inherits Rectangle {
                 width: Data.timer-text.character-count * 8px;
                 horizontal-alignment: center;
                 text: Data.timer-text;
+            }
+            if !Data.timer-over && !Data.media-active && !Data.timer-active && !(root.limit > 0px && root.limit < 116px): VerticalLayout {
+                alignment: center;
+                DayPath { width: 26px; horizon: 14px; body: 8px; stroke: 1.5px; sun: Data.sun; night: Data.night; }
             }
             if !Data.timer-over && !Data.media-active && !Data.timer-active: Label { text: Data.time; }
             if root.buttons: Rectangle { width: 58px; }

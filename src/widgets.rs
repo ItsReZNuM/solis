@@ -117,7 +117,7 @@ kinds! {
 
     Clock Tile 1 265 (Clock) "\u{E823}" "Saat ve tarih" "Saat ve tarih.";
     Seconds Tile 1 250 (Clock) "\u{E916}" "Saniyeli saat" "Saniyesiyle birlikte saat.";
-    Analog Analog 1 235 (Clock) "\u{E917}" "Akrepli saat" "Küçük akrepli saat.";
+    Analog Analog 1 235 (Clock) "\u{E823}" "Akrepli saat" "Küçük akrepli saat.";
     Flip Flip 1 30 (Clock) "\u{E823}" "Yaprak saat" "Eski garların çevrilen yapraklı saati.";
     Words Tile 1 310 (Clock) "\u{E8D2}" "Yazıyla saat" "Saati okunuşuyla yazar.";
     Binary Binary 1 150 (Clock) "\u{E81E}" "İkili saat" "Saat ve dakika rakam yerine ışıklarla.";

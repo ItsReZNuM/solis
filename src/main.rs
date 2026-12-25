@@ -36,6 +36,7 @@ mod http;
 mod ical;
 mod icon;
 mod island;
+mod jumps;
 mod keys;
 mod layout;
 mod lens;
@@ -75,6 +76,7 @@ mod tiles;
 mod todos;
 mod tray;
 mod trayhost;
+mod tuck;
 mod vault;
 mod watch;
 mod weather;
@@ -119,6 +121,7 @@ use snippets::Snippets;
 use studio::StudioBox;
 use switcher::WindowSwitcher;
 use tiles::Tiles;
+use tuck::Tuck;
 use wifi::Wifi;
 
 slint::include_modules!();
@@ -165,6 +168,7 @@ struct App {
     shelf: Shelf,
     snippets: Snippets,
     studio: StudioBox,
+    tuck: Tuck,
     clock_timer: Timer,
     appearance_timer: Timer,
     peek_timer: Timer,
@@ -393,6 +397,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         shelf: Shelf::new(&dir),
         snippets: Snippets::new(&dir),
         studio,
+        tuck: Tuck::default(),
         clock_timer: Timer::default(),
         appearance_timer: Timer::default(),
         peek_timer: Timer::default(),
@@ -415,6 +420,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         app.update_colors();
         app.show_bar()?;
         app.board.refresh();
+        app.tuck.sync(app);
         Ok::<_, slint::PlatformError>(())
     })
     .transpose()?;
@@ -451,6 +457,7 @@ impl App {
             self.sync_taskbar();
             self.sync_keys();
             self.sync_corner();
+            self.tuck.sync(self);
             if start {
                 self.sync_autostart();
             }
@@ -548,6 +555,7 @@ impl App {
             data.set_minute(now.wMinute as i32);
             data.set_second(now.wSecond as i32);
         });
+        self.island.update_sky();
         self.tiles.minute(self);
         self.clock_timer.start(TimerMode::SingleShot, clock.next, || {
             with_app(|app| app.update_clock());
@@ -799,11 +807,17 @@ impl App {
         self.tiles.second(self);
     }
 
-    fn bar_moved(&self) {
+    /// Barın görünürlüğü değişti; açık kutular yerinde kalır.
+    fn shown_changed(&self) {
         if let Err(e) = self.show_bar() {
             log(&format!("bar gösterilemedi: {e}"));
         }
         self.sync_sleep();
+    }
+
+    fn bar_moved(&self) {
+        self.shown_changed();
+        self.tuck.sync(self);
         self.close_popups();
         self.tiles.sync(self);
         if self.bar.editing.get() {
@@ -819,6 +833,10 @@ impl App {
 /// Bir pencerenin renklerini ve barın biçimini ayarlar.
 fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
     let color = |[r, g, b]: [u8; 3]| slint::Color::from_rgb_u8(r, g, b);
+    let [text, display, icons] = themes::fonts();
+    theme.set_font(text.into());
+    theme.set_display(display.into());
+    theme.set_icons(icons.into());
     theme.set_light(colors.light);
     theme.set_board(color(colors.board));
     theme.set_panel(color(colors.panel));
@@ -838,7 +856,10 @@ fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
 /// Klavye kancasının yakaladıkları.
 fn on_key(action: keys::Action) {
     with_app(|app| match action {
-        keys::Action::Start => app.search.toggle(app),
+        keys::Action::Start => {
+            app.tuck.reveal(app);
+            app.search.toggle(app);
+        }
         keys::Action::App(row) => match app.apps.folder(row) {
             Some(folder) => {
                 app.close_popups();

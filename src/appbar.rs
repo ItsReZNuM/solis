@@ -70,6 +70,12 @@ pub struct AppBar {
     fullscreen: Cell<bool>,
     /// Windows'un görev çubuğu kısa süre gösterilirken bar çekilir.
     aside: Cell<bool>,
+    /// Ekranı kaplayan pencere için kenara çekiliyor ya da çekildi.
+    tucked: Cell<bool>,
+    /// Çekilmesi bitti, artık görünmüyor.
+    gone: Cell<bool>,
+    /// Kayarken durması gereken yere uzaklığı, dikey.
+    slide: Cell<i32>,
     pointer: Cell<bool>,
     locked: Cell<bool>,
     screen_off: Cell<bool>,
@@ -92,6 +98,9 @@ impl AppBar {
             covered: Cell::new(false),
             fullscreen: Cell::new(false),
             aside: Cell::new(false),
+            tucked: Cell::new(false),
+            gone: Cell::new(false),
+            slide: Cell::new(0),
             pointer: Cell::new(false),
             locked: Cell::new(false),
             screen_off: Cell::new(false),
@@ -150,7 +159,26 @@ impl AppBar {
     }
 
     pub fn is_hidden(&self) -> bool {
-        self.fullscreen.get() || self.aside.get()
+        self.fullscreen.get() || self.aside.get() || self.gone.get()
+    }
+
+    pub fn is_tucked(&self) -> bool {
+        self.tucked.get()
+    }
+
+    pub fn set_tucked(&self, on: bool) {
+        self.tucked.set(on);
+    }
+
+    pub fn set_gone(&self, on: bool) {
+        self.gone.set(on);
+    }
+
+    /// Barı yerinden `by` piksel kaydırır; ayrılan yer değişmez.
+    pub fn slide(&self, by: i32) {
+        self.slide.set(by);
+        // Yeri WM_WINDOWPOSCHANGING yazar.
+        self.set_pos(None, to_win(self.rect()), SWP_NOACTIVATE | SWP_NOZORDER);
     }
 
     /// Barı şu an kimse göremez.
@@ -212,7 +240,7 @@ impl AppBar {
             crate::log("birincil ekran okunamadı");
             return;
         };
-        let Config { edge, height, .. } = self.config.get();
+        let Config { edge, height, hide_for_maximized, .. } = self.config.get();
         let height = geometry::scale(height, dpi);
 
         let mut data = self.data();
@@ -225,7 +253,14 @@ impl AppBar {
             // Windows, dolu yerlerden (kendi görev çubuğu gibi) kaçınan alanı döndürür.
             SHAppBarMessage(ABM_QUERYPOS, &mut data);
             data.rc = to_win(geometry::strip(from_win(data.rc), edge, height));
-            SHAppBarMessage(ABM_SETPOS, &mut data);
+        }
+        // Çekilen bar yer ayırmaz: büyüyen pencere bütün ekranı kaplar. Kaydı
+        // yine de durur, tam ekran haberleri onunla gelir.
+        let kept = if hide_for_maximized { 0 } else { height };
+        let mut asked = APPBARDATA { rc: to_win(geometry::strip(from_win(data.rc), edge, kept)), ..data };
+        unsafe { SHAppBarMessage(ABM_SETPOS, &mut asked) };
+        if !hide_for_maximized {
+            data.rc = asked.rc;
         }
         let place = Some(from_win(data.rc));
         let moved = self.rect.replace(place) != place;
@@ -257,7 +292,9 @@ impl AppBar {
     /// Windows, görev çubuğu gizliyken masaüstünü de tam ekran uygulama sayar;
     /// Win+D'ye basınca bar kaybolmasın. Öndeki pencere değişince de çağrılır.
     pub fn update_fullscreen(&self) {
-        let fullscreen = self.covered.get() && !crate::apps::desktop_in_front();
+        // Yer ayrılmayınca büyütülmüş pencere de ekranı kaplar; onu `tuck` yönetir.
+        let maximized = || self.config.get().hide_for_maximized && primary_monitor().is_some_and(|(screen, _)| crate::apps::is_under_maximized(screen));
+        let fullscreen = self.covered.get() && !maximized() && !crate::apps::desktop_in_front();
         if fullscreen == self.fullscreen.replace(fullscreen) {
             return;
         }
@@ -300,7 +337,7 @@ unsafe extern "system" fn subclass(
         WM_WINDOWPOSCHANGING => {
             if let Some(rect) = bar.rect.get() {
                 let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
-                (pos.x, pos.y) = (rect.left, rect.top);
+                (pos.x, pos.y) = (rect.left, rect.top + bar.slide.get());
                 (pos.cx, pos.cy) = (rect.right - rect.left, rect.bottom - rect.top);
                 // Gösterilirken veya taşınırken kullanıcının penceresinden odağı alma.
                 pos.flags |= SWP_NOACTIVATE;
@@ -313,7 +350,9 @@ unsafe extern "system" fn subclass(
         }
         WM_WINDOWPOSCHANGED => {
             crate::popup::visibility_changed(hwnd, lparam);
-            unsafe { SHAppBarMessage(ABM_WINDOWPOSCHANGED, &mut bar.data()) };
+            if bar.slide.get() == 0 {
+                unsafe { SHAppBarMessage(ABM_WINDOWPOSCHANGED, &mut bar.data()) };
+            }
             next()
         }
         WM_ACTIVATE => {

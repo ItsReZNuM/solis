@@ -1,5 +1,7 @@
 //! Bardaki uygulama klasörleri: açılan kutu, menüler ve bırakılan simgeler.
 
+use windows::Win32::Foundation::HWND;
+
 use crate::menu::{self, Item, header, item, separator};
 use crate::{App, catalog, gauges};
 
@@ -66,9 +68,11 @@ fn contents(app: &App, folder: &str) -> Option<(String, Vec<Item>)> {
         .into_iter()
         .map(|inside| {
             let (open, more) = (inside.program.clone(), inside.program.clone());
+            let title = slint::SharedString::from(&inside.name);
             let running = !inside.windows.is_empty();
             menu::cell(inside.name, inside.icon, running, move |app| app.apps.open_program(&open), move |app| {
-                app.menu.open(app, inside_items(app, &more));
+                let window = app.apps.windows_of(&more).first().copied();
+                menu::open_for_program(app, inside_items(app, &more, window), more.clone(), window, title.clone());
             })
         })
         .collect();
@@ -80,8 +84,8 @@ fn contents(app: &App, folder: &str) -> Option<(String, Vec<Item>)> {
 }
 
 /// Klasördeki uygulamaya sağ tıklanınca.
-fn inside_items(app: &App, program: &str) -> Vec<Item> {
-    let mut items = menu::program_items(app, program, app.apps.windows_of(program).first().copied());
+fn inside_items(app: &App, program: &str, window: Option<HWND>) -> Vec<Item> {
+    let mut items = menu::program_items(app, program, window);
     items.push(separator());
     let (p, q) = (program.to_owned(), program.to_owned());
     items.push(item("\u{E718}", "Klasörden bara taşı", move |app| app.apps.take_out(&p, true)));

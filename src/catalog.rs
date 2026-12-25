@@ -7,7 +7,7 @@ use slint::{Rgba8Pixel, SharedPixelBuffer};
 use windows::Win32::Storage::EnhancedStorage::{PKEY_Link_Arguments, PKEY_Link_TargetParsingPath};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree};
 use windows::Win32::UI::Shell::*;
-use windows::core::{HSTRING, Result};
+use windows::core::{HSTRING, Interface, Result};
 
 use crate::icon;
 
@@ -68,7 +68,7 @@ pub fn display_name(shell_name: &str) -> Option<String> {
     name(&item, SIGDN_NORMALDISPLAY)
 }
 
-fn name(item: &IShellItem, kind: SIGDN) -> Option<String> {
+pub fn name(item: &IShellItem, kind: SIGDN) -> Option<String> {
     unsafe {
         let text = item.GetDisplayName(kind).ok()?;
         let name = text.to_string().ok();
@@ -83,18 +83,27 @@ pub type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 /// yanında başka bilgi veriliyorsa `shell:AppsFolder\…`.
 pub fn program_of(id: &str) -> String {
     let shell_name = format!("shell:AppsFolder\\{id}");
-    let read = |item: &IShellItem2, key| unsafe {
+    let item = unsafe { SHCreateItemFromParsingName(&HSTRING::from(&shell_name), None) }.ok();
+    item.and_then(|item| target(&item)).unwrap_or(shell_name)
+}
+
+/// Kısayolun açtığı program. Tarayıcının kurduğu uygulamalar gibi aynı dosyayı
+/// başka bilgiyle açanların programı sayılmaz.
+fn target(item: &IShellItem2) -> Option<String> {
+    let read = |key| unsafe {
         let text = item.GetString(key).ok()?;
         let owned = text.to_string().ok();
         CoTaskMemFree(Some(text.0.cast()));
         owned.filter(|t| !t.is_empty())
     };
-    let target = || {
-        let item: IShellItem2 = unsafe { SHCreateItemFromParsingName(&HSTRING::from(&shell_name), None) }.ok()?;
-        // Tarayıcının kurduğu uygulamalar aynı dosyayı başka bilgiyle açar.
-        read(&item, &PKEY_Link_Arguments).is_none().then(|| read(&item, &PKEY_Link_TargetParsingPath))?
-    };
-    target().filter(|path| path.to_lowercase().ends_with(".exe")).unwrap_or(shell_name)
+    read(&PKEY_Link_Arguments).is_none().then(|| read(&PKEY_Link_TargetParsingPath))?.filter(|path| path.to_lowercase().ends_with(".exe"))
+}
+
+/// Programın Başlat'taki kimliği: `program_of`un tersi.
+pub fn id_of(program: &str) -> Option<String> {
+    let items = children("shell:AppsFolder").ok()?;
+    let mine = |item: &&IShellItem| item.cast().ok().and_then(|item| target(&item)).is_some_and(|path| crate::apps::same(&path, program));
+    name(items.iter().find(mine)?, SIGDN_PARENTRELATIVEPARSING)
 }
 
 /// Verilen kabuk adlarının simgelerini sırayla okur.

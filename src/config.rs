@@ -47,6 +47,8 @@ pub struct Config {
     pub widget_colors: bool,
     /// Sağ uçta masaüstü düğmesi dursun mu?
     pub show_desktop: bool,
+    /// Bir pencere ekranı kaplayınca bar çekilsin mi?
+    pub hide_for_maximized: bool,
     /// Ölçü widget'ları fare barın üstünde değilken de birkaç saniyede bir yenilensin mi?
     pub live_gauges: bool,
     pub start_with_windows: bool,
@@ -68,6 +70,7 @@ impl Default for Config {
             solid: 100,
             widget_colors: true,
             show_desktop: true,
+            hide_for_maximized: false,
             live_gauges: false,
             start_with_windows: true,
         }
@@ -121,6 +124,9 @@ impl Config {
              widget_colors = {}\n\n\
              # En sağda masaüstünü gösteren düğme dursun mu\n\
              show_desktop = {}\n\n\
+             # Bir pencere ekranı kaplayınca bar çekilsin mi. Fareyi ekranın kenarına\n\
+             # götürünce geri gelir\n\
+             hide_for_maximized = {}\n\n\
              # İşlemci, bellek gibi göstergeler sürekli yenilensin mi. Kapalıyken fare barın\n\
              # üstündeyken canlıdır, diğer zamanlarda dakikada bir yenilenir\n\
              live_gauges = {}\n\n\
@@ -141,6 +147,7 @@ impl Config {
             self.solid,
             self.widget_colors,
             self.show_desktop,
+            self.hide_for_maximized,
             self.live_gauges,
             self.start_with_windows
         )
@@ -333,6 +340,7 @@ mod tests {
                 solid: if top { 60 } else { 100 },
                 widget_colors: !top,
                 show_desktop: top,
+                hide_for_maximized: !top,
                 live_gauges: !top,
                 start_with_windows: !top,
             };

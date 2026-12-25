@@ -266,7 +266,6 @@ impl Cards {
                 Some(f) => {
                     let (up, down) = f.sun[0];
                     let now = almanac::minute_of_day();
-                    let share = (now as f32 - up as f32) / (down.max(up + 1) - up) as f32;
                     let length = down.saturating_sub(up);
                     let mut lines = vec![
                         Line { value: clock(up).into(), ..line("\u{ED39}", "Gün doğumu") },
@@ -274,8 +273,7 @@ impl Cards {
                         Line { value: format!("{} sa {} dk", length / 60, length % 60).into(), ..line("\u{E706}", "Gün uzunluğu") },
                     ];
                     lines.push(Line { value: format!("{} {}", finance::number(f.uv as f64, 1), uv_name(f.uv)).into(), ..line("\u{E7B3}", "En yüksek UV") });
-                    let day = (0.0..=1.0).contains(&share);
-                    (CardState { value: if day { share } else { -1.0 }, big: next_sun(&f.sun, now).1.into(), ..none }, lines)
+                    (CardState { big: next_sun(&f.sun, now).1.into(), ..none }, lines)
                 }
                 None => (CardState { note: no_weather(app).into(), ..none }, vec![]),
             }),

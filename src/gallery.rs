@@ -89,6 +89,9 @@ fn tint(theme: Theme<'_>) {
 fn data(data: Data<'_>) {
     data.set_time("18:21".into());
     data.set_long_date("24 Aralık Perşembe".into());
+    data.set_sun(0.5);
+    data.set_greeting("İyi akşamlar".into());
+    data.set_day_note("19:00 Spor".into());
     data.set_hour(18);
     data.set_minute(21);
     data.set_second(38);
@@ -105,7 +108,14 @@ fn data(data: Data<'_>) {
         colors
             .iter()
             .enumerate()
-            .map(|(i, c)| AppItem { active: i == 5, closed: i == 4, ..crate::apps::item(crate::icon::Face::of(&icon(c.0, c.1, c.2))) })
+            .map(|(i, c)| AppItem {
+                active: i == 5,
+                closed: i == 4,
+                calling: i == 1,
+                progress: 0.6,
+                progress_state: [0, 0, 2, 1, 0, 0][i],
+                ..crate::apps::item(crate::icon::Face::of(&icon(c.0, c.1, c.2)))
+            })
             .collect(),
     ));
     data.set_media_active(true);
@@ -422,6 +432,9 @@ fn gallery() {
             Theme::get(&bar).set_plain(true);
         }
         data(Data::get(&bar));
+        // Boştaki ada: günün yolu ve saat.
+        Data::get(&bar).set_media_active(!matches!(name.as_str(), "klasik" | "edit" | "dar84" | "dar130"));
+        Data::get(&bar).set_night(name == "klasik");
         Data::get(&bar).set_tiles(list(kinds.iter().map(|(k, _)| tile(*k)).collect()));
         let widths = Rc::new(std::cell::RefCell::new(vec![100.0f32; kinds.len()]));
         let seen = widths.clone();
@@ -490,6 +503,24 @@ fn gallery() {
         panel.set_room(1100.0);
         panel.set_anchor(488.0);
         panel.set_open(true);
+        // Günün başka saatleri, müziksiz hali, dar panel ve düzenleme.
+        let day = Data::get(&panel);
+        let (sun, night, media, greeting) = [
+            (0.86, false, true, "İyi akşamlar"),
+            (0.45, true, true, "İyi geceler"),
+            (0.08, false, false, "Günaydın"),
+            (0.55, false, false, "İyi günler"),
+            (0.7, true, false, "İyi geceler"),
+            (0.3, false, true, "Günaydın"),
+        ][page % 6];
+        day.set_sun(sun);
+        day.set_night(night);
+        day.set_media_active(media);
+        day.set_greeting(greeting.into());
+        if page >= 4 {
+            panel.set_columns(if page == 4 { 3 } else { 2 });
+        }
+        panel.set_editing(page == 6);
         shoot(&format!("panel{page}"), 976, 1100, || panel.show().unwrap());
     }
 

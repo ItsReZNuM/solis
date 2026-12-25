@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, Mark, IconButton, Chip, Field, Ring, Toggle, Trail, ClockFace, MoonFace, Slider } from "theme.slint";
+import { Theme, Motion, Icon, Mark, IconButton, Chip, Field, Ring, Toggle, Trail, ClockFace, MoonFace, Slider, DayPath } from "theme.slint";
 import { SkyIcon } from "sky.slint";
 import { Data, TodoItem, DayCell, ForecastDay, PlaceItem, CardState, Line, Setting } from "data.slint";
 
@@ -810,27 +810,8 @@ component SunCard inherits StateCard {
     Rectangle {
         height: 96px;
         clip: true;
-        Path {
-            width: 100%;
-            height: 100%;
-            viewbox-width: 196;
-            viewbox-height: 96;
-            stroke: root.tint.with-alpha(45%);
-            stroke-width: 2px;
-            MoveTo { x: 14; y: 88; }
-            ArcTo { x: 182; y: 88; radius-x: 84; radius-y: 76; sweep: true; }
-        }
+        DayPath { x: (parent.width - self.width) / 2; width: 196px; horizon: 88px; sun: Data.sun; night: Data.night; }
         Rectangle { y: 88px; height: 1px; background: Theme.muted.with-alpha(35%); }
-        if root.state.value >= 0: Rectangle {
-            x: 98px - 84px * cos(180deg * root.state.value) - self.width / 2;
-            y: 88px - 76px * sin(180deg * root.state.value) - self.height / 2;
-            width: 22px;
-            height: 22px;
-            border-radius: 11px;
-            background: root.tint;
-            drop-shadow-blur: 14px;
-            drop-shadow-color: root.tint;
-        }
         Text { y: 48px; text: root.state.big; color: Theme.text; font-size: 20px; font-weight: 600; }
     }
     Lines { vertical-stretch: 1; card: root.index; lines: root.state.lines; tint: root.tint; clickable: false; }

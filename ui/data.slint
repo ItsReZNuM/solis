@@ -12,6 +12,12 @@ export struct AppItem {
     closed: bool,
     // İçinde başka uygulamalar duran klasör.
     folder: bool,
+    // Dikkat istiyor: mesaj geldi, bir soru sordu.
+    calling: bool,
+    // İndirme gibi süren bir iş, 0 ile 1 arası.
+    progress: float,
+    // 0 yok, 1 ne kadar kaldığı belirsiz, 2 sürüyor, 4 hata, 8 duraklatıldı.
+    progress-state: int,
 }
 
 // Bir widget'ın o an gösterdikleri. Hangisinin kullanıldığı görünüşüne bağlı.
@@ -144,6 +150,12 @@ export global Data {
     in property <int> hour;
     in property <int> minute;
     in property <int> second;
+    // Güneşin ufuktan ufka yolu, 0 ile 1 arası; gece aynı yolu ay yürür.
+    in property <float> sun: 0.5;
+    in property <bool> night;
+    in property <string> greeting;
+    // Selamın altındaki satır: günün işi ya da havası.
+    in property <string> day-note;
     in property <string> network-glyph;
     in property <string> volume-glyph;
     in property <bool> battery-present;
