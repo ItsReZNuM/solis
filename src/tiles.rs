@@ -1277,12 +1277,14 @@ impl Tiles {
 
     fn scrolled(&self, app: &App, kind: Kind, by: i32) {
         match kind {
-            Kind::Volume | Kind::Status | Kind::QuickPanel => app.quick.change_volume(Device::Speaker, by as f32 * 0.02),
+            Kind::Volume | Kind::Status | Kind::QuickPanel => app.quick.change_volume(app, Device::Speaker, by as f32 * 0.02),
             Kind::Profiles => app.profiles.step(app, -by),
-            Kind::Mic => app.quick.change_volume(Device::Microphone, by as f32 * 0.02),
+            Kind::Mic => app.quick.change_volume(app, Device::Microphone, by as f32 * 0.02),
             Kind::Brightness => {
                 if let Some(level) = app.quick.screen() {
-                    app.quick.set_brightness(app, level + by as f32 * 0.05);
+                    let level = (level + by as f32 * 0.05).clamp(0.0, 1.0);
+                    app.quick.set_brightness(app, level);
+                    app.show_level("\u{E706}", level);
                 }
             }
             Kind::World => self.change_saved(|s| s.city = cards::step(s.city, by, CITIES.len())),

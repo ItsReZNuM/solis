@@ -9,19 +9,25 @@ use windows::Win32::Storage::Xps::{PRINT_WINDOW_FLAGS, PrintWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
+use crate::geometry::Rect;
+use crate::glass::Soft;
 use crate::icon;
 use crate::palette::{self, Tone};
 
 /// Renk için her 16 noktadan biri yeter.
 const STEP: usize = 16;
 
-/// Yavaş olabilir, arayüz iş parçacığında çağrılmaz.
-pub fn from_wallpaper() -> Option<Tone> {
-    unsafe { desktop() }.map(palette::from_pixels).or_else(from_file)
+/// Duvar kağıdının tonu, `glass` ise bulanık görüntüsü de. Yavaş olabilir,
+/// arayüz iş parçacığında çağrılmaz.
+pub fn from_wallpaper(glass: bool) -> (Option<Tone>, Option<Soft>) {
+    match unsafe { desktop(glass) } {
+        Some((pixels, soft)) => (Some(palette::from_pixels(pixels)), soft),
+        None => (from_file(), None),
+    }
 }
 
 /// Masaüstünün simgelerin arkasında kalan penceresinin görüntüsü.
-unsafe fn desktop() -> Option<Vec<[u8; 3]>> {
+unsafe fn desktop(glass: bool) -> Option<(Vec<[u8; 3]>, Option<Soft>)> {
     unsafe {
         let desktop = FindWindowW(w!("Progman"), None).ok()?;
         let behind = FindWindowExW(Some(desktop), None, w!("WorkerW"), None).unwrap_or(desktop);
@@ -31,17 +37,10 @@ unsafe fn desktop() -> Option<Vec<[u8; 3]>> {
         if width <= 0 || height <= 0 {
             return None;
         }
-        let info = BITMAPINFO {
-            bmiHeader: BITMAPINFOHEADER {
-                biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                biWidth: width,
-                biHeight: -height,
-                biPlanes: 1,
-                biBitCount: 32,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
+        let mut place = RECT::default();
+        GetWindowRect(behind, &mut place).ok()?;
+        let area = Rect { left: place.left, top: place.top, right: place.left + width, bottom: place.top + height };
+        let info = icon::header(width, height);
         let dc = CreateCompatibleDC(None);
         let mut bits: *mut c_void = std::ptr::null_mut();
         let pixels = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).ok().and_then(|bitmap| {
@@ -55,10 +54,12 @@ unsafe fn desktop() -> Option<Vec<[u8; 3]>> {
                 .flat_map(|row| row.iter().step_by(STEP))
                 .map(|&[b, g, r, _]| [r, g, b])
                 .collect();
+            // Simsiyah görüntü, pencerenin çizmediği anlamına gelir.
+            let seen = drawn && pixels.iter().any(|p| *p != [0; 3]);
+            let soft = (seen && glass).then(|| Soft::of(all, area));
             SelectObject(dc, old);
             let _ = DeleteObject(bitmap.into());
-            // Simsiyah görüntü, pencerenin çizmediği anlamına gelir.
-            (drawn && pixels.iter().any(|p| *p != [0; 3])).then_some(pixels)
+            seen.then_some((pixels, soft))
         });
         let _ = DeleteDC(dc);
         pixels

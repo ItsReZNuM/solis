@@ -83,6 +83,7 @@ impl Island {
         let panel = Panel::new()?;
         let hwnd = popup::hwnd(panel.window()).await?;
         popup::prepare(hwnd, false);
+        crate::glass::watch(hwnd, &panel);
         crate::shelf::accept(hwnd);
         popup::on_leave(hwnd, || {
             with_app(|app| app.island.keyboard_left());

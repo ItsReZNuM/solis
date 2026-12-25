@@ -1,4 +1,4 @@
-import { Theme, Icon } from "theme.slint";
+import { Theme, Icon, Glass } from "theme.slint";
 
 // Bardaki simgenin üstünde duran kart. Ortasındaki boşluğa pencerenin canlı
 // görüntüsünü Windows çizer.
@@ -23,9 +23,11 @@ export component Preview inherits Window {
 
     Rectangle {
         border-radius: 14px;
-        background: Theme.panel;
+        background: Theme.ground;
         border-width: 1px;
         border-color: root.has-hover ? Theme.accent : Theme.line;
+        clip: Theme.glass;
+        Glass { }
 
         area := TouchArea {
             clicked => { root.chosen(); }

@@ -1,4 +1,4 @@
-import { Theme, Icon } from "theme.slint";
+import { Theme, Icon, Glass } from "theme.slint";
 
 export struct SwitchItem {
     x: length,
@@ -36,9 +36,11 @@ export component Switcher inherits Window {
 
     Rectangle {
         border-radius: 24px;
-        background: Theme.panel;
+        background: Theme.ground;
         border-width: 1px;
         border-color: Theme.line;
+        clip: Theme.glass;
+        Glass { }
 
         if root.query != "": HorizontalLayout {
             x: 22px;

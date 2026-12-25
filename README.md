@@ -6,7 +6,7 @@ Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun b
 - Arama ve uygulama ekranı, hızlı ayarlar, pencere değiştirici, ada ve paneli
 - Kullanıma göre profiller, pencere düzenleri, simge üstünde canlı önizleme
 - Dosya rafı, hazır metinler, renk seçici ve ekrandan yazı kopyalama
-- Temalar, vurgu renkleri, köşe ve yüzey seçenekleri
+- Temalar, vurgu renkleri, köşe ve yüzey seçenekleri. "Cam" temasında açılan pencerelerin arkası bulanık görünür; bunun için pencere açılırken ekrana bir kez bakılır, görüntü yalnızca bellekte durur ve pencere kapanınca silinir
 - Yapay zekâ sohbet kartları ve hesap kartları (Gmail, Google Takvim, GitHub, Linear, Stripe, Shopify, YouTube)
 - Uygulama kapanınca ya da çökünce Windows'un kendi görev çubuğu geri gelir
 

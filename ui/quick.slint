@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, IconButton, Slider, Field, Chip, Toggle, Trail } from "theme.slint";
+import { Theme, Motion, Icon, IconButton, Slider, Field, Chip, Toggle, Trail, Glass } from "theme.slint";
 import { Data } from "data.slint";
 
 export struct QuickTile {
@@ -245,10 +245,12 @@ export component Quick inherits Window {
         height: root.full-height;
         opacity: root.open ? 1 : 0;
         border-radius: 28px;
-        background: Theme.wash;
+        background: Theme.ground;
         border-width: 1px;
         border-color: Theme.line;
         clip: true;
+        Glass { }
+        Rectangle { background: Theme.wash; }
         animate y { duration: 200ms; easing: Motion.ease; }
         animate opacity { duration: 120ms; }
 

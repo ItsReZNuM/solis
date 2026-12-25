@@ -27,6 +27,7 @@ mod folders;
 mod gallery;
 mod gauges;
 mod geometry;
+mod glass;
 mod gmail;
 mod guard;
 mod headset;
@@ -122,6 +123,8 @@ use wifi::Wifi;
 
 slint::include_modules!();
 
+/// Tekerlek durunca ses çubuğu bu kadar daha görünür.
+const LEVEL_SHOWN: Duration = Duration::from_millis(1300);
 const TOOLTIP_DELAY: Duration = Duration::from_millis(350);
 /// Duvar kağıdı değişirken art arda gelen haberler tek seferde işlenir.
 const APPEARANCE_DELAY: Duration = Duration::from_millis(700);
@@ -590,10 +593,15 @@ impl App {
         // Seçilen tema hemen görünsün, duvar kağıdının tonu arkadan gelir.
         self.apply_colors();
         if self.bar.config().theme.follows_wallpaper() {
-            catalog::worker(|| {
-                let tone = appearance::from_wallpaper().unwrap_or_default();
+            let glass = self.bar.config().theme.is_glass();
+            catalog::worker(move || {
+                let (tone, soft) = appearance::from_wallpaper(glass);
                 on_app(move |app| {
-                    app.tone.set(tone);
+                    app.tone.set(tone.unwrap_or_default());
+                    // Tema bu arada değiştiyse eski okumanın sonucu yenisini silmesin.
+                    if glass {
+                        glass::set_wallpaper(soft);
+                    }
                     app.apply_colors();
                 });
             });
@@ -618,7 +626,13 @@ impl App {
         ] {
             paint(theme, &config, colors);
         }
+        glass::set(config.theme.is_glass().then_some(colors.light));
+        self.dress_bar();
         self.studio.sync(self);
+    }
+
+    fn dress_bar(&self) {
+        glass::under_bar(Theme::get(&self.ui), self.bar.rect(), self.scale());
     }
 
     /// Windows'un görev çubuğunu, dolayısıyla asıl tepsiyi kısa süre gösterir.
@@ -668,7 +682,7 @@ impl App {
             self.bar.hover_row.set(row.unwrap_or_default());
         }
         self.tooltip_timer.stop();
-        let _ = self.tooltip.hide();
+        self.hide_label();
         let Some(row) = row else { return self.preview.leave() };
         // Bir önizleme açıkken yandaki simgeninki beklemeden gelir.
         if self.preview.is_open() {
@@ -705,10 +719,25 @@ impl App {
         }
     }
 
+    /// Tekerlekle değişen ses ya da parlaklık, farenin altındaki widget'ın yanında.
+    fn show_level(&self, glyph: &str, level: f32) {
+        self.tooltip.set_glyph(glyph.into());
+        self.tooltip.set_level(level);
+        self.show_label(format!("%{:.0}", level * 100.0).into(), self.tiles.center.get());
+        self.tooltip_timer.start(TimerMode::SingleShot, LEVEL_SHOWN, || {
+            with_app(App::hide_tooltip);
+        });
+    }
+
     fn hide_tooltip(&self) {
         self.tooltip_timer.stop();
-        let _ = self.tooltip.hide();
+        self.hide_label();
         self.preview.close();
+    }
+
+    fn hide_label(&self) {
+        let _ = self.tooltip.hide();
+        self.tooltip.set_level(-1.0);
     }
 
     fn scale(&self) -> f32 {
@@ -783,6 +812,10 @@ impl App {
         }
         self.sync_sleep();
         self.close_popups();
+        self.dress_bar();
+        if glass::outgrown() {
+            self.appearance_changed();
+        }
         self.tiles.sync(self);
         if self.bar.editing.get() {
             if self.bar.is_fullscreen() {
@@ -807,6 +840,8 @@ fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
     theme.set_corner(config.shape.radius(config.height as f32 - 8.0));
     theme.set_solid(config.solid as f32 / 100.0);
     theme.set_strip(config.surface == themes::Surface::Strip);
+    theme.set_glass(config.theme.is_glass());
+    theme.set_veil(glass::veil(config.solid));
     theme.set_bare(config.surface == themes::Surface::Bare);
 }
 

@@ -18,18 +18,20 @@ use windows::core::{HSTRING, PWSTR};
 const SIZE_PX: i32 = 32;
 /// Pencere simgelerinin arayüzdeki boyu.
 pub const APP: f32 = 22.0;
+/// Fare üstündeyken çıkabildiği en büyük boy.
+const GROWN: u32 = 30;
 
 type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 
 /// Pencerenin simgesi ve `number`ı.
-pub fn of_window(hwnd: HWND, store_app: bool) -> (Image, isize) {
+pub fn of_window(hwnd: HWND, store_app: bool) -> (Face, isize) {
     let own = window_icon(hwnd);
     // Mağaza uygulamalarının penceresi ortak bir çerçeveye ait, simgesi kimliğinden bulunur.
     let from_window = || own.and_then(pixels_of).map(Image::from_rgba8_premultiplied);
     let from_app = || app_id(hwnd).and_then(|id| shell_image(&format!("shell:AppsFolder\\{id}")));
     let from_exe = || exe_path(hwnd).and_then(|path| shell_image(&path));
     let image = if store_app { from_app().or_else(from_window) } else { from_window().or_else(from_app) };
-    (fit(&image.or_else(from_exe).unwrap_or_default(), APP), own.map_or(0, |icon| icon.0 as isize))
+    (Face::of(&image.or_else(from_exe).unwrap_or_default()), own.map_or(0, |icon| icon.0 as isize))
 }
 
 /// Pencerenin verdiği simgenin numarası, vermiyorsa 0. Değişmediyse simgeyi
@@ -120,7 +122,6 @@ fn shell_image(name: &str) -> Option<Image> {
 }
 
 /// Dosyanın veya `shell:` adının simgesi. Her iş parçacığından çağrılabilir.
-/// Kabuğun verdiği görüntü zaten saydamlıkla çarpılmış BGRA'dır.
 pub fn shell_pixels(name: &str, size: i32) -> Option<Pixels> {
     square(name, size, SIIGBF_ICONONLY)
 }
@@ -192,14 +193,56 @@ pub fn fit(image: &Image, size: f32) -> Image {
     }
 }
 
-/// En çok dört küçük simge, tek bir uygulama simgesi boyunda.
-pub fn group(icons: &[Image]) -> Image {
-    let scale = scale();
-    let side = (APP * scale).round() as u32;
-    let small = (if icons.len() == 1 { 14.0 } else { 10.0 } * scale).round() as u32;
+/// Barda duran simge: olağan hali, fare üstündeyken büyüyen halleri ve rengi.
+#[derive(Clone, Default, PartialEq)]
+pub struct Face {
+    pub icon: Image,
+    pub grown: Image,
+    pub glow: slint::Color,
+}
+
+impl Face {
+    pub fn of(image: &Image) -> Self {
+        let Some(pixels) = image.to_rgba8_premultiplied().filter(|p| p.width() > 0) else { return Self::default() };
+        Self { icon: fit(image, APP), grown: steps(|size| shrink(&pixels, size)), glow: glow(&pixels) }
+    }
+
+    /// Klasörün içindeki ilk dört uygulama.
+    pub fn group(icons: &[Image]) -> Self {
+        let side = |size: f32| (size * scale()).round() as u32;
+        let icon = group(icons, side(APP));
+        Self { glow: glow(&icon), icon: Image::from_rgba8_premultiplied(icon), grown: steps(|size| group(icons, size)) }
+    }
+}
+
+/// `APP`ten büyük her boy, en büyüğünün eninde kareler halinde alt alta.
+fn steps(draw: impl Fn(u32) -> Pixels) -> Image {
+    let sizes: Vec<u32> = (APP as u32 + 1..=GROWN).map(|size| (size as f32 * scale()).round() as u32).collect();
+    let side = sizes[sizes.len() - 1];
+    let mut whole = Pixels::new(side, side * sizes.len() as u32);
+    for (i, size) in sizes.iter().enumerate() {
+        let step = draw(*size);
+        let rows = whole.make_mut_slice().chunks_mut(side as usize).skip(i * side as usize);
+        for (to, from) in rows.zip(step.as_slice().chunks(*size as usize)) {
+            to[..from.len()].copy_from_slice(from);
+        }
+    }
+    Image::from_rgba8_premultiplied(whole)
+}
+
+/// Simgenin baskın rengi, koyu ve açık zeminde görünecek parlaklıkta.
+fn glow(pixels: &Pixels) -> slint::Color {
+    let tone = crate::palette::from_pixels(pixels.as_slice().iter().filter(|p| p.a > 200).map(|p| [p.r, p.g, p.b]));
+    let [r, g, b] = tone.glow();
+    slint::Color::from_rgb_u8(r, g, b)
+}
+
+/// En çok dört küçük simge, `side` boyunda tek bir simgede.
+fn group(icons: &[Image], side: u32) -> Pixels {
+    let small = (if icons.len() == 1 { 14.0 } else { 10.0 } / APP * side as f32).round() as u32;
     let mut whole = Pixels::new(side, side);
     for (i, icon) in icons.iter().take(4).enumerate() {
-        let Some(pixels) = icon.to_rgba8_premultiplied().filter(|p| p.width().min(p.height()) >= small) else { continue };
+        let Some(pixels) = icon.to_rgba8_premultiplied().filter(|p| p.width() > 0) else { continue };
         let pixels = shrink(&pixels, small);
         let end = side - small;
         let (left, top) = match (icons.len(), i) {
@@ -213,7 +256,7 @@ pub fn group(icons: &[Image]) -> Image {
             whole.make_mut_slice()[to..to + small as usize].copy_from_slice(&pixels.as_slice()[from..from + small as usize]);
         }
     }
-    Image::from_rgba8_premultiplied(whole)
+    whole
 }
 
 fn scale() -> f32 {
@@ -253,17 +296,33 @@ fn shrink(from: &Pixels, size: u32) -> Pixels {
     to
 }
 
+/// Windows bazı simgeleri saydamlığıyla çarpılmış verir, bazılarını çarpılmamış.
+/// Rengi saydamlığını aşan bir nokta varsa çarpılmamıştır; öyle çizilirse
+/// kenarlarda taşan renkler belirir.
 fn pixels_from(bgra: &[u8], size: i32) -> Pixels {
+    let pixels = bgra.as_chunks::<4>().0;
+    let raw = pixels.iter().any(|&[b, g, r, a]| r.max(g).max(b) > a.saturating_add(2));
+    let opaque = raw && pixels.iter().all(|p| p[3] == 0);
     let mut buffer = Pixels::new(size as u32, size as u32);
-    for (to, from) in buffer.make_mut_slice().iter_mut().zip(bgra.as_chunks::<4>().0) {
-        *to = Rgba8Pixel { r: from[2], g: from[1], b: from[0], a: from[3] };
+    for (to, &[b, g, r, a]) in buffer.make_mut_slice().iter_mut().zip(pixels) {
+        let a = if opaque { 255 } else { a };
+        let by = |c: u8| if raw { ((c as u32 * a as u32 + 127) / 255) as u8 } else { c };
+        *to = Rgba8Pixel { r: by(r), g: by(g), b: by(b), a };
     }
     buffer
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Pixels, Rgba8Pixel, alpha, shrink};
+    use super::{Pixels, Rgba8Pixel, alpha, pixels_from, shrink};
+
+    #[test]
+    fn colors_never_exceed_their_alpha() {
+        let first = |bgra: [u8; 4]| pixels_from(&[bgra, [0; 4], [0; 4], [0; 4]].concat(), 2).as_slice()[0];
+        assert_eq!(first([255, 100, 0, 128]), Rgba8Pixel { r: 0, g: 50, b: 128, a: 128 });
+        assert_eq!(first([60, 100, 0, 128]), Rgba8Pixel { r: 0, g: 100, b: 60, a: 128 });
+        assert_eq!(first([60, 100, 0, 0]), Rgba8Pixel { r: 0, g: 100, b: 60, a: 255 });
+    }
 
     #[test]
     fn shrinking_averages_and_crops_the_middle() {

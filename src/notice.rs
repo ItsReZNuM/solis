@@ -49,6 +49,7 @@ impl NoticeBox {
         let ui = Notice::new()?;
         let hwnd = popup::hwnd(ui.window()).await?;
         popup::prepare(hwnd, false);
+        crate::glass::watch(hwnd, &ui);
         ui.on_clicked(|| {
             with_app(|app| {
                 if let Some(action) = app.notice.action.take() {

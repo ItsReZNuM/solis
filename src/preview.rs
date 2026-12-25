@@ -28,6 +28,7 @@ impl PreviewBox {
         let ui = Preview::new()?;
         let hwnd = popup::hwnd(ui.window()).await?;
         popup::prepare(hwnd, false);
+        crate::glass::watch(hwnd, &ui);
         ui.on_hovered(|on| {
             with_app(|app| if on { app.preview.leave_timer.stop() } else { app.preview.leave() });
         });

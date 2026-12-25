@@ -1,11 +1,11 @@
-import { Theme, Motion, Icon, IconButton, Badge, Ring, ClockFace, MoonFace } from "theme.slint";
+import { Theme, Motion, Icon, IconButton, Badge, Pop, Lift, WinLogo, Ring, ClockFace, MoonFace } from "theme.slint";
 import { Data, AppItem, Tile, Hour, Equalizer } from "data.slint";
 import { SkyIcon } from "sky.slint";
 
 export enum WidgetStyle {
     apps, island, tile, button, ring, analog, date, graph, net, battery,
     music, controls, weather, moon, separator, space, status, tray,
-    flip, binary, hours, quote, bars, quick, agenda
+    flip, binary, hours, quote, bars, quick, agenda, start
 }
 
 export struct WidgetItem {
@@ -59,6 +59,9 @@ component Cell inherits Rectangle {
     out property <bool> brief: root.tight && root.limit < 116px;
     out property <bool> bare: root.tight && root.limit < 64px;
     out property <bool> has-hover: touch.has-hover;
+    out property <bool> held: touch.pressed;
+    // Farenin widget içindeki yeri.
+    out property <length> pointer: touch.mouse-x;
     border-radius: Theme.inner;
     background: touch.pressed ? root.tint.with-alpha(10%) : touch.has-hover ? root.tint.with-alpha(16%) : transparent;
     animate background { duration: 120ms; }
@@ -90,7 +93,7 @@ component TileWidget inherits Cell {
     property <bool> stacked: tile.glyph == "" && tile.sub != "" && tile.text != "";
     if tile.glyph != "": VerticalLayout {
         alignment: center;
-        Badge { glyph: tile.glyph; tint: tile.warn ? Theme.warning : root.tint; on-tint: Theme.on-tint(root.hue); filled: tile.on; }
+        Pop { glyph: tile.glyph; tint: tile.warn ? Theme.warning : root.tint; on-tint: Theme.on-tint(root.hue); filled: tile.on; up: root.has-hover; down: root.held; }
     }
     if root.stacked: VerticalLayout {
         alignment: center;
@@ -127,9 +130,25 @@ component ButtonWidget inherits Cell {
     pad: 6px;
     VerticalLayout {
         alignment: center;
-        Badge { glyph: tile.glyph; tint: tile.warn ? Theme.warning : root.tint; }
+        Pop { glyph: tile.glyph; tint: tile.warn ? Theme.warning : root.tint; up: root.has-hover; down: root.held; }
     }
     if tile.text != "": Label { text: tile.text; }
+}
+
+component StartWidget inherits Cell {
+    pad: 8px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            WinLogo {
+                size: min(root.held ? 18px : root.has-hover ? 23px : 20px, root.height - 6px);
+                apart: root.has-hover;
+                animate size { duration: 220ms; easing: Motion.spring; }
+            }
+        }
+    }
 }
 
 component RingWidget inherits Cell {
@@ -383,8 +402,12 @@ component SeparatorWidget inherits HorizontalLayout {
 
 component StatusWidget inherits Cell {
     gap: 12px;
-    Icon { text: Data.network-glyph; color: root.tint; }
-    Icon { text: Data.volume-glyph; color: root.tint; }
+    // Farenin altındaki öne çıkar; tekerlek her yerinde sesi değiştirir.
+    VerticalLayout { alignment: center; Lift { glyph: Data.network-glyph; tint: root.tint; up: root.has-hover && root.pointer < sound.x - 6px; } }
+    sound := VerticalLayout {
+        alignment: center;
+        Lift { glyph: Data.volume-glyph; tint: root.tint; up: root.has-hover && root.pointer >= sound.x - 6px && root.pointer < sound.x + 22px; }
+    }
     if Data.battery-present: VerticalLayout { alignment: center; BatteryGlyph { tint: root.tint; } }
 }
 
@@ -476,12 +499,17 @@ component AgendaWidget inherits Cell {
 // Tepsi: yalnızca ok. Arka plandaki uygulamaların simgeleri okun arkasında açılır.
 component TrayWidget inherits Cell {
     pad: 8px;
-    Icon { text: "\u{E70E}"; font-size: 12px; color: Theme.muted; }
+    VerticalLayout { alignment: center; Lift { glyph: "\u{E70E}"; size: 12px; tint: root.has-hover ? Theme.text : Theme.muted; up: root.has-hover; } }
 }
 
 // Uygulamanın simgesi; klasörse küçük simgelerin arkasında ince bir kutu.
 component AppFace inherits Rectangle {
     in property <AppItem> app;
+    // Simgenin boyu, 22 ile 30 arası. Büyük hallerin her biri hazır durur:
+    // çizici resmi kendisi büyütürse kenarlar tırtıklanır.
+    in property <float> size: 22;
+    property <int> step: app.grown.width == 0 ? 0 : clamp(round(root.size) - 22, 0, 8);
+    property <length> side: (22 + root.step) * 1px;
     if app.folder: Rectangle {
         width: 30px;
         height: 30px;
@@ -491,10 +519,12 @@ component AppFace inherits Rectangle {
         border-color: Theme.line;
     }
     if app.icon.width > 0: Image {
-        width: 22px;
-        height: 22px;
-        source: app.icon;
-        image-rendering: smooth;
+        width: root.side;
+        height: root.side;
+        source: root.step == 0 ? app.icon : app.grown;
+        source-clip-y: root.step == 0 ? 0 : (root.step - 1) * app.grown.width;
+        source-clip-width: root.step == 0 ? app.icon.width : round(root.side / 1phx);
+        source-clip-height: root.step == 0 ? app.icon.height : round(root.side / 1phx);
         opacity: app.minimized ? 0.55 : app.closed && !app.folder ? 0.8 : 1;
     }
     if app.icon.width == 0: Icon { text: app.folder ? "\u{E8B7}" : "\u{E737}"; font-size: app.folder ? 14px : 16px; color: app.folder ? Theme.muted : Theme.text; }
@@ -506,6 +536,9 @@ component AppButton inherits Rectangle {
     in property <bool> lifted;
     // Üstüne bırakılırsa klasör olacak.
     in property <bool> joining;
+    // Farenin altındaki simgeye uzaklığı; komşusu da biraz büyür.
+    in property <int> away: 9;
+    property <color> glow: app.icon.width > 0 ? app.glow : Theme.accent;
     callback clicked();
     callback hover-changed(bool);
     callback another();
@@ -519,19 +552,33 @@ component AppButton inherits Rectangle {
         width: parent.width - 3px;
         visible: !root.lifted;
         border-radius: Theme.inner;
-        background: root.joining ? Theme.accent.with-alpha(30%) : touch.pressed ? Theme.pill : touch.has-hover ? Theme.hover : app.active ? Theme.accent.with-alpha(16%) : transparent;
+        background: root.joining ? Theme.accent.with-alpha(30%) : touch.pressed ? Theme.pill : app.active ? Theme.accent.with-alpha(16%) : transparent;
         border-width: root.joining ? 1.5px : 0px;
         border-color: Theme.accent;
         animate background { duration: 120ms; }
 
-        AppFace { app: root.app; }
+        // Simgenin kendi renginden, alttan vuran ışık.
+        Rectangle {
+            border-radius: Theme.inner;
+            background: @linear-gradient(0deg, root.glow.with-alpha(46%) 0%, root.glow.with-alpha(10%) 100%);
+            opacity: root.away == 0 ? 1 : 0;
+            animate opacity { duration: 140ms; }
+        }
+
+        AppFace {
+            y: root.away == 0 && !touch.pressed ? -2px : 0px;
+            height: parent.height;
+            app: root.app;
+            size: min(touch.pressed ? 24 : root.away == 0 ? 27 : root.away == 1 ? 24 : 22, parent.height / 1px - 3);
+            animate size, y { duration: 200ms; easing: Motion.spring; }
+        }
 
         if !app.closed: Rectangle {
             y: parent.height - self.height - 1px;
-            width: app.active ? 14px : 4px;
+            width: app.active ? 14px : root.away == 0 ? 10px : 4px;
             height: 3px;
             border-radius: 1.5px;
-            background: app.active ? Theme.accent : Theme.muted;
+            background: app.active ? Theme.accent : root.away == 0 ? (Theme.light ? root.glow.darker(40%) : root.glow) : Theme.muted;
             animate width { duration: 180ms; easing: ease-out; }
         }
     }
@@ -576,6 +623,9 @@ component AppsWidget inherits Rectangle {
     property <int> under: round(root.place);
     property <bool> over: root.dragging && root.under != root.from && abs(root.place - root.under) < 0.25 && !Data.apps[root.from].folder;
     property <int> join: -1;
+    // Farenin altındaki simge, yoksa -1.
+    property <int> near: -1;
+    changed wanted => { root.near = -1; }
     changed under => { root.join = -1; }
     changed over => { root.join = root.over && Data.apps[root.under].folder ? root.under : -1; }
     Timer {
@@ -617,10 +667,12 @@ component AppsWidget inherits Rectangle {
             app: app;
             lifted: root.dragging && i == root.from;
             joining: root.join == i;
+            away: root.near < 0 || root.dragging ? 9 : abs(i - root.near);
             // Sürükleyip bırakmak tıklamak değildir.
             clicked => { if (!root.dragged) { Data.app-clicked(i); } }
             another => { Data.app-another(i); }
             hover-changed(on) => {
+                if (on) { root.near = i; } else if (root.near == i) { root.near = -1; }
                 if (!root.dragging) { Data.app-hovered(on ? i : -1, button.absolute-position.x + button.width / 2); }
             }
             pressed(x) => {
@@ -828,6 +880,7 @@ export component WidgetHost inherits Rectangle {
         if item.shown && item.style == WidgetStyle.island: IslandWidget { limit: item.limit; tint: Theme.tint(item.hue); surface: Theme.surface(item.hue); }
         if item.shown && item.style == WidgetStyle.tile: TileWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.button: ButtonWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if item.shown && item.style == WidgetStyle.start: StartWidget { index: root.index; hue: item.hue; }
         if item.shown && item.style == WidgetStyle.ring: RingWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.date: DateWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.graph: GraphWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }

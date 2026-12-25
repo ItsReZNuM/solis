@@ -197,14 +197,14 @@ fn show_text(app: &App, result: Result<String, String>) {
     app.notice.show(app, shown);
 }
 
-fn all_screens() -> Rect {
+pub fn all_screens() -> Rect {
     unsafe {
         let (left, top) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
         Rect { left, top, right: left + GetSystemMetrics(SM_CXVIRTUALSCREEN), bottom: top + GetSystemMetrics(SM_CYVIRTUALSCREEN) }
     }
 }
 
-fn monitor_at(point: POINT) -> Rect {
+pub fn monitor_at(point: POINT) -> Rect {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     let _ = unsafe { GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &mut info) };
     let r = info.rcMonitor;
@@ -212,6 +212,16 @@ fn monitor_at(point: POINT) -> Rect {
 }
 
 fn capture(area: Rect) -> Option<Pixels> {
+    let bgra = grab(area)?;
+    let mut pixels = Pixels::new((area.right - area.left) as u32, (area.bottom - area.top) as u32);
+    for (to, from) in pixels.make_mut_slice().iter_mut().zip(bgra.as_chunks::<4>().0) {
+        *to = Rgb8Pixel::new(from[2], from[1], from[0]);
+    }
+    Some(pixels)
+}
+
+/// Ekranın bir parçasının o anki noktaları: mavi, yeşil, kırmızı ve bir boş bayt.
+pub fn grab(area: Rect) -> Option<Vec<u8>> {
     let (width, height) = (area.right - area.left, area.bottom - area.top);
     let mut bgra = vec![0u8; (width.max(0) * height.max(0)) as usize * 4];
     let mut info = crate::icon::header(width, height);
@@ -228,13 +238,7 @@ fn capture(area: Rect) -> Option<Pixels> {
         ReleaseDC(None, screen);
         copied && rows == height
     };
-    done.then(|| {
-        let mut pixels = Pixels::new(width as u32, height as u32);
-        for (to, from) in pixels.make_mut_slice().iter_mut().zip(bgra.as_chunks::<4>().0) {
-            *to = Rgb8Pixel::new(from[2], from[1], from[0]);
-        }
-        pixels
-    })
+    done.then_some(bgra)
 }
 
 /// Dışarı taşan nokta en yakın kenarın rengini verir.

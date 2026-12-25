@@ -1,4 +1,4 @@
-import { Theme, Icon, Mark, Field } from "theme.slint";
+import { Theme, Motion, Icon, Mark, Field, Glass } from "theme.slint";
 
 export struct MenuRow {
     text: string,
@@ -106,12 +106,13 @@ export component Menu inherits Window {
         width: root.across;
         height: root.full + 12px;
         border-radius: 16px;
-        background: Theme.panel;
+        background: Theme.ground;
         border-width: 1px;
         border-color: Theme.line;
         opacity: root.open ? 1 : 0;
         animate opacity { duration: 90ms; }
         clip: true;
+        Glass { }
 
         title := Field {
             visible: root.columns > 0 && root.foldered;
@@ -139,7 +140,8 @@ export component Menu inherits Window {
                 if !root.foldered && row.icon.width > 0: Image { width: 16px; height: 16px; source: row.icon; image-rendering: smooth; }
                 if !root.foldered && row.icon.width == 0: Icon { text: "\u{E737}"; font-size: 16px; color: Theme.muted; }
                 if root.foldered: Rectangle {
-                    y: 11px;
+                    y: i == root.selected && !spot.pressed ? 7px : 11px;
+                    animate y { duration: 220ms; easing: Motion.spring; }
                     width: 34px;
                     height: 34px;
                     border-radius: 11px;

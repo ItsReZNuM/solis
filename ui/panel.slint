@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, Mark, IconButton, Chip, Slider } from "theme.slint";
+import { Theme, Motion, Icon, Mark, IconButton, Chip, Slider, Glass } from "theme.slint";
 import { Data } from "data.slint";
 import { PanelData, CardKind, CardBody } from "cards.slint";
 export { PanelData, CardKind }
@@ -139,10 +139,11 @@ export component Panel inherits Window {
         x: clamp(root.anchor - self.width / 2, 0px, root.width - self.width);
         y: root.at-top ? 0px : root.height - self.height;
         border-radius: root.open ? 28px : 15px;
-        background: Theme.board;
+        background: Theme.glass ? transparent : Theme.board;
         border-width: 1px;
         border-color: Theme.line;
         clip: true;
+        Glass { }
         opacity: root.open ? 1 : 0;
         animate width, height { duration: 260ms; easing: Motion.ease; }
         animate opacity { duration: 140ms; }

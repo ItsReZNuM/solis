@@ -1,4 +1,4 @@
-import { Theme, Motion } from "theme.slint";
+import { Theme, Motion, Glass } from "theme.slint";
 import { WidgetHost, WidgetItem, WidgetStyle, PillItem } from "widgets.slint";
 import { Data, AppItem, Tile, TodoItem, DayCell, ForecastDay, PlaceItem, Line, CardState, Setting, Hour } from "data.slint";
 import { Panel, PanelData, CardKind, CardItem } from "panel.slint";
@@ -70,7 +70,8 @@ export component Bar inherits Window {
     }
 
     if Theme.strip: Rectangle {
-        background: Theme.panel.with-alpha(Theme.solid);
+        background: Theme.glass ? transparent : Theme.panel.with-alpha(Theme.solid);
+        Glass { }
         Rectangle { y: root.at-top ? parent.height - 1px : 0px; height: 1px; background: Theme.line; }
     }
     for pill in Theme.strip || Theme.bare ? [] : root.pills: Rectangle {
@@ -79,10 +80,12 @@ export component Bar inherits Window {
         width: pill.width;
         height: root.height - 8px;
         border-radius: Theme.corner;
-        background: Theme.panel.with-alpha(Theme.solid);
+        background: Theme.glass ? transparent : Theme.panel.with-alpha(Theme.solid);
+        clip: Theme.glass;
         border-width: 1px;
         border-color: Theme.line;
         animate x, width { duration: 280ms; easing: Motion.ease; }
+        Glass { }
     }
 
     // Düzenlerken sol, orta ve sağ bölgenin sınırları.

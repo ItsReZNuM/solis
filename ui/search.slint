@@ -1,4 +1,4 @@
-import { Theme, Motion, Icon, IconButton, Badge, Chip, Trail } from "theme.slint";
+import { Theme, Motion, Icon, IconButton, Badge, Chip, Trail, Glass, WinLogo } from "theme.slint";
 
 export struct SearchRow {
     icon: image,
@@ -136,10 +136,11 @@ export component Search inherits Window {
         height: 100%;
         opacity: root.open ? 1 : 0;
         border-radius: 28px;
-        background: Theme.panel;
+        background: Theme.ground;
         border-width: 1px;
         border-color: Theme.line;
         clip: true;
+        Glass { }
         animate y { duration: 200ms; easing: Motion.ease; }
         animate opacity { duration: 120ms; }
 
@@ -172,7 +173,8 @@ export component Search inherits Window {
                     background: i == root.selected ? Theme.accent.with-alpha(26%) : over.has-hover ? Theme.hover
                         : !self.top ? transparent : self.large ? Theme.accent.with-alpha(12%) : Theme.pill;
                     if self.top: Face {
-                        y: parent.large ? 32px : (parent.height - self.height) / 2;
+                        y: (parent.large ? 32px : (parent.height - self.height) / 2) - (over.pressed ? -1px : over.has-hover ? 4px : 0px);
+                        animate y { duration: 220ms; easing: Motion.spring; }
                         size: parent.large ? 48px : 34px;
                         item: tile;
                     }
@@ -326,7 +328,7 @@ export component Search inherits Window {
             height: 54px;
             border-radius: 18px;
             background: Theme.pill;
-            Icon { x: 18px; width: 20px; text: "\u{E721}"; font-size: 18px; color: Theme.accent; }
+            WinLogo { x: 12px; size: 30px; shown: root.open; }
             if input.text == "" || root.confirming >= 0: Text {
                 x: 52px;
                 width: parent.width - 230px;

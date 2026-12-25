@@ -108,6 +108,7 @@ impl QuickBox {
         let ui = Quick::new()?;
         let hwnd = popup::hwnd(ui.window()).await?;
         popup::prepare(hwnd, false);
+        crate::glass::watch(hwnd, &ui);
         popup::on_leave(hwnd, || {
             with_app(|app| {
                 // Kutunun sağ tık menüsü açılınca panel yerinde kalsın.
@@ -631,10 +632,19 @@ impl QuickBox {
         self.audio.set(Device::Speaker, to);
     }
 
-    pub fn change_volume(&self, device: Device, by: f32) {
+    pub fn change_volume(&self, app: &App, device: Device, by: f32) {
         let level = self.audio.level(device);
         if level.present {
-            self.audio.set(device, level.volume + by);
+            let volume = (level.volume + by).clamp(0.0, 1.0);
+            self.audio.set(device, volume);
+            // Sesi açmak sessizi de kaldırır, kısmak sıfıra inene kadar.
+            let muted = level.muted && volume == 0.0;
+            let glyph = match device {
+                Device::Speaker => volume_glyph(Level { volume, muted, ..level }),
+                Device::Microphone if muted => "\u{F781}",
+                Device::Microphone => "\u{E720}",
+            };
+            app.show_level(glyph, volume);
         }
     }
 

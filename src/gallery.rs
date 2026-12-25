@@ -77,6 +77,12 @@ fn line(glyph: &str, title: &str, detail: &str, value: &str, share: f32) -> Line
 fn tint(theme: Theme<'_>) {
     let text = std::env::var("SOLIS_TEMA").map(|t| format!("theme = \"{t}\"")).unwrap_or_default();
     let config = Config { height: 40, ..Config::parse(&text).unwrap() };
+    if config.theme.is_glass() {
+        // Arkada renkli bir masaüstü ve beyaz bir pencere varmış gibi.
+        let area = crate::geometry::Rect { left: 0, top: 0, right: 1920, bottom: 1100 };
+        let light = config.theme.colors(Tone::default(), false).light;
+        crate::glass::sample(&theme, area, light);
+    }
     paint(theme, &config, config.accent.apply(config.theme.colors(Tone { h: 0.62, accent_s: 0.7, surface_s: 0.16 }, false)));
 }
 
@@ -99,7 +105,7 @@ fn data(data: Data<'_>) {
         colors
             .iter()
             .enumerate()
-            .map(|(i, c)| AppItem { icon: icon(c.0, c.1, c.2), active: i == 5, closed: i == 4, ..Default::default() })
+            .map(|(i, c)| AppItem { active: i == 5, closed: i == 4, ..crate::apps::item(crate::icon::Face::of(&icon(c.0, c.1, c.2))) })
             .collect(),
     ));
     data.set_media_active(true);
@@ -400,6 +406,9 @@ fn gallery() {
         boards.push((format!("dar{width}"), narrow.iter().map(|k| (*k, limit(k))).collect()));
     }
     boards.push(("edit".into(), [Headset, Tomorrow, Bars, Island, Apps, Explorer, Status, Clock, Tray, Todo].map(|k| (k, 0.0)).to_vec()));
+    for i in 0..3 {
+        boards.push((format!("ustunde{i}"), [Apps, Start, Status, Volume, Tray].map(|k| (k, 0.0)).to_vec()));
+    }
     for (name, kinds) in boards {
         let editing = name == "edit";
         let bar = Bar::new().unwrap();
@@ -410,6 +419,12 @@ fn gallery() {
         let widths = Rc::new(std::cell::RefCell::new(vec![100.0f32; kinds.len()]));
         let seen = widths.clone();
         bar.on_widget_width(move |i, w| seen.borrow_mut()[i as usize] = w);
+        let pointed = match name.as_str() {
+            "ustunde0" => 110.0,
+            "ustunde1" => 290.0,
+            "ustunde2" => 366.0,
+            _ => -1.0,
+        };
         shoot(&name, 1920, 40, || {
             for _ in 0..3 {
                 let mut x = 14.0;
@@ -422,6 +437,9 @@ fn gallery() {
                 bar.set_pills(list(vec![PillItem { x: 8.0, width: x + 2.0 }]));
                 bar.set_widgets(list(items));
                 bar.show().unwrap();
+                if pointed > 0.0 {
+                    bar.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(pointed, 20.0) });
+                }
                 let window = LAST.with_borrow(|w| w.clone()).unwrap();
                 let mut scrap = vec![PremultipliedRgbaColor::default(); 1920 * 40];
                 slint::platform::update_timers_and_animations();
@@ -611,6 +629,25 @@ fn gallery() {
         studio.set_page(page);
         shoot(&format!("studio{page}"), 960, 452, || studio.show().unwrap());
     }
+
+    let folder = Menu::new().unwrap();
+    tint(Theme::get(&folder));
+    folder.set_columns(3);
+    folder.set_foldered(true);
+    folder.set_folder_name("Oyunlar".into());
+    folder.set_rows(list((0..6u8).map(|i| MenuRow { icon: crate::icon::fit(&icon(90 + i * 20, 220 - i * 20, 120), 22.0), ..row("", "Uygulama") }).collect()));
+    folder.set_open(true);
+    folder.set_selected(1);
+    shoot("klasor", 268, 220, || folder.show().unwrap());
+
+    let level = Tooltip::new().unwrap();
+    tint(Theme::get(&level));
+    level.set_board_width(240.0);
+    level.set_anchor(120.0);
+    level.set_glyph("\u{E994}".into());
+    level.set_label("%42".into());
+    level.set_level(0.42);
+    shoot("ses", 240, 36, || level.show().unwrap());
 
     let notice = Notice::new().unwrap();
         tint(Theme::get(&notice));

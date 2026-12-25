@@ -99,6 +99,7 @@ impl MenuBox {
         let ui = Menu::new()?;
         let hwnd = popup::hwnd(ui.window()).await?;
         popup::prepare(hwnd, false);
+        crate::glass::watch(hwnd, &ui);
         popup::on_leave(hwnd, || {
             with_app(|app| {
                 app.menu.close(false);

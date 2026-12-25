@@ -37,6 +37,8 @@ choices!(Theme {
     Wallpaper "wallpaper" "Duvar kağıdı";
     WallpaperLight "wallpaper-light" "Duvar kağıdı, açık";
     System "system" "Windows'a uyan";
+    Glass "glass" "Cam";
+    GlassLight "glass-light" "Cam, açık";
     Graphite "graphite" "Grafit";
     Black "black" "Tam siyah";
     Midnight "midnight" "Gece mavisi";
@@ -98,14 +100,19 @@ const fn light(board: u32, panel: u32, accent: u32) -> Colors {
 impl Theme {
     /// Renkleri duvar kağıdından mı gelir?
     pub fn follows_wallpaper(self) -> bool {
-        matches!(self, Self::Wallpaper | Self::WallpaperLight | Self::System)
+        matches!(self, Self::Wallpaper | Self::WallpaperLight | Self::System) || self.is_glass()
+    }
+
+    /// Zemin yerine arkasındaki görüntünün bulanığı mı görünür?
+    pub fn is_glass(self) -> bool {
+        matches!(self, Self::Glass | Self::GlassLight)
     }
 
     /// `tone`: duvar kağıdının tonu, `system_light`: Windows açık temada mı?
     pub fn colors(self, tone: Tone, system_light: bool) -> Colors {
         match self {
-            Self::Wallpaper => tone.dark(),
-            Self::WallpaperLight => tone.light(),
+            Self::Wallpaper | Self::Glass => tone.dark(),
+            Self::WallpaperLight | Self::GlassLight => tone.light(),
             Self::System if system_light => tone.light(),
             Self::System => tone.dark(),
             Self::Graphite => dark(0x111215, 0x1b1c20, 0xe4e6ec),

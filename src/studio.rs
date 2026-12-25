@@ -101,7 +101,7 @@ pub fn beads() -> Vec<Bead> {
 pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: bool) {
     let cards = Theme::ALL.iter().map(|theme| {
         let c = theme.colors(tone, light);
-        ThemeCard { name: theme.title().into(), board: color(c.board), panel: color(c.panel), accent: color(config.accent.apply(c).accent), light: c.light }
+        ThemeCard { name: theme.title().into(), board: color(c.board), panel: color(c.panel), accent: color(config.accent.apply(c).accent), light: c.light, glass: theme.is_glass() }
     });
     ui.set_themes(list(cards.collect()));
     ui.set_theme(place(Theme::ALL, config.theme));
@@ -132,6 +132,7 @@ impl StudioBox {
         let ui = Studio::new()?;
         let hwnd = popup::hwnd(ui.window()).await?;
         popup::prepare(hwnd, false);
+        crate::glass::watch(hwnd, &ui);
         ui.set_groups(list(beads()));
         ui.on_drag_started(|row| _ = with_app(|app| app.board.drag_started(Kind::ALL[row as usize], true)));
         ui.on_drag_moved(|| _ = with_app(|app| app.board.drag_moved()));

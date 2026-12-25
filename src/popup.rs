@@ -52,6 +52,7 @@ pub fn visibility_changed(hwnd: HWND, changed: LPARAM) {
         let _ = unsafe { RedrawWindow(Some(hwnd), None, None, RDW_INTERNALPAINT) };
     } else if pos.flags.contains(SWP_HIDEWINDOW) {
         softbuffer::release(hwnd.0 as isize);
+        crate::glass::hidden(hwnd);
     }
 }
 
@@ -125,6 +126,7 @@ unsafe extern "system" fn leave_subclass(hwnd: HWND, msg: u32, wparam: WPARAM, l
 }
 
 pub fn place(hwnd: HWND, x: i32, y: i32) {
+    crate::glass::placed(hwnd, x, y);
     if let Err(e) = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, 0, 0, SWP_NOACTIVATE | SWP_NOSIZE) } {
         crate::log(&format!("açılır pencere yerleştirilemedi: {e}"));
     }

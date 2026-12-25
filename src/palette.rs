@@ -80,6 +80,11 @@ impl Tone {
         }
     }
 
+    /// Simgenin altından vuran ışık: her zeminde seçilen orta parlaklık.
+    pub fn glow(self) -> [u8; 3] {
+        Hsl { h: self.h, s: self.accent_s, l: 0.62 }.to_rgb()
+    }
+
     pub fn light(self) -> Colors {
         let rgb = |s, l| Hsl { h: self.h, s, l }.to_rgb();
         let panel = rgb((self.surface_s * 3.0).min(0.6), 0.972);

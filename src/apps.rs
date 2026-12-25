@@ -14,6 +14,7 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, w};
 
+use crate::icon::Face;
 use crate::{AppItem, icon, popup};
 
 /// `HSHELL_REDRAW`, pencere dikkat isterken gelen biçimi.
@@ -23,7 +24,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(60);
 struct Window {
     hwnd: HWND,
     title: SharedString,
-    icon: Image,
+    face: Face,
     icon_number: isize,
     /// Programı yeniden açmaya yarayan ad: dosya yolu ya da `shell:AppsFolder\…`.
     program: String,
@@ -68,7 +69,7 @@ struct Pins {
 }
 
 /// Klasörün içindekiler (açık mı?) ve onlardan çizilen simge.
-type FolderIcon = (Vec<(String, bool)>, Image);
+type FolderIcon = (Vec<(String, bool)>, Face);
 
 /// Bardaki bir simge: açık pencere, `hwnd` boşsa sabitlenmiş uygulama ya da klasör.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -178,7 +179,7 @@ pub struct Apps {
     held: Cell<bool>,
     /// Klasör simgeleri ve neyden çizildikleri.
     folder_icons: RefCell<HashMap<String, FolderIcon>>,
-    pin_icons: RefCell<HashMap<String, Image>>,
+    pin_faces: RefCell<HashMap<String, Face>>,
     pin_file: PathBuf,
     /// Dosya açılışta okunamadı: ilk yazmadan önce yedeği alınır.
     locked: Cell<bool>,
@@ -213,7 +214,7 @@ impl Apps {
             order: RefCell::new(saved.order),
             held: Cell::default(),
             folder_icons: RefCell::default(),
-            pin_icons: RefCell::default(),
+            pin_faces: RefCell::default(),
             pin_file,
             locked: Cell::new(locked),
             name_timer: Timer::default(),
@@ -355,7 +356,7 @@ impl Apps {
         let apps = pin.apps.iter().map(|app| FolderApp {
             name: app.name.clone(),
             program: app.program.clone(),
-            icon: self.pin_icon(&app.program),
+            icon: self.pin_face(&app.program).icon,
             windows: self.windows_of(&app.program),
         });
         Some((pin.name, apps.collect()))
@@ -457,43 +458,43 @@ impl Apps {
     }
 
     /// Klasörün küçük resmi: içindeki ilk dört uygulama.
-    fn folder_icon(&self, folder: &Pin) -> Image {
-        let icons: Vec<Image> = folder.apps.iter().take(4).map(|a| self.pin_icon(&a.program)).collect();
+    fn folder_face(&self, folder: &Pin) -> Face {
+        let icons: Vec<Image> = folder.apps.iter().take(4).map(|a| self.pin_face(&a.program).icon).collect();
         let made_of: Vec<(String, bool)> = folder.apps.iter().take(4).zip(&icons).map(|(a, i)| (a.program.clone(), i.size().width > 0)).collect();
         let mut known = self.folder_icons.borrow_mut();
         match known.get(&folder.program) {
-            Some((old, icon)) if *old == made_of => icon.clone(),
+            Some((old, face)) if *old == made_of => face.clone(),
             _ => {
-                let icon = icon::group(&icons);
-                known.insert(folder.program.clone(), (made_of, icon.clone()));
-                icon
+                let face = Face::group(&icons);
+                known.insert(folder.program.clone(), (made_of, face.clone()));
+                face
             }
         }
     }
 
     /// Kapalı uygulamanın simgesi, ilk istendiğinde arka planda okunur.
-    fn pin_icon(&self, program: &str) -> Image {
-        if let Some(icon) = self.pin_icons.borrow().get(program) {
-            return icon.clone();
+    fn pin_face(&self, program: &str) -> Face {
+        if let Some(face) = self.pin_faces.borrow().get(program) {
+            return face.clone();
         }
-        self.pin_icons.borrow_mut().insert(program.to_owned(), Image::default());
+        self.pin_faces.borrow_mut().insert(program.to_owned(), Face::default());
         crate::catalog::icons(vec![program.to_owned()], |program, pixels| {
             crate::on_ui(move || {
                 with(|apps| {
                     if let Some(pixels) = pixels {
-                        apps.pin_icons.borrow_mut().insert(program, icon::fit(&Image::from_rgba8_premultiplied(pixels), icon::APP));
+                        apps.pin_faces.borrow_mut().insert(program, Face::of(&Image::from_rgba8_premultiplied(pixels)));
                         apps.publish();
                         crate::with_app(crate::folders::refresh);
                     }
                 });
             });
         });
-        Image::default()
+        Face::default()
     }
 
     pub fn describe(&self, hwnd: HWND) -> (SharedString, Image) {
-        let known = self.windows.borrow().iter().find(|w| w.hwnd == hwnd).map(|w| (w.title.clone(), w.icon.clone()));
-        known.unwrap_or_else(|| (title(hwnd), icon::of_window(hwnd, class(hwnd) == "ApplicationFrameWindow").0))
+        let known = self.windows.borrow().iter().find(|w| w.hwnd == hwnd).map(|w| (w.title.clone(), w.face.icon.clone()));
+        known.unwrap_or_else(|| (title(hwnd), icon::of_window(hwnd, class(hwnd) == "ApplicationFrameWindow").0.icon))
     }
 
     /// Görev çubuğu davranışı: öndekini küçült, diğerini öne getir.
@@ -548,9 +549,9 @@ impl Apps {
             .rev() // Windows en üsttekini önce verir, listede eskiler solda dursun.
             .filter(|hwnd| !known.contains(hwnd))
             .map(|&hwnd| {
-                let (icon, icon_number) = icon::of_window(hwnd, class(hwnd) == "ApplicationFrameWindow");
+                let (face, icon_number) = icon::of_window(hwnd, class(hwnd) == "ApplicationFrameWindow");
                 let menu_name = icon::app_id(hwnd).map(|id| format!("shell:AppsFolder\\{id}"));
-                Window { hwnd, title: title(hwnd), icon, icon_number, program: program_of(hwnd, &processes), menu_name }
+                Window { hwnd, title: title(hwnd), face, icon_number, program: program_of(hwnd, &processes), menu_name }
             })
             .collect();
         let fresh: Vec<HWND> = new.iter().map(|w| w.hwnd).collect();
@@ -599,15 +600,15 @@ impl Apps {
     /// Bazı uygulamalar simgesini pencere açıldıktan sonra verir.
     fn reload_icon(&self, hwnd: HWND) {
         let number = icon::number(hwnd);
-        if self.windows.borrow().iter().any(|w| w.hwnd == hwnd && w.icon_number == number && w.icon.size().width > 0) {
+        if self.windows.borrow().iter().any(|w| w.hwnd == hwnd && w.icon_number == number && w.face.icon.size().width > 0) {
             return;
         }
         let (fresh, number) = icon::of_window(hwnd, class(hwnd) == "ApplicationFrameWindow");
-        if fresh.size().width == 0 {
+        if fresh.icon.size().width == 0 {
             return;
         }
         if let Some(window) = self.windows.borrow_mut().iter_mut().find(|w| w.hwnd == hwnd) {
-            (window.icon, window.icon_number) = (fresh, number);
+            (window.face, window.icon_number) = (fresh, number);
         }
     }
 
@@ -615,23 +616,21 @@ impl Apps {
     fn row(&self, slot: &Slot) -> Option<AppItem> {
         if !slot.hwnd.is_invalid() {
             return self.windows.borrow().iter().find(|w| w.hwnd == slot.hwnd).map(|w| AppItem {
-                icon: w.icon.clone(),
                 active: w.hwnd == self.active.get(),
                 minimized: unsafe { IsIconic(w.hwnd) }.as_bool(),
-                ..Default::default()
+                ..item(w.face.clone())
             });
         }
         let pin = self.pins.borrow().iter().find(|p| p.program == slot.program).cloned()?;
         if !pin.is_folder() {
-            return Some(AppItem { icon: self.pin_icon(&pin.program), closed: true, ..Default::default() });
+            return Some(AppItem { closed: true, ..item(self.pin_face(&pin.program)) });
         }
         let open: Vec<HWND> = pin.apps.iter().flat_map(|app| self.windows_of(&app.program)).collect();
         Some(AppItem {
-            icon: self.folder_icon(&pin),
             active: open.contains(&self.active.get()),
             closed: open.is_empty(),
             folder: true,
-            ..Default::default()
+            ..item(self.folder_face(&pin))
         })
     }
 
@@ -907,6 +906,10 @@ pub fn close(hwnd: HWND) -> bool {
         crate::log(&format!("pencere kapatılamadı: {e}"));
     }
     sent.is_ok()
+}
+
+pub fn item(face: Face) -> AppItem {
+    AppItem { icon: face.icon, grown: face.grown, glow: face.glow, ..Default::default() }
 }
 
 #[cfg(test)]
