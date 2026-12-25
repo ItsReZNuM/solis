@@ -7,8 +7,8 @@ export struct SwitchItem {
     height: length,
     icon: image,
     title: string,
-    // Simge durumundaki pencerenin canlı görüntüsü yok, simgesi büyük çizilir.
-    minimized: bool,
+    // Canlı görüntüsü yok, yerine simgesi çizilir.
+    blank: bool,
     // Açık bir pencere, yani kapatılabilir. Önerilen uygulamalarda yanlış.
     closable: bool,
 }
@@ -93,7 +93,7 @@ export component Switcher inherits Window {
                 color: Theme.muted;
                 font-size: 11px;
             }
-            if item.minimized: Rectangle {
+            if item.blank: Rectangle {
                 x: 10px;
                 y: 38px;
                 width: parent.width - 20px;

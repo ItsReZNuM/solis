@@ -608,7 +608,7 @@ fn gallery() {
     switcher.set_selected(1);
     switcher.set_items(list(
         (0..3)
-            .map(|i| SwitchItem { x: 20.0 + 222.0 * i as f32, y: 20.0, width: 214.0, height: 190.0, icon: icon(90 + 60 * i, 160, 240 - 60 * i), title: "Pencere başlığı".into(), minimized: i == 2, closable: true })
+            .map(|i| SwitchItem { x: 20.0 + 222.0 * i as f32, y: 20.0, width: 214.0, height: 190.0, icon: icon(90 + 60 * i, 160, 240 - 60 * i), title: "Pencere başlığı".into(), blank: i == 2, closable: true })
             .collect(),
     ));
     shoot("switcher", 700, 230, || switcher.show().unwrap());

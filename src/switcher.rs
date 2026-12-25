@@ -46,19 +46,18 @@ enum Target {
     Program { id: String, name: String },
 }
 
-#[derive(Clone, Copy)]
-struct Thumbnail(isize);
-
-impl Drop for Thumbnails {
-    fn drop(&mut self) {
-        for thumbnail in &self.0 {
-            let _ = unsafe { DwmUnregisterThumbnail(thumbnail.0) };
-        }
-    }
+/// Bir pencerenin canlı görüntüsü. Bırakılınca kaldırılır.
+struct Thumbnail {
+    id: isize,
+    width: f32,
+    height: f32,
 }
 
-#[derive(Default)]
-struct Thumbnails(Vec<Thumbnail>);
+impl Drop for Thumbnail {
+    fn drop(&mut self) {
+        let _ = unsafe { DwmUnregisterThumbnail(self.id) };
+    }
+}
 
 pub struct WindowSwitcher {
     ui: Switcher,
@@ -69,7 +68,7 @@ pub struct WindowSwitcher {
     targets: RefCell<Vec<Target>>,
     query: RefCell<String>,
     places: RefCell<Vec<Place>>,
-    thumbnails: RefCell<Thumbnails>,
+    thumbnails: RefCell<Vec<Thumbnail>>,
     items: Rc<VecModel<SwitchItem>>,
     selected: Cell<usize>,
     show_timer: Timer,
@@ -261,7 +260,22 @@ impl WindowSwitcher {
         let Some((screen, _)) = appbar::primary_monitor() else { return };
         let scale = app.scale();
         let targets = self.targets.borrow().clone();
-        let ratios: Vec<f32> = targets.iter().map(|t| if let Target::Window(hwnd) = t { ratio(*hwnd) } else { 1.0 }).collect();
+        let previews: Vec<Option<Thumbnail>> = targets
+            .iter()
+            .map(|target| match target {
+                Target::Window(hwnd) => Thumbnail::of(self.hwnd, *hwnd, scale),
+                Target::Program { .. } => None,
+            })
+            .collect();
+        let ratios: Vec<f32> = targets
+            .iter()
+            .zip(&previews)
+            .map(|(target, preview)| match (target, preview) {
+                (_, Some(preview)) => limit(preview.width, preview.height),
+                (Target::Window(hwnd), None) => ratio(*hwnd),
+                (Target::Program { .. }, None) => 1.0,
+            })
+            .collect();
         let (width, height) = ((screen.right - screen.left) as f32 / scale, (screen.bottom - screen.top) as f32 / scale);
         let query = self.query.borrow().clone();
         let top = if query.is_empty() { 0.0 } else { SEARCH };
@@ -283,13 +297,14 @@ impl WindowSwitcher {
         let items: Vec<SwitchItem> = targets
             .iter()
             .zip(&places)
-            .map(|(target, place)| {
-                let ((title, icon), minimized) = match target {
-                    Target::Window(hwnd) => (app.apps.describe(*hwnd), unsafe { IsIconic(*hwnd) }.as_bool()),
-                    Target::Program { id, name } => ((name.as_str().into(), crate::icon::fit(&app.search.icon(id), crate::icon::APP)), true),
+            .zip(&previews)
+            .map(|((target, place), preview)| {
+                let (title, icon) = match target {
+                    Target::Window(hwnd) => app.apps.describe(*hwnd),
+                    Target::Program { id, name } => (name.as_str().into(), crate::icon::fit(&app.search.icon(id), crate::icon::APP)),
                 };
                 let closable = matches!(target, Target::Window(_));
-                SwitchItem { x: place.x, y: place.y, width: place.width, height: place.height, icon, title, minimized, closable }
+                SwitchItem { x: place.x, y: place.y, width: place.width, height: place.height, icon, title, blank: preview.is_none(), closable }
             })
             .collect();
         self.ui.set_query(query.as_str().into());
@@ -306,16 +321,18 @@ impl WindowSwitcher {
         self.ui.set_board_width(total_width);
         self.ui.set_board_height(total_height);
 
-        self.thumbnails.replace(Thumbnails(
-            targets
-                .iter()
+        // Sığmayan kartların görüntüsü burada bırakılır.
+        self.thumbnails.replace(
+            previews
+                .into_iter()
                 .zip(&places)
-                .filter_map(|(target, place)| match target {
-                    Target::Window(hwnd) => self.thumbnail(*hwnd, *place, scale),
-                    Target::Program { .. } => None,
+                .filter_map(|(preview, place)| {
+                    let preview = preview?;
+                    preview.draw(*place, scale);
+                    Some(preview)
                 })
                 .collect(),
-        ));
+        );
         self.places.replace(places);
 
         let size = slint::LogicalSize::new(total_width, total_height);
@@ -327,37 +344,6 @@ impl WindowSwitcher {
             crate::log(&format!("pencere geçişi açılamadı: {e}"));
         }
         popup::place(self.hwnd, x, y);
-    }
-
-    fn thumbnail(&self, source: HWND, place: Place, scale: f32) -> Option<Thumbnail> {
-        unsafe {
-            if IsIconic(source).as_bool() {
-                return None;
-            }
-            let thumbnail = DwmRegisterThumbnail(self.hwnd, source).ok()?;
-            let Ok(size) = DwmQueryThumbnailSourceSize(thumbnail) else {
-                let _ = DwmUnregisterThumbnail(thumbnail);
-                return None;
-            };
-            let (width, height) = (place.width - 2.0 * SIDE, place.height - HEADER - SIDE);
-            // Oranı bozmadan sığdır ve ortala.
-            let fit = (width / size.cx.max(1) as f32).min(height / size.cy.max(1) as f32);
-            let (w, h) = (size.cx as f32 * fit, size.cy as f32 * fit);
-            let (x, y) = (place.x + SIDE + (width - w) / 2.0, place.y + HEADER + (height - h) / 2.0);
-            let properties = DWM_THUMBNAIL_PROPERTIES {
-                dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE,
-                rcDestination: RECT {
-                    left: (x * scale) as i32,
-                    top: (y * scale) as i32,
-                    right: ((x + w) * scale) as i32,
-                    bottom: ((y + h) * scale) as i32,
-                },
-                fVisible: true.into(),
-                ..Default::default()
-            };
-            let _ = DwmUpdateThumbnailProperties(thumbnail, &properties);
-            Some(Thumbnail(thumbnail))
-        }
     }
 
     fn close_selected(&self, app: &App) {
@@ -404,7 +390,46 @@ impl WindowSwitcher {
     }
 }
 
-/// Pencerenin en-boy oranı. Aşırı uzun ve geniş pencereler sınırlanır.
+impl Thumbnail {
+    /// Simge durumundaki pencerenin de son görüntüsü alınabilir.
+    fn of(board: HWND, source: HWND, scale: f32) -> Option<Self> {
+        unsafe {
+            let id = DwmRegisterThumbnail(board, source).ok()?;
+            let mut preview = Self { id, width: 0.0, height: 0.0 };
+            let size = DwmQueryThumbnailSourceSize(id).ok()?;
+            (preview.width, preview.height) = (size.cx as f32, size.cy as f32);
+            drawable(preview.width / scale, preview.height / scale, IsIconic(source).as_bool()).then_some(preview)
+        }
+    }
+
+    /// Oranı bozmadan karta sığdırır ve ortalar.
+    fn draw(&self, place: Place, scale: f32) {
+        let (width, height) = (place.width - 2.0 * SIDE, place.height - HEADER - SIDE);
+        let fit = (width / self.width).min(height / self.height);
+        let (w, h) = (self.width * fit, self.height * fit);
+        let (x, y) = (place.x + SIDE + (width - w) / 2.0, place.y + HEADER + (height - h) / 2.0);
+        let properties = DWM_THUMBNAIL_PROPERTIES {
+            dwFlags: DWM_TNP_RECTDESTINATION | DWM_TNP_VISIBLE,
+            rcDestination: RECT {
+                left: (x * scale) as i32,
+                top: (y * scale) as i32,
+                right: ((x + w) * scale) as i32,
+                bottom: ((y + h) * scale) as i32,
+            },
+            fVisible: true.into(),
+            ..Default::default()
+        };
+        let _ = unsafe { DwmUpdateThumbnailProperties(self.id, &properties) };
+    }
+}
+
+/// Küçültülmüş açılıp hiç gösterilmemiş pencere için Windows 200x108'lik boş
+/// bir çerçeve verir; onun yerine simge çizilir.
+fn drawable(width: f32, height: f32, minimized: bool) -> bool {
+    width >= 1.0 && height >= 1.0 && !(minimized && width <= 202.0 && height <= 110.0)
+}
+
+/// Görüntüsü alınamayan pencerenin en-boy oranı.
 fn ratio(hwnd: HWND) -> f32 {
     let mut placement = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
     let mut rect = RECT::default();
@@ -417,6 +442,11 @@ fn ratio(hwnd: HWND) -> f32 {
         }
     }
     let (width, height) = ((rect.right - rect.left).max(1) as f32, (rect.bottom - rect.top).max(1) as f32);
+    limit(width, height)
+}
+
+/// Aşırı uzun ve geniş pencereler sınırlanır.
+fn limit(width: f32, height: f32) -> f32 {
     (width / height).clamp(0.7, 2.2)
 }
 
@@ -497,6 +527,14 @@ mod tests {
             assert!(count > 30 || places.len() == count, "{count}");
             assert!(places.iter().all(|p| p.x >= PAD - 0.1 && p.x + p.width <= width - PAD + 0.1));
         }
+    }
+
+    #[test]
+    fn minimized_windows_keep_their_picture() {
+        assert!(drawable(1920.0, 1040.0, true));
+        assert!(drawable(150.0, 100.0, false));
+        assert!(!drawable(200.0, 108.0, true));
+        assert!(!drawable(0.0, 0.0, false));
     }
 
     #[test]
