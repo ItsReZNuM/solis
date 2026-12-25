@@ -49,6 +49,10 @@ component Small inherits Label {
 // Bütün sade widget'ların zemini: kutusuz, üstüne gelince hafifçe belirir.
 component Cell inherits Rectangle {
     in property <int> index;
+    accessible-role: button;
+    accessible-label: Data.widget-names[root.index];
+    accessible-description: Data.tiles[root.index].text + " " + Data.tiles[root.index].sub;
+    accessible-action-default => { Data.tile-clicked(root.index); }
     in property <float> hue: -1;
     out property <color> tint: Theme.tint(root.hue);
     in property <length> pad: 8px;
@@ -145,7 +149,7 @@ component StartWidget inherits Cell {
             WinLogo {
                 size: min(root.held ? 18px : root.has-hover ? 23px : 20px, root.height - 6px);
                 apart: root.has-hover;
-                animate size { duration: 220ms; easing: Motion.spring; }
+                animate size { duration: 220ms; easing: Motion.bounce; }
             }
         }
     }
@@ -165,7 +169,7 @@ component SearchWidget inherits Cell {
             border-width: 1px;
             border-color: Theme.line;
             Icon { x: 9px; width: 16px; text: "\u{E721}"; font-size: 12px; color: root.has-hover ? Theme.text : Theme.muted; }
-            Text { x: 32px; width: parent.width - 42px; text: "Ara"; color: Theme.muted; font-size: 12px; horizontal-alignment: left; vertical-alignment: center; }
+            Text { x: 32px; width: parent.width - 42px; text: @tr("Ara"); color: Theme.muted; font-size: 12px; horizontal-alignment: left; vertical-alignment: center; }
         }
     }
 }
@@ -361,8 +365,8 @@ component BatteryGlyph inherits Rectangle {
 
 component BatteryWidget inherits Cell {
     VerticalLayout { alignment: center; BatteryGlyph { tint: root.tint; } }
-    if Data.battery-present && !root.bare: Label { text: "%" + Data.battery-percent; }
-    if !Data.battery-present && !root.bare: Small { text: "Pil yok"; tight: root.tight; }
+    if Data.battery-present && !root.bare: Label { text: @tr("%{}", Data.battery-percent); }
+    if !Data.battery-present && !root.bare: Small { text: @tr("Pil yok"); tight: root.tight; }
 }
 
 component MusicWidget inherits Cell {
@@ -382,7 +386,7 @@ component MusicWidget inherits Cell {
     // Dar yerde sanatçı, parça adını iki harfe düşürmesin.
     if Data.media-active && (!root.tight || root.limit >= 180px): Small { text: Data.media-artist; max-width: root.tight ? 1000px : 110px; overflow: elide; }
     if !Data.media-active: VerticalLayout { alignment: center; Badge { glyph: "\u{E8D6}"; tint: root.tint; } }
-    if !Data.media-active && !root.bare: Small { text: "Müzik yok"; tight: root.tight; }
+    if !Data.media-active && !root.bare: Small { text: @tr("Müzik yok"); tight: root.tight; }
 }
 
 component ControlsWidget inherits HorizontalLayout {
@@ -450,7 +454,7 @@ component QuickWidget inherits Cell {
                     height: 7px;
                     border-radius: 3.5px;
                     background: Theme.on-tint(root.hue);
-                    animate x { duration: 200ms; easing: Motion.ease; }
+                    animate x { duration: 320ms; easing: Motion.bounce; }
                 }
             }
             Rectangle {
@@ -466,7 +470,7 @@ component QuickWidget inherits Cell {
                     height: 7px;
                     border-radius: 3.5px;
                     background: root.tint;
-                    animate x { duration: 200ms; easing: Motion.ease; }
+                    animate x { duration: 320ms; easing: Motion.bounce; }
                 }
             }
         }
@@ -551,6 +555,10 @@ component AppFace inherits Rectangle {
 
 component AppButton inherits Rectangle {
     in property <AppItem> app;
+    accessible-role: button;
+    accessible-label: root.app.name;
+    accessible-description: app.calling ? @tr("Dikkat istiyor") : app.active ? @tr("Etkin") : app.minimized ? @tr("Simge durumunda") : app.closed ? @tr("Açık değil") : "";
+    accessible-action-default => { root.clicked(); }
     // Sürüklenirken yeri boş görünür, simgeyi üstteki kopyası gösterir.
     in property <bool> lifted;
     // Üstüne bırakılırsa klasör olacak.
@@ -599,7 +607,7 @@ component AppButton inherits Rectangle {
             height: parent.height;
             app: root.app;
             size: min(touch.pressed ? 24 : root.away == 0 ? (Theme.plain ? 24 : 27) : root.away == 1 && !Theme.plain ? 24 : 22, parent.height / 1px - 3);
-            animate size, y { duration: 200ms; easing: Motion.spring; }
+            animate size, y { duration: 200ms; easing: Motion.bounce; }
         }
 
         if app.progress-state != 0: Rectangle {
@@ -630,7 +638,7 @@ component AppButton inherits Rectangle {
             height: 3px;
             border-radius: 1.5px;
             background: app.calling ? Theme.warning : app.active ? Theme.accent : root.away == 0 ? (Theme.light ? root.glow.darker(40%) : root.glow) : Theme.muted;
-            animate width { duration: 180ms; easing: ease-out; }
+            animate width { duration: 280ms; easing: Motion.bounce; }
         }
     }
 
@@ -698,7 +706,7 @@ component AppsWidget inherits Rectangle {
     }
 
     if Data.apps.length == 0: Text {
-        text: "Açık pencere yok";
+        text: @tr("Açık pencere yok");
         color: Theme.muted;
         font-size: 12px;
     }
@@ -711,7 +719,7 @@ component AppsWidget inherits Rectangle {
         for app[i] in Data.apps: button := AppButton {
             // Aradaki simgeler sürüklenene yer açar.
             x: (i + (!root.dragging || i == root.from ? 0 : i > root.from && i <= root.to ? -1 : i < root.from && i >= root.to ? 1 : 0)) * root.button;
-            animate x { duration: root.dragging ? 160ms : 0ms; easing: ease-out; }
+            animate x { duration: root.dragging ? 280ms : 0ms; easing: Motion.soft; }
             y: 0;
             width: root.button;
             height: root.height;
@@ -767,6 +775,8 @@ component AppsWidget inherits Rectangle {
 
 // Ada: boştayken saat, müzik çalarken kapak ve kontroller, sayaç varken kalan süre.
 component IslandWidget inherits Rectangle {
+    accessible-role: text;
+    accessible-label: Data.timer-active ? Data.timer-text : Data.media-active ? Data.media-title : @tr("Ada");
     in property <color> tint: Theme.accent;
     in property <brush> surface: Theme.island;
     // Kullanıcının seçtiği en büyük genişlik, 0 ise kendi ölçüsü.
@@ -807,7 +817,7 @@ component IslandWidget inherits Rectangle {
             padding-right: Data.media-active && !Data.timer-over ? 6px : 16px;
             spacing: 9px;
 
-            if Data.timer-over: Label { text: "Süre doldu"; color: Theme.on-accent; }
+            if Data.timer-over: Label { text: @tr("Süre doldu"); color: Theme.on-accent; }
 
             if !Data.timer-over && Data.media-active: VerticalLayout {
                 alignment: center;
@@ -859,6 +869,9 @@ component IslandWidget inherits Rectangle {
 
         // Düğmeler içeriğin üstünde dursun ki tıklamayı alsın.
         toggle := TouchArea {
+            accessible-role: button;
+            accessible-label: Data.media-playing ? @tr("Duraklat") : @tr("Oynat");
+            accessible-action-default => { Data.media-toggle(); }
             x: parent.width - 62px;
             y: (parent.height - 26px) / 2;
             width: 28px;
@@ -873,6 +886,9 @@ component IslandWidget inherits Rectangle {
             }
         }
         next := TouchArea {
+            accessible-role: button;
+            accessible-label: @tr("Sonraki");
+            accessible-action-default => { Data.media-next(); }
             x: parent.width - 34px;
             y: (parent.height - 26px) / 2;
             width: 28px;
@@ -924,8 +940,8 @@ export component WidgetHost inherits Rectangle {
     background: root.ghost ? Theme.panel : transparent;
     border-radius: 8px;
     visible: item.shown;
-    animate x { duration: item.dragging || item.resizing ? 0ms : 280ms; easing: Motion.ease; }
-    animate width { duration: item.resizing ? 0ms : 280ms; easing: Motion.ease; }
+    animate x { duration: item.dragging || item.resizing ? 0ms : 340ms; easing: Motion.soft; }
+    animate width { duration: item.resizing ? 0ms : 340ms; easing: Motion.soft; }
 
     changed target => { root.width-changed(self.target); }
     init => { root.width-changed(self.target); }

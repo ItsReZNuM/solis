@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use crate::lang::tr;
 use crate::http;
 
 /// Bir ons kaç gram.
@@ -27,10 +28,10 @@ impl Asset {
 
     pub fn name(&self) -> String {
         match self {
-            Asset::Dollar => "Dolar".into(),
+            Asset::Dollar => tr("Dolar").into(),
             Asset::Euro => "Euro".into(),
-            Asset::Sterling => "Sterlin".into(),
-            Asset::Gold => "Gram altın".into(),
+            Asset::Sterling => tr("Sterlin").into(),
+            Asset::Gold => tr("Gram altın").into(),
             Asset::Bitcoin => "Bitcoin".into(),
             Asset::Ethereum => "Ethereum".into(),
             Asset::Bist => "BIST 100".into(),
@@ -44,7 +45,7 @@ impl Asset {
             Asset::Dollar => "USD".into(),
             Asset::Euro => "EUR".into(),
             Asset::Sterling => "GBP".into(),
-            Asset::Gold => "ALTIN".into(),
+            Asset::Gold => tr("ALTIN").into(),
             Asset::Bitcoin => "BTC".into(),
             Asset::Ethereum => "ETH".into(),
             Asset::Bist => "BIST".into(),
@@ -90,7 +91,7 @@ impl Range {
     pub const ALL: [Range; 4] = [Range::Day, Range::Week, Range::Month, Range::Year];
 
     pub fn name(self) -> &'static str {
-        ["Gün", "Hafta", "Ay", "Yıl"][self as usize]
+        [tr("Gün"), tr("Hafta"), tr("Ay"), tr("Yıl")][self as usize]
     }
 
     fn query(self) -> &'static str {
@@ -152,7 +153,7 @@ fn parse(body: &str) -> Result<Quote, String> {
         close: Vec<Option<f64>>,
     }
     let answer: Answer = serde_json::from_str(body).map_err(|e| e.to_string())?;
-    let series = answer.chart.result.into_iter().flatten().next().ok_or("fiyat bulunamadı")?;
+    let series = answer.chart.result.into_iter().flatten().next().ok_or(tr("fiyat bulunamadı"))?;
     let price = series.meta.regular_market_price;
     let points: Vec<f64> = series
         .indicators
@@ -167,15 +168,17 @@ fn parse(body: &str) -> Result<Quote, String> {
 pub fn number(value: f64, digits: usize) -> String {
     let text = format!("{:.digits$}", value.abs());
     let (whole, part) = text.split_once('.').map_or((text.as_str(), None), |(w, p)| (w, Some(p)));
+    let english = crate::lang::english();
     let mut grouped = String::new();
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            grouped.push('.');
+            grouped.push(if english { ',' } else { '.' });
         }
         grouped.push(c);
     }
     let sign = if value < 0.0 { "-" } else { "" };
     match part {
+        Some(part) if english => format!("{sign}{grouped}.{part}"),
         Some(part) => format!("{sign}{grouped},{part}"),
         None => format!("{sign}{grouped}"),
     }
@@ -183,6 +186,9 @@ pub fn number(value: f64, digits: usize) -> String {
 
 pub fn percent(change: f64) -> String {
     let sign = if change >= 0.005 { "+" } else { "" };
+    if crate::lang::english() {
+        return format!("{sign}{}%", number(change, 2));
+    }
     format!("{sign}%{}", number(change, 2)).replace("%-", "-%")
 }
 

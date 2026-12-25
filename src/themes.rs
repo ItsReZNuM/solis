@@ -21,7 +21,7 @@ macro_rules! choices {
             }
 
             pub fn title(self) -> &'static str {
-                match self { $(Self::$kind => $title),* }
+                match self { $(Self::$kind => crate::lang::tr($title)),* }
             }
         }
 

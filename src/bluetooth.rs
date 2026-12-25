@@ -17,6 +17,7 @@ use windows::Win32::Media::KernelStreaming::*;
 use windows::Win32::System::Com::*;
 use windows::core::{GUID, HSTRING, PCWSTR, Result};
 
+use crate::lang::tr;
 use crate::headset::{self, Headset};
 use crate::notice::News;
 use crate::{App, with_app};
@@ -123,11 +124,11 @@ impl Bluetooth {
     /// Bağlıysa keser, değilse bağlanır.
     pub fn connect(&self, device: &Device) {
         self.status.replace(if device.address.is_empty() {
-            "Bu kulaklık USB alıcısıyla çalışır, kendi düğmesinden açılır.".into()
+            tr("Bu kulaklık USB alıcısıyla çalışır, kendi düğmesinden açılır.").into()
         } else if !device.is_audio() {
-            "Bu cihazı açman yeter, bağlantıyı kendisi kurar.".into()
+            tr("Bu cihazı açman yeter, bağlantıyı kendisi kurar.").into()
         } else {
-            format!("{} {}", device.name, if device.connected { "ayrılıyor…" } else { "bağlanıyor…" })
+            format!("{} {}", device.name, if device.connected { tr("ayrılıyor…") } else { tr("bağlanıyor…") })
         });
         if device.is_audio() && !device.address.is_empty() {
             let _ = self.send.send(Message::Connect(device.clone(), !device.connected));
@@ -137,12 +138,12 @@ impl Bluetooth {
 
     pub fn scan(&self, on: bool) {
         self.found.borrow_mut().clear();
-        self.status.replace(if on { "Cihazını eşleştirme moduna al. Aranıyor…".into() } else { String::new() });
+        self.status.replace(if on { tr("Cihazını eşleştirme moduna al. Aranıyor…").into() } else { String::new() });
         let _ = self.send.send(Message::Scan(on));
     }
 
     pub fn pair(&self, id: &str) {
-        self.status.replace("Eşleştiriliyor…".into());
+        self.status.replace(tr("Eşleştiriliyor…").into());
         let _ = self.send.send(Message::Pair(id.to_owned()));
     }
 
@@ -193,7 +194,7 @@ fn tell_connection(app: &App, device: &Device) {
     app.notice.show(app, News {
         glyph: device.glyph(),
         name: device.name.clone(),
-        detail: if device.connected { "Bağlandı" } else { "Bağlantı kesildi" }.into(),
+        detail: if device.connected { tr("Bağlandı") } else { tr("Bağlantı kesildi") }.into(),
         hue: 300.0,
         share: device.battery.map(|b| b as f32 / 100.0),
         ..Default::default()
@@ -229,7 +230,7 @@ fn run(receive: Receiver<Message>, send: Sender<Message>) {
                 let done = switch_audio(&device.address, on).unwrap_or(false);
                 if !done {
                     tell(|app| {
-                        app.bluetooth.status.replace("Bağlanılamadı. Cihazın açık ve yakında olduğundan emin ol.".into());
+                        app.bluetooth.status.replace(tr("Bağlanılamadı. Cihazın açık ve yakında olduğundan emin ol.").into());
                         app.quick.refresh(app);
                     });
                 }
@@ -246,8 +247,8 @@ fn run(receive: Receiver<Message>, send: Sender<Message>) {
             Message::Pair(id) => {
                 let result = pair(&id);
                 let text = match result {
-                    Ok(true) => "Eşleştirildi.",
-                    _ => "Eşleştirilemedi. Cihaz kod soruyorsa sağ üstteki dişliden Windows ayarını kullan.",
+                    Ok(true) => tr("Eşleştirildi."),
+                    _ => tr("Eşleştirilemedi. Cihaz kod soruyorsa sağ üstteki dişliden Windows ayarını kullan."),
                 };
                 tell(move |app| {
                     app.bluetooth.found.borrow_mut().retain(|f| f.id != id);

@@ -37,17 +37,90 @@ struct Resize {
     share: f32,
 }
 
+/// Tahtanın bir ekrandaki görünüşü: aynı widget'lar, o barın enine göre dizili.
+pub struct Face {
+    ui: slint::Weak<Bar>,
+    widths: Vec<Cell<f32>>,
+    widgets: Rc<VecModel<WidgetItem>>,
+    pills: Rc<VecModel<PillItem>>,
+}
+
+impl Face {
+    /// `changed`: barın eni ya da bir widget'ın eni değişti.
+    pub fn new(ui: &Bar, changed: impl Fn() + Clone + 'static) -> Rc<Self> {
+        let face = Rc::new(Self {
+            ui: ui.as_weak(),
+            widths: vec![Cell::default(); Kind::ALL.len()],
+            widgets: Rc::new(Kind::ALL.iter().copied().map(item).collect::<Vec<_>>().into()),
+            pills: Rc::default(),
+        });
+        let names: Vec<slint::SharedString> = Kind::ALL.iter().map(|k| k.info().title.into()).collect();
+        ui.global::<crate::Data>().set_widget_names(names.as_slice().into());
+        ui.set_widgets(face.widgets.clone().into());
+        ui.set_pills(face.pills.clone().into());
+        ui.on_resized(changed.clone());
+        let f = Rc::downgrade(&face);
+        ui.on_widget_width(move |row, width| {
+            // Gizlenen widget'ın genişliği 0 gelir; sonraki sürükleme için eskisi kalsın.
+            if width > 0.0 && f.upgrade().is_some_and(|f| f.widths[row as usize].replace(width) != width) {
+                changed();
+            }
+        });
+        face
+    }
+
+    fn width(&self, kind: Kind) -> f32 {
+        self.widths[index(kind)].get()
+    }
+
+    fn total(&self) -> f32 {
+        self.ui.upgrade().map_or(0.0, |ui| ui.window().size().width as f32 / ui.window().scale_factor())
+    }
+
+    /// Widget'ları dizer; yerlerini döndürür. Bar daha açılmadıysa boş döner.
+    fn arrange(&self, layout: &Layout, reserved: f32, drag: Option<&Drag>, resizing: Option<Kind>) -> Vec<(Kind, f32)> {
+        let total = self.total();
+        let Some(ui) = self.ui.upgrade().filter(|_| total > 0.0) else { return Vec::new() };
+        let placed = layout.positions(total, reserved, |k| self.width(k));
+        let pills = layout.pills(&placed, |k| self.width(k));
+        crate::cards::sync_rows(&self.pills, pills.into_iter().map(|(x, width)| PillItem { x, width }).collect());
+        Data::get(&ui).set_apps_max_width(layout.room_for_apps(total, reserved, |k| self.width(k)));
+        ui.set_empty(layout.is_empty());
+        for kind in Kind::ALL.iter().copied() {
+            let place = placed.iter().find(|(k, _)| *k == kind).map(|(_, x)| *x);
+            let dragged = drag.filter(|drag| drag.kind == kind);
+            update(&self.widgets, index(kind), |item| {
+                item.shown = place.is_some() || dragged.is_some_and(|drag| !drag.from_palette);
+                item.dragging = dragged.is_some();
+                item.leaving = dragged.is_some_and(|drag| drag.leaving);
+                item.limit = layout.limit(kind).map_or(0.0, |width| width as f32);
+                item.resizing = resizing == Some(kind);
+                item.handle = match layout.zone(kind) {
+                    Some(zone) if kind.widths().is_some() => if zone == Zone::Right { -1 } else { 1 },
+                    _ => 0,
+                };
+                if let Some(x) = dragged.map(|drag| drag.x).or(place) {
+                    item.x = x;
+                }
+            });
+        }
+        placed
+    }
+}
+
 pub struct Board {
     ui: slint::Weak<Bar>,
+    /// Asıl barın görünüşü; düzenleme yalnızca onda yapılır.
+    main: Rc<Face>,
+    others: RefCell<Vec<Rc<Face>>>,
+    /// Kullanıcının başında olduğu bar, asıl bar değilse.
+    here: RefCell<Option<Rc<Face>>>,
     dir: PathBuf,
     layout: RefCell<Layout>,
-    widths: Vec<Cell<f32>>,
     drag: RefCell<Option<Drag>>,
     resize: RefCell<Option<Resize>>,
-    widgets: Rc<VecModel<WidgetItem>>,
     palette: Rc<VecModel<PaletteItem>>,
     cards: Rc<VecModel<CardItem>>,
-    pills: Rc<VecModel<PillItem>>,
     /// Sağ uçta masaüstü düğmesine ayrılan yer.
     reserved: Cell<f32>,
 }
@@ -130,30 +203,20 @@ fn write(dir: &Path, layout: &Layout) {
 impl Board {
     pub fn new(ui: &Bar, dir: &Path, classic: bool) -> Rc<Self> {
         let layout = open(dir, classic);
+        // Tahta kurulurken bar daha açılmamıştır; ilk dizilişi kurulum yapar.
+        let refresh = || _ = crate::with_app(|app| app.board.refresh());
         let board = Rc::new(Self {
             ui: ui.as_weak(),
+            main: Face::new(ui, refresh),
+            others: RefCell::default(),
+            here: RefCell::default(),
             dir: dir.into(),
             layout: RefCell::new(layout),
-            widths: vec![Cell::default(); Kind::ALL.len()],
             drag: RefCell::default(),
             resize: RefCell::default(),
-            widgets: Rc::new(Kind::ALL.iter().copied().map(item).collect::<Vec<_>>().into()),
             palette: Rc::new(Kind::ALL.iter().copied().map(card).collect::<Vec<_>>().into()),
             cards: Rc::new(Card::ALL.iter().copied().map(panel_card).collect::<Vec<_>>().into()),
-            pills: Rc::default(),
             reserved: Cell::default(),
-        });
-        ui.set_widgets(board.widgets.clone().into());
-        ui.set_pills(board.pills.clone().into());
-
-        let b = board.clone();
-        ui.on_resized(move || b.refresh());
-        let b = board.clone();
-        ui.on_widget_width(move |row, width| {
-            // Gizlenen widget'ın genişliği 0 gelir; sonraki sürükleme için eskisi kalsın.
-            if width > 0.0 && b.widths[row as usize].replace(width) != width {
-                b.refresh();
-            }
         });
         let b = board.clone();
         ui.on_drag_started(move |row| b.drag_started(Kind::ALL[row as usize], false));
@@ -242,16 +305,31 @@ impl Board {
         }
     }
 
+    fn here(&self) -> Rc<Face> {
+        self.here.borrow().as_ref().unwrap_or(&self.main).clone()
+    }
+
+    pub fn set_here(&self, face: Option<Rc<Face>>) {
+        self.here.replace(face);
+    }
+
+    pub fn set_faces(&self, faces: Vec<Rc<Face>>) {
+        self.others.replace(faces);
+        self.refresh();
+    }
+
     /// Farenin altındaki widget.
     pub fn under_pointer(&self) -> Option<Kind> {
-        let (x, _) = self.pointer()?;
-        self.layout.borrow().at(x, self.total(), self.reserved.get(), |k| self.width(k))
+        let x = crate::with_app(|app| app.here().cursor().map(|(x, _)| x as f32 / app.scale()))??;
+        let face = self.here();
+        self.layout.borrow().at(x, face.total(), self.reserved.get(), |k| face.width(k))
     }
 
     /// Widget'ın ortası, bara göre mantıksal piksel.
     pub fn center_of(&self, kind: Kind) -> Option<f32> {
-        let placed = self.layout.borrow().positions(self.total(), self.reserved.get(), |k| self.width(k));
-        placed.into_iter().find(|(k, _)| *k == kind).map(|(_, x)| x + self.width(kind) / 2.0)
+        let face = self.here();
+        let placed = self.layout.borrow().positions(face.total(), self.reserved.get(), |k| face.width(k));
+        placed.into_iter().find(|(k, _)| *k == kind).map(|(_, x)| x + face.width(kind) / 2.0)
     }
 
     /// Kartı panelde sütun ve satırıyla verilen yere taşır.
@@ -313,11 +391,11 @@ impl Board {
     }
 
     fn width(&self, kind: Kind) -> f32 {
-        self.widths[index(kind)].get()
+        self.main.width(kind)
     }
 
     fn total(&self) -> f32 {
-        self.ui.upgrade().map_or(0.0, |ui| ui.window().size().width as f32 / ui.window().scale_factor())
+        self.main.total()
     }
 
     pub fn limit(&self, kind: Kind) -> Option<u32> {
@@ -369,7 +447,7 @@ impl Board {
 
     pub fn drag_started(&self, kind: Kind, from_palette: bool) {
         let Some(start) = self.pointer() else { return };
-        let x = self.widgets.row_data(index(kind)).map_or(0.0, |item| item.x);
+        let x = self.main.widgets.row_data(index(kind)).map_or(0.0, |item| item.x);
         self.drag.replace(Some(Drag {
             kind,
             before: self.layout.borrow().clone(),
@@ -432,20 +510,18 @@ impl Board {
 
     pub fn refresh(&self) {
         let Some(ui) = self.ui.upgrade() else { return };
-        let total = self.total();
-        if total <= 0.0 {
-            return;
-        }
         let layout = self.layout.borrow().clone();
         let drag = self.drag.borrow();
         let drag = drag.as_ref().filter(|drag| drag.moved);
         let resizing = self.resize.borrow().as_ref().map(|resize| resize.kind);
         let reserved = self.reserved.get();
-        let placed = layout.positions(total, reserved, |k| self.width(k));
-        self.show_pills(layout.pills(&placed, |k| self.width(k)));
-
-        Data::get(&ui).set_apps_max_width(layout.room_for_apps(total, reserved, |k| self.width(k)));
-        ui.set_empty(layout.is_empty());
+        if self.total() <= 0.0 {
+            return;
+        }
+        let placed = self.main.arrange(&layout, reserved, drag, resizing);
+        for face in self.others.borrow().iter() {
+            face.arrange(&layout, reserved, None, None);
+        }
         let slot = drag.and_then(|drag| placed.iter().find(|(kind, _)| *kind == drag.kind));
         ui.set_slot_width(slot.map_or(0.0, |(kind, _)| self.width(*kind)));
         if let Some((_, x)) = slot {
@@ -454,23 +530,8 @@ impl Board {
 
         ui.set_dragged(drag.map_or(-1, |drag| index(drag.kind) as i32));
         for kind in Kind::ALL.iter().copied() {
-            let place = placed.iter().find(|(k, _)| *k == kind).map(|(_, x)| *x);
-            let dragged = drag.filter(|drag| drag.kind == kind);
-            update(&self.widgets, index(kind), |item| {
-                item.shown = place.is_some() || dragged.is_some_and(|drag| !drag.from_palette);
-                item.dragging = dragged.is_some();
-                item.leaving = dragged.is_some_and(|drag| drag.leaving);
-                item.limit = layout.limit(kind).map_or(0.0, |width| width as f32);
-                item.resizing = resizing == Some(kind);
-                item.handle = match layout.zone(kind) {
-                    Some(zone) if kind.widths().is_some() => if zone == Zone::Right { -1 } else { 1 },
-                    _ => 0,
-                };
-                if let Some(x) = dragged.map(|drag| drag.x).or(place) {
-                    item.x = x;
-                }
-            });
-            update(&self.palette, index(kind), |card| card.on_board = place.is_some());
+            let on_board = placed.iter().any(|(k, _)| *k == kind);
+            update(&self.palette, index(kind), |card| card.on_board = on_board);
         }
         let grid = layout::grid(&layout.panel);
         for (row, card) in Card::ALL.iter().enumerate() {
@@ -487,10 +548,6 @@ impl Board {
             app.island.cards_changed(app);
             app.quick.refresh(app);
         });
-    }
-
-    fn show_pills(&self, pills: Vec<(f32, f32)>) {
-        crate::cards::sync_rows(&self.pills, pills.into_iter().map(|(x, width)| PillItem { x, width }).collect());
     }
 }
 

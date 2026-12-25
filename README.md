@@ -11,13 +11,18 @@ Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun b
 - Sağ tıkta uygulamanın son dosyaları ve kendi kısayolları. Windows'un tuttuğu listeden yalnızca menü açılırken okunur, hiçbir yere yazılmaz
 - İstenirse bir pencere ekranı kaplayınca gizlenir, fare kenara gelince geri döner
 - Dosya rafı, hazır metinler, renk seçici ve ekrandan yazı kopyalama
+- Birden çok ekranda her ekranın kendi barı
+- Alınan ekran görüntüsü adanın yanına gelir, oradan istenen yere sürüklenir
+- `Win+V` ile resimleri de gösteren kopyalama geçmişi. Yalnızca bellekte durur, bar kapanınca silinir; parola yöneticilerinin gizli işaretlediği kopyalar alınmaz
+- Önizlemesi sürüklenen pencere bırakıldığı yere taşınır
+- Türkçe ve İngilizce arayüz, ekran okuyucu etiketleri
 - Temalar, vurgu renkleri, köşe ve yüzey seçenekleri. "Cam" temasında arkası görünür, açılan pencerelerde çok hafif bulanıktır; bunun için pencere açılırken ekrana bir kez bakılır, görüntü yalnızca bellekte durur ve pencere kapanınca silinir
 - Yapay zekâ sohbet kartları ve hesap kartları (Gmail, Google Takvim, GitHub, Linear, Stripe, Shopify, YouTube)
 - Uygulama kapanınca ya da çökünce Windows'un kendi görev çubuğu geri gelir
 
 ## Gizlilik
 
-Solis'in sunucusu yoktur ve hiçbir bilgi toplamaz. Widget'lar doğrudan ilgili servisle konuşur, anahtarlar Windows Kimlik Bilgisi Yöneticisi'nde durur.
+Solis'in sunucusu yoktur ve hiçbir bilgi toplamaz. Widget'lar doğrudan ilgili servisle konuşur, anahtarlar Windows Kimlik Bilgisi Yöneticisi'nde durur. Yeni sürüm yalnızca Studio'daki "Denetle" düğmesine basınca sorulur.
 
 ## Derleme
 

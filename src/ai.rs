@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use crate::lang::tr;
 use crate::http::{Call, encode};
 use crate::marks;
 
@@ -102,9 +103,9 @@ impl Ai {
         let value: Value = serde_json::from_str(&text).unwrap_or_default();
         match status {
             200 => Ok(value),
-            401 | 403 => Err("Anahtar kabul edilmedi. Sağ üstteki anahtardan yenisini yazabilirsin.".into()),
-            429 => Err("Servis şu an daha fazla soru almıyor: kota dolmuş ya da çok sık sorulmuş olabilir.".into()),
-            _ => Err(value["error"]["message"].as_str().map_or(format!("{} {status} döndürdü.", self.name()), |m| m.chars().take(300).collect())),
+            401 | 403 => Err(tr("Anahtar kabul edilmedi. Sağ üstteki anahtardan yenisini yazabilirsin.").into()),
+            429 => Err(tr("Servis şu an daha fazla soru almıyor: kota dolmuş ya da çok sık sorulmuş olabilir.").into()),
+            _ => Err(value["error"]["message"].as_str().map_or(trf!("{} {} döndürdü.", self.name(), status), |m| m.chars().take(300).collect())),
         }
     }
 
@@ -117,7 +118,7 @@ impl Ai {
             Ai::Deepseek => "/models",
         };
         let models = pick(self, &self.call(key, path, None)?);
-        if models.is_empty() { Err("Bu anahtarla kullanılabilen model bulunamadı.".into()) } else { Ok(models) }
+        if models.is_empty() { Err(tr("Bu anahtarla kullanılabilen model bulunamadı.").into()) } else { Ok(models) }
     }
 
     pub fn ask(self, key: &str, model: &str, turns: &[Turn]) -> Result<String, String> {
@@ -195,7 +196,7 @@ fn answer(ai: Ai, body: &Value) -> Result<String, String> {
     let (text, cut) = match ai {
         Ai::Claude => {
             if body["stop_reason"] == "refusal" {
-                return Err("Claude bu soruyu cevaplamak istemedi.".into());
+                return Err(tr("Claude bu soruyu cevaplamak istemedi.").into());
             }
             (texts(&body["content"], "text"), body["stop_reason"] == "max_tokens")
         }
@@ -214,8 +215,8 @@ fn answer(ai: Ai, body: &Value) -> Result<String, String> {
     };
     let text = text.trim();
     match (text.is_empty(), cut) {
-        (true, _) => Err("Boş cevap geldi, bir daha dener misin?".into()),
-        (_, true) => Ok(format!("{text}\n\n(Cevap uzunluk sınırında kesildi.)")),
+        (true, _) => Err(tr("Boş cevap geldi, bir daha dener misin?").into()),
+        (_, true) => Ok(trf!("{}\n\n(Cevap uzunluk sınırında kesildi.)", text)),
         _ => Ok(text.into()),
     }
 }

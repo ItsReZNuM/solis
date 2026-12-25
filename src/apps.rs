@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, LazyCell, OnceCell, RefCell};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -14,6 +14,7 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{BOOL, PCWSTR, w};
 
+use crate::lang::tr;
 use crate::icon::Face;
 use crate::trayhost::Progress;
 use crate::{AppItem, icon, popup};
@@ -224,7 +225,7 @@ thread_local! {
 
 impl Apps {
     /// Mesaj döngüsü olan iş parçacığında bir kez çağrılır.
-    pub fn start(dir: &std::path::Path) -> Rc<Self> {
+    pub fn start(dir: &Path) -> Rc<Self> {
         let pin_file = dir.join("pins.toml");
         let read = crate::config::read_at_start(&pin_file);
         let locked = read.is_err();
@@ -424,7 +425,7 @@ impl Apps {
                 pin.apps.retain(|a| !apps.iter().any(|(program, _)| same(program, &a.program)));
             }
             let inside = apps.iter().map(|(program, name)| Pin::app(name, program)).collect();
-            pins.push(Pin { name: "Klasör".into(), program: folder.clone(), apps: inside });
+            pins.push(Pin { name: tr("Klasör").into(), program: folder.clone(), apps: inside });
         });
         folder
     }
@@ -707,12 +708,13 @@ impl Apps {
                 progress_state: mark.state as i32,
                 active: w.hwnd == self.active.get(),
                 minimized: unsafe { IsIconic(w.hwnd) }.as_bool(),
+                name: w.menu_name.clone().unwrap_or_else(|| file_name(&w.program)).into(),
                 ..item(w.face.clone())
             });
         }
         let pin = self.pins.borrow().iter().find(|p| p.program == slot.program).cloned()?;
         if !pin.is_folder() {
-            return Some(AppItem { closed: true, ..item(self.pin_face(&pin.program)) });
+            return Some(AppItem { closed: true, name: pin.name.into(), ..item(self.pin_face(&pin.program)) });
         }
         let open: Vec<HWND> = pin.apps.iter().flat_map(|app| self.windows_of(&app.program)).collect();
         let marks: Vec<Mark> = open.iter().map(|hwnd| self.mark(*hwnd)).collect();
@@ -724,6 +726,7 @@ impl Apps {
             active: open.contains(&self.active.get()),
             closed: open.is_empty(),
             folder: true,
+            name: pin.name.as_str().into(),
             ..item(self.folder_face(&pin))
         })
     }
@@ -757,6 +760,7 @@ impl Apps {
                 crate::trayhost::raise();
                 crate::with_app(|app| {
                     app.bar.update_fullscreen();
+                    app.twins.each(|twin| twin.bar.update_fullscreen());
                     if listed {
                         app.tuck.sync(app);
                     }
@@ -919,7 +923,7 @@ fn is_above(parent: &str, child: &str) -> bool {
 
 /// Sürüm klasörü silinmişse aynı programın en yeni sürümü.
 pub fn newest(program: &str) -> String {
-    let path = std::path::Path::new(program);
+    let path = Path::new(program);
     let found = || {
         let (name, version) = (path.file_name()?, path.parent()?);
         if key(program) == program.to_lowercase() || path.exists() {
@@ -1026,6 +1030,10 @@ pub fn close(hwnd: HWND) -> bool {
         crate::log(&format!("pencere kapatılamadı: {e}"));
     }
     sent.is_ok()
+}
+
+fn file_name(program: &str) -> String {
+    Path::new(program).file_stem().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 pub fn item(face: Face) -> AppItem {

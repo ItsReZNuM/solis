@@ -4,6 +4,7 @@
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::core::HSTRING;
 
+use crate::lang::tr;
 use crate::http;
 
 const HOST: &str = "www.trthaber.com";
@@ -25,7 +26,7 @@ impl Topic {
         [Topic::Headlines, Topic::World, Topic::Economy, Topic::Sport, Topic::Tech, Topic::Health, Topic::Culture];
 
     pub fn name(self) -> &'static str {
-        ["Gündem", "Dünya", "Ekonomi", "Spor", "Bilim ve teknoloji", "Sağlık", "Kültür ve sanat"][self as usize]
+        [tr("Gündem"), tr("Dünya"), tr("Ekonomi"), tr("Spor"), tr("Bilim ve teknoloji"), tr("Sağlık"), tr("Kültür ve sanat")][self as usize]
     }
 
     fn path(self) -> String {

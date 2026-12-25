@@ -365,7 +365,7 @@ pub fn adapter() -> Option<Adapter> {
 /// "1 Gb/sn", "100 Mb/sn".
 pub fn link_speed(bits: u64) -> String {
     let mega = bits as f64 / 1e6;
-    if mega >= 1000.0 { format!("{} Gb/sn", (mega / 100.0).round() / 10.0).replace('.', ",") } else { format!("{mega:.0} Mb/sn") }
+    if mega >= 1000.0 { trf!("{} Gb/sn", crate::lang::decimal(((mega / 100.0).round() / 10.0).to_string())) } else { trf!("{} Mb/sn", format_args!("{mega:.0}")) }
 }
 
 #[cfg(test)]

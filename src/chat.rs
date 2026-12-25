@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use windows::Win32::System::Registry::{HKEY, HKEY_CLASSES_ROOT, KEY_READ, RegCloseKey, RegOpenKeyExW};
 use windows::core::w;
 
+use crate::lang::tr;
 use crate::ai::{Ai, Turn};
 use crate::cards::{line, list, words};
 use crate::notice::News;
@@ -122,7 +123,7 @@ impl Chat {
         let model = self.model(app, ai);
         let base = CardState {
             title: ai.name().into(),
-            sub: if keyed { model.clone().unwrap_or("Model seç".into()) } else { String::new() }.into(),
+            sub: if keyed { model.clone().unwrap_or(tr("Model seç").into()) } else { String::new() }.into(),
             value: ai.hue(),
             settings: list(Ai::ALL.map(|a| Setting { name: a.mark().into(), value: a.name().into(), on: a == ai, ..Default::default() }).to_vec()),
             warn: self.busy.get(),
@@ -133,33 +134,33 @@ impl Chat {
                 let models = self.models.borrow();
                 let lines = models.get(&ai).into_iter().flatten().map(|m| line(if Some(m) == model.as_ref() { "\u{E73E}" } else { " " }, m.as_str())).collect();
                 let problem = self.problem.borrow();
-                let note = if problem.is_empty() { "Modeller soruluyor…" } else { &problem };
+                let note = if problem.is_empty() { tr("Modeller soruluyor…") } else { &problem };
                 (CardState { mode: 2, note: note.into(), ..base }, lines)
             }
             View::Key => {
-                let note = format!(
-                    "Cevaplar bu kartta görünsün istersen {} API anahtarını yaz. Anahtar Windows'un şifreli kasasında durur, yalnızca {0} sunucusuna gider. API kullanımı aboneliğinden ayrı ücretlendirilir.",
+                let note = trf!(
+                    "Cevaplar bu kartta görünsün istersen {0} API anahtarını yaz. Anahtar Windows'un şifreli kasasında durur, yalnızca {0} sunucusuna gider. API kullanımı aboneliğinden ayrı ücretlendirilir.",
                     ai.name()
                 );
-                let actions: &[&str] = if keyed { &["Anahtar sayfasını aç", if self.sure.get() { "Silinsin mi?" } else { "Anahtarı sil" }] } else { &["Anahtar sayfasını aç"] };
-                (CardState { mode: 3, note: note.into(), big: self.problem.borrow().as_str().into(), actions: words(actions), secret: true, ask: "API anahtarı".into(), ..base }, vec![])
+                let actions: &[&str] = if keyed { &[tr("Anahtar sayfasını aç"), if self.sure.get() { tr("Silinsin mi?") } else { tr("Anahtarı sil") }] } else { &[tr("Anahtar sayfasını aç")] };
+                (CardState { mode: 3, note: note.into(), big: self.problem.borrow().as_str().into(), actions: words(actions), secret: true, ask: tr("API anahtarı").into(), ..base }, vec![])
             }
             View::Talk => {
-                let ask = format!("{} sor", dative(ai));
+                let ask = trf!("{} sor", dative(ai));
                 match turns.iter().rev().find(|t| t.mine) {
                     Some(question) => {
                         let answer = turns.last().filter(|t| !t.mine);
                         let problem = self.problem.borrow();
-                        let note = answer.map_or(if self.busy.get() { "Düşünüyor…" } else { &problem }, |t| &t.text);
-                        (CardState { mode: 1, big: question.text.as_str().into(), note: note.into(), ask: "Devam et".into(), actions: words(&["Kopyala", "Yeni konuşma"]), ..base }, vec![])
+                        let note = answer.map_or(if self.busy.get() { tr("Düşünüyor…") } else { &problem }, |t| &t.text);
+                        (CardState { mode: 1, big: question.text.as_str().into(), note: note.into(), ask: tr("Devam et").into(), actions: words(&[tr("Kopyala"), tr("Yeni konuşma")]), ..base }, vec![])
                     }
                     None => {
                         let shown: String = note.chars().take(600).collect();
-                        let jobs: Vec<&str> = if shown.is_empty() { vec![] } else { JOBS.iter().map(|j| j.0).collect() };
+                        let jobs: Vec<&str> = if shown.is_empty() { vec![] } else { JOBS.iter().map(|j| tr(j.0)).collect() };
                         let fill = match (self.cut.get() && !jobs.is_empty(), keyed) {
-                            (true, _) => "Yazı çok uzun, ilk 100.000 harfi sorulur.",
+                            (true, _) => tr("Yazı çok uzun, ilk 100.000 harfi sorulur."),
                             (_, true) => "",
-                            _ => "Soru kendi uygulamasında açılır.",
+                            _ => tr("Soru kendi uygulamasında açılır."),
                         };
                         (CardState { mode: 0, note: shown.into(), ask: ask.into(), actions: words(&jobs), fill: fill.into(), ..base }, vec![])
                     }
@@ -197,7 +198,7 @@ impl Chat {
                     return self.sure.set(true);
                 }
                 if let Err(e) = vault::forget(ai.key()) {
-                    self.problem.replace(format!("Anahtar silinemedi: {e}"));
+                    self.problem.replace(trf!("Anahtar silinemedi: {}", e));
                     return;
                 }
                 self.account.set(self.account.get() + 1);
@@ -212,7 +213,7 @@ impl Chat {
             (_, View::Talk) if !self.turns.borrow().is_empty() => self.restart(),
             (_, View::Talk) => {
                 if let Some((_, job)) = JOBS.get(which) {
-                    let prompt = format!("{job}:\n\n{}", self.note.borrow());
+                    let prompt = format!("{}:\n\n{}", tr(job), self.note.borrow());
                     self.ask(app, &prompt);
                 }
             }
@@ -257,7 +258,7 @@ impl Chat {
         self.problem.borrow_mut().clear();
         let account = self.account.get();
         catalog::worker(move || {
-            let models = vault::load(ai.key()).ok_or("Anahtar yok".to_owned()).and_then(|key| ai.models(&key));
+            let models = vault::load(ai.key()).ok_or(tr("Anahtar yok").to_owned()).and_then(|key| ai.models(&key));
             crate::on_app(move |app| {
                 let chat = &app.cards.chat;
                 if chat.account.get() != account {
@@ -284,8 +285,8 @@ impl Chat {
                 crate::cards::copy(Some(prompt.to_owned()));
                 app.notice.show(app, News {
                     glyph: "\u{E8C8}",
-                    name: "Sorun kopyalandı".into(),
-                    detail: format!("{} açılınca Ctrl+V ile yapıştır", ai.name()),
+                    name: tr("Sorun kopyalandı").into(),
+                    detail: trf!("{} açılınca Ctrl+V ile yapıştır", ai.name()),
                     hue: ai.hue(),
                     ..Default::default()
                 });
@@ -307,7 +308,7 @@ impl Chat {
         let model = self.model(app, ai);
         catalog::worker(move || {
             let answer = (|| {
-                let key = vault::load(ai.key()).ok_or("Anahtar bulunamadı")?;
+                let key = vault::load(ai.key()).ok_or(tr("Anahtar bulunamadı"))?;
                 let model = match model {
                     Some(model) => model,
                     None => ai.models(&key)?.swap_remove(0),
@@ -332,5 +333,8 @@ impl Chat {
 
 /// "Claude'a", "ChatGPT'ye"...
 pub fn dative(ai: Ai) -> &'static str {
+    if crate::lang::english() {
+        return ["Claude", "ChatGPT", "Gemini", "DeepSeek"][ai as usize];
+    }
     ["Claude'a", "ChatGPT'ye", "Gemini'ye", "DeepSeek'e"][ai as usize]
 }

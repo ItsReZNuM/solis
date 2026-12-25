@@ -69,7 +69,7 @@ component WeatherCard inherits VerticalLayout {
         height: 24px;
         Title {
             horizontal-stretch: 1;
-            text: PanelData.weather-city == "" ? "Hava durumu" : PanelData.weather-city;
+            text: PanelData.weather-city == "" ? @tr("Hava durumu") : PanelData.weather-city;
             overflow: elide;
         }
         if PanelData.weather-city != "": IconButton {
@@ -85,7 +85,7 @@ component WeatherCard inherits VerticalLayout {
         alignment: start;
         Field {
             accent: root.tint;
-            placeholder: "Şehir yaz, Enter'a bas";
+            placeholder: @tr("Şehir yaz, Enter'a bas");
             wants-keyboard => { PanelData.wants-keyboard(); }
         escaped => { PanelData.escaped(); }
             accepted(text) => { PanelData.weather-search(text); }
@@ -110,7 +110,7 @@ component WeatherCard inherits VerticalLayout {
             wrap: word-wrap;
         }
         if PanelData.weather-status == "" && PanelData.weather-city == "" && PanelData.weather-places.length == 0: Text {
-            text: "Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir.";
+            text: @tr("Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir.");
             color: Theme.muted;
             font-size: 11px;
             wrap: word-wrap;
@@ -128,7 +128,7 @@ component WeatherCard inherits VerticalLayout {
         }
         HorizontalLayout {
             alignment: center;
-            Chip { accent: root.tint; on-accent: root.on-tint; text: "Yeniden dene"; clicked => { PanelData.weather-refresh(); } }
+            Chip { accent: root.tint; on-accent: root.on-tint; text: @tr("Yeniden dene"); clicked => { PanelData.weather-refresh(); } }
         }
     }
     if !PanelData.weather-picking && PanelData.weather-city != "" && PanelData.weather-temperature != "": VerticalLayout {
@@ -174,7 +174,7 @@ component TodosCard inherits VerticalLayout {
     spacing: 8px;
     HorizontalLayout {
         height: 24px;
-        Title { horizontal-stretch: 1; text: "Yapılacaklar"; }
+        Title { horizontal-stretch: 1; text: @tr("Yapılacaklar"); }
         if PanelData.todo-day != "": Text {
             text: PanelData.todo-day;
             color: root.tint;
@@ -185,7 +185,7 @@ component TodosCard inherits VerticalLayout {
     }
     entry := Field {
         accent: root.tint;
-        placeholder: PanelData.todo-day == "" ? "Yeni görev, Enter'a bas" : PanelData.todo-day + " için görev";
+        placeholder: PanelData.todo-day == "" ? @tr("Yeni görev, Enter'a bas") : @tr("{} için görev", PanelData.todo-day);
         wants-keyboard => { PanelData.wants-keyboard(); }
             escaped => { PanelData.escaped(); }
         accepted(text) => { PanelData.todo-add(text); entry.text = ""; }
@@ -194,7 +194,7 @@ component TodosCard inherits VerticalLayout {
         vertical-stretch: 1;
         clip: true;
         if PanelData.todos.length == 0: Text {
-            text: "Liste boş.";
+            text: @tr("Liste boş.");
             color: Theme.muted;
             font-size: 12px;
         }
@@ -351,6 +351,11 @@ component Lines inherits Rectangle {
             alignment: start;
             spacing: 1px;
             for line[i] in root.lines: Rectangle {
+                accessible-role: button;
+                accessible-enabled: root.clickable;
+                accessible-label: line.title + " " + line.value;
+                accessible-description: line.detail;
+                accessible-action-default => { if (root.clickable) { touch.clicked(); } }
                 border-radius: 9px;
                 background: root.clickable && touch.has-hover ? Theme.hover : transparent;
                 touch := TouchArea {
@@ -525,7 +530,7 @@ component AgendaCard inherits StateCard {
     Rectangle {
         vertical-stretch: 1;
         clip: true;
-        if root.state.lines.length == 0: Soft { text: "Bu gün boş. Aşağıya yaz, istersen saatiyle başla."; font-size: 12px; }
+        if root.state.lines.length == 0: Soft { text: @tr("Bu gün boş. Aşağıya yaz, istersen saatiyle başla."); font-size: 12px; }
         flick := Flickable {
             interactive: false;
             content-height: max(self.height, list.preferred-height);
@@ -571,7 +576,7 @@ component AgendaCard inherits StateCard {
     }
     entry := Field {
         accent: root.tint;
-        placeholder: "Yeni iş. Saatli olsun dersen: 14:30 toplantı";
+        placeholder: @tr("Yeni iş. Saatli olsun dersen: 14:30 toplantı");
         wants-keyboard => { PanelData.wants-keyboard(); }
         escaped => { PanelData.escaped(); }
         accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
@@ -703,12 +708,12 @@ component ChatCard inherits StateCard {
             spacing: 8px;
             padding: 16px;
             Icon { text: "\u{E8C8}"; font-size: 20px; color: root.own; }
-            Soft { text: "Bir yazı kopyalayıp burayı açarsan özetletebilir, çevirtebilirsin. Sen bir iş seçmeden yazı hiçbir yere gönderilmez."; font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
+            Soft { text: @tr("Bir yazı kopyalayıp burayı açarsan özetletebilir, çevirtebilirsin. Sen bir iş seçmeden yazı hiçbir yere gönderilmez."); font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
         }
         if root.state.note != "": VerticalLayout {
             padding: 12px;
             spacing: 4px;
-            Text { text: "Kopyaladığın yazı"; color: root.own; font-size: 11px; font-weight: 600; }
+            Text { text: @tr("Kopyaladığın yazı"); color: root.own; font-size: 11px; font-weight: 600; }
             Text { vertical-stretch: 1; text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; overflow: elide; }
         }
     }
@@ -872,7 +877,7 @@ component HourlyCard inherits StateCard {
                     alignment: center;
                     spacing: 2px;
                     Text { text: PanelData.weather-text; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
-                    Soft { text: PanelData.weather-city == "" ? "Şehir seçilmedi" : PanelData.weather-city; }
+                    Soft { text: PanelData.weather-city == "" ? @tr("Şehir seçilmedi") : PanelData.weather-city; }
                 }
             }
         }
@@ -880,7 +885,7 @@ component HourlyCard inherits StateCard {
     }
     if PanelData.weather-city == "": Rectangle {
         vertical-stretch: 1;
-        Soft { width: 100%; wrap: word-wrap; horizontal-alignment: center; text: "Şehrini \"Beş günlük hava\" kartından yaz."; }
+        Soft { width: 100%; wrap: word-wrap; horizontal-alignment: center; text: @tr("Şehrini \"Beş günlük hava\" kartından yaz."); }
     }
     if PanelData.weather-city != "": HorizontalLayout {
         vertical-stretch: 1;
@@ -929,7 +934,11 @@ component GaugeCard inherits StateCard {
 // Basılı tutulunca kendini tekrarlayan artı ve eksi düğmesi.
 component StepButton inherits Rectangle {
     in property <string> glyph;
+    in property <string> label;
     callback stepped();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.stepped(); }
     property <bool> held;
     width: 26px;
     height: 26px;
@@ -977,7 +986,7 @@ component Settings inherits VerticalLayout {
                 vertical-alignment: center;
                 overflow: elide;
             }
-            if !setting.switch: StepButton { glyph: "\u{E738}"; y: 1px; stepped => { PanelData.setting-changed(root.card, i, -1); } }
+            if !setting.switch: StepButton { label: setting.name + ": " + @tr("Azalt"); glyph: "\u{E738}"; y: 1px; stepped => { PanelData.setting-changed(root.card, i, -1); } }
             if !setting.switch: Text {
                 width: 54px;
                 text: setting.value;
@@ -987,10 +996,19 @@ component Settings inherits VerticalLayout {
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
-            if !setting.switch: StepButton { glyph: "\u{E710}"; y: 1px; stepped => { PanelData.setting-changed(root.card, i, 1); } }
+            if !setting.switch: StepButton { label: setting.name + ": " + @tr("Artır"); glyph: "\u{E710}"; y: 1px; stepped => { PanelData.setting-changed(root.card, i, 1); } }
             if setting.switch: VerticalLayout {
                 alignment: center;
-                Toggle { on: setting.on; accent: root.tint; on-accent: root.on-tint; }
+                Toggle {
+                    accessible-role: switch;
+                    accessible-label: setting.name;
+                    accessible-checkable: true;
+                    accessible-checked: setting.on;
+                    accessible-action-default => { PanelData.setting-changed(root.card, i, 1); }
+                    on: setting.on;
+                    accent: root.tint;
+                    on-accent: root.on-tint;
+                }
             }
         }
     }
@@ -1098,7 +1116,7 @@ component KeepCard inherits StateCard {
                         }
                         VerticalLayout {
                             alignment: center;
-                            remove := IconButton { visible: touch.has-hover || self.has-hover; size: 22px; glyph-size: 10px; glyph: "\u{E711}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, i); } }
+                            remove := IconButton { label: @tr("Sil"); visible: touch.has-hover || self.has-hover; size: 22px; glyph-size: 10px; glyph: "\u{E711}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, i); } }
                         }
                     }
                 }
@@ -1120,7 +1138,7 @@ component NotesCard inherits StateCard {
         border-width: 1px;
         border-color: note.has-focus ? root.tint : transparent;
         clip: true;
-        if note.text == "": Text { x: 10px; y: 9px; text: "Aklındakini yaz, kendiliğinden kaydolur."; color: Theme.muted; font-size: 12px; width: parent.width - 20px; wrap: word-wrap; }
+        if note.text == "": Text { x: 10px; y: 9px; text: @tr("Aklındakini yaz, kendiliğinden kaydolur."); color: Theme.muted; font-size: 12px; width: parent.width - 20px; wrap: word-wrap; }
         scroll := Flickable {
             interactive: false;
             content-height: max(self.height, note.preferred-height + 18px);
@@ -1184,8 +1202,8 @@ component WaterCard inherits StateCard {
     Settings { settings: root.state.settings; card: root.index; tint: root.tint; on-tint: root.on-tint; }
     HorizontalLayout {
         spacing: 6px;
-        Chip { text: "Azalt"; clicked => { PanelData.card-action(root.index, 0); } }
-        Chip { accent: root.tint; on-accent: root.on-tint; horizontal-stretch: 1; filled: true; text: "Bir bardak daha"; clicked => { PanelData.card-action(root.index, 1); } }
+        Chip { text: @tr("Azalt"); clicked => { PanelData.card-action(root.index, 0); } }
+        Chip { accent: root.tint; on-accent: root.on-tint; horizontal-stretch: 1; filled: true; text: @tr("Bir bardak daha"); clicked => { PanelData.card-action(root.index, 1); } }
     }
 }
 
@@ -1297,7 +1315,7 @@ component ConvertCard inherits StateCard {
             horizontal-stretch: 1;
             accent: root.tint;
             text: root.state.title;
-            placeholder: "Tutar";
+            placeholder: @tr("Tutar");
             wants-keyboard => { PanelData.wants-keyboard(); }
             escaped => { PanelData.escaped(); }
             edited(text) => { PanelData.card-text(root.index, text); }
@@ -1316,7 +1334,7 @@ component MusicCard inherits StateCard {
         alignment: center;
         spacing: 10px;
         Icon { text: "\u{E8D6}"; font-size: 40px; color: root.tint; }
-        Soft { text: "Çalan bir şey yok"; font-size: 12px; horizontal-alignment: center; }
+        Soft { text: @tr("Çalan bir şey yok"); font-size: 12px; horizontal-alignment: center; }
     }
     if Data.media-active: Rectangle {
         vertical-stretch: 1;

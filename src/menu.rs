@@ -10,6 +10,7 @@ use slint::{ComponentHandle, Image, Model, ModelRc, Timer, TimerMode, VecModel};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::lang::tr;
 use crate::config::Edge;
 use crate::jumps::{Jump, Jumps};
 use crate::widgets::{Card, Kind};
@@ -194,8 +195,8 @@ impl MenuBox {
         let columns = items.len().clamp(2, 3);
         let width = columns as f32 * FOLDER_CELL + FRAME;
         // Klavyeyle ya da düzenleme ekranından açılınca fare başka bir simgede kalmış olabilir.
-        let hovered = app.apps.folder(app.bar.hover_row.get()).as_deref() == Some(folder);
-        let center = app.board.center_of(Kind::Apps).filter(|_| !hovered).unwrap_or(app.bar.hover_center.get());
+        let hovered = app.apps.folder(app.here().hover_row.get()).as_deref() == Some(folder);
+        let center = app.board.center_of(Kind::Apps).filter(|_| !hovered).unwrap_or(app.here().hover_center.get());
         app.close_popups();
         self.ui.set_folder_name(name.into());
         self.ui.set_foldered(true);
@@ -218,7 +219,7 @@ impl MenuBox {
                 let Some(name) = app.menu.items.borrow().get(row).map(|item| item.row.text.clone()) else { return };
                 let (left, top) = app.menu.corner.get();
                 let scale = app.scale();
-                let center = (left - app.bar.rect().left) as f32 / scale + x;
+                let center = (left - app.here().rect().left) as f32 / scale + x;
                 app.show_label_at(name, center, top + ((y - crate::LABEL) * scale) as i32);
             });
         });
@@ -270,15 +271,15 @@ impl MenuBox {
 
     /// Bir panelin içinden, farenin tam yanında açılır.
     pub fn open_here(&self, app: &App, items: Vec<Item>) {
-        let y = app.bar.rect().top + app.bar.cursor().map_or(0, |(_, y)| y);
-        let up = app.bar.config().edge == Edge::Bottom;
+        let y = app.here().rect().top + app.here().cursor().map_or(0, |(_, y)| y);
+        let up = app.here().config().edge == Edge::Bottom;
         let left = self.beside_pointer(app);
         self.ui.set_foldered(false);
         self.open_at(app, items, 0, (left, WIDTH), if up { y - (HEIGHT * app.scale()) as i32 } else { y });
     }
 
     fn beside_pointer(&self, app: &App) -> f32 {
-        app.bar.cursor().map_or(0.0, |(x, _)| x as f32 / app.scale()) - 24.0
+        app.here().cursor().map_or(0.0, |(x, _)| x as f32 / app.scale()) - 24.0
     }
 
     /// `columns` sıfırsa alt alta satırlar, değilse simge ızgarası.
@@ -286,9 +287,9 @@ impl MenuBox {
         self.timer.stop();
         self.of_tray.set(false);
         self.folder.replace(None);
-        let left = app.bar.rect().left + (app.keep_inside(left, width, GAP) * app.scale()) as i32;
+        let left = app.here().rect().left + (app.keep_inside(left, width, GAP) * app.scale()) as i32;
         self.ui.set_columns(columns as i32);
-        self.ui.set_upward(app.bar.config().edge == Edge::Bottom);
+        self.ui.set_upward(app.here().config().edge == Edge::Bottom);
         self.corner.set((left, top));
         popup::place(self.hwnd, left, top);
         self.parent.set(None);
@@ -340,7 +341,7 @@ impl MenuBox {
         let selected = self.ui.get_selected();
         let mut moved = 0;
         let mut rows = jump_items(jumps, title);
-        if app.bar.config().edge == Edge::Bottom {
+        if app.here().config().edge == Edge::Bottom {
             rows.push(separator());
             let at = items.iter().take_while(|item| item.row.header).count();
             moved = rows.len() as i32;
@@ -366,7 +367,7 @@ pub fn open_for_pointer(app: &App) {
     app.close_popups();
     let kind = app.board.under_pointer();
     if kind == Some(Kind::Apps)
-        && let Some(row) = app.bar.hovered.get()
+        && let Some(row) = app.here().hovered.get()
     {
         if let Some(folder) = app.apps.folder(row) {
             let name = app.apps.title(row).unwrap_or_default();
@@ -435,7 +436,7 @@ fn jump_items(jumps: Jumps, title: slint::SharedString) -> Vec<Item> {
     let (recent, tasks) = share(jumps.recent.len(), jumps.tasks.len());
     let mut items = both(&jumps.recent[..recent], &jumps.tasks[..tasks]);
     if recent + tasks < jumps.recent.len() + jumps.tasks.len() {
-        items.push(item("\u{E712}", "Hepsi", move |app| {
+        items.push(item("\u{E712}", tr("Hepsi"), move |app| {
             let mut page = vec![header(Image::default(), "\u{E737}", title.clone())];
             page.extend(both(&jumps.recent, &jumps.tasks));
             app.menu.show_page(None, page);
@@ -457,23 +458,23 @@ fn pointer_items(app: &App, kind: Option<Kind>) -> Vec<Item> {
 fn width_items(app: &App, kind: Kind) -> Vec<Item> {
     let info = kind.info();
     let ready: &[(&str, u32)] = match kind {
-        Kind::Apps => &[("En çok 3 simge", 126), ("En çok 5 simge", 210), ("En çok 8 simge", 336), ("En çok 12 simge", 504)],
-        Kind::Island => &[("Yalnızca kapak", 64), ("Kısa", 190), ("Orta", 250), ("Uzun", 360)],
-        Kind::Space | Kind::Space2 => &[("Dar", 12), ("Geniş", 56), ("Çok geniş", 120)],
-        Kind::Hourly => &[("Bir saat", 72), ("İki saat", 140), ("Üç saat", 206)],
-        Kind::CpuGraph => &[("Yalnızca sayı", 52), ("Yalnızca grafik", 92)],
-        Kind::Bars => &[("Yazısız", 56)],
-        _ if kind.is_plain() => &[("Kısa", 64), ("Orta", 110), ("Uzun", 180)],
-        _ => &[("Yalnızca simge", 40), ("Kısa", 84), ("Orta", 130), ("Uzun", 200)],
+        Kind::Apps => &[(tr("En çok 3 simge"), 126), (tr("En çok 5 simge"), 210), (tr("En çok 8 simge"), 336), (tr("En çok 12 simge"), 504)],
+        Kind::Island => &[(tr("Yalnızca kapak"), 64), (tr("Kısa"), 190), (tr("Orta"), 250), (tr("Uzun"), 360)],
+        Kind::Space | Kind::Space2 => &[(tr("Dar"), 12), (tr("Geniş"), 56), (tr("Çok geniş"), 120)],
+        Kind::Hourly => &[(tr("Bir saat"), 72), (tr("İki saat"), 140), (tr("Üç saat"), 206)],
+        Kind::CpuGraph => &[(tr("Yalnızca sayı"), 52), (tr("Yalnızca grafik"), 92)],
+        Kind::Bars => &[(tr("Yazısız"), 56)],
+        _ if kind.is_plain() => &[(tr("Kısa"), 64), (tr("Orta"), 110), (tr("Uzun"), 180)],
+        _ => &[(tr("Yalnızca simge"), 40), (tr("Kısa"), 84), (tr("Orta"), 130), (tr("Uzun"), 200)],
     };
     let limit = app.board.limit(kind);
     let mut items = vec![header(Image::default(), info.glyph, info.title)];
-    items.push(item("\u{E9A6}", "Kendiliğinden", move |app| app.board.set_limit(kind, None)).check(limit.is_none()));
+    items.push(item("\u{E9A6}", tr("Kendiliğinden"), move |app| app.board.set_limit(kind, None)).check(limit.is_none()));
     for &(name, width) in ready {
         items.push(item("", name, move |app| app.board.set_limit(kind, Some(width))).check(limit == Some(width.max(kind.widths().map_or(0, |w| w.0)))));
     }
     items.push(separator());
-    items.push(item("\u{E70F}", "Kenarından tutup ayarla", |app| app.set_editing(true)));
+    items.push(item("\u{E70F}", tr("Kenarından tutup ayarla"), |app| app.set_editing(true)));
     items
 }
 
@@ -484,15 +485,15 @@ fn widget_items(app: &App, kind: Kind) -> Vec<Item> {
         items.push(item("\u{E768}", text, move |app| app.tiles.pressed(app, kind)));
     }
     if info.card.is_some() && kind != Kind::Apps {
-        items.push(item("\u{E8A7}", "Kartını aç", move |app| app.tiles.open_card(app, kind)));
+        items.push(item("\u{E8A7}", tr("Kartını aç"), move |app| app.tiles.open_card(app, kind)));
     }
     match kind {
-        Kind::Island => items.push(item("\u{E8A7}", "Paneli aç", |app| app.island.open_from_menu(app))),
-        Kind::Tray => items.push(item("\u{E70E}", "Windows tepsisini göster", |app| app.peek_taskbar())),
-        Kind::Pomodoro => items.push(item("\u{E72C}", "Baştan başlat", |app| app.tiles.reset_pomodoro(app))),
-        Kind::Stopwatch => items.push(item("\u{E72C}", "Sıfırla", |app| app.tiles.reset_stopwatch(app))),
-        Kind::Counter => items.push(item("\u{E72C}", "Sıfırla", |app| app.tiles.change_saved(|s| s.counter = 0))),
-        Kind::Water => items.push(item("\u{E738}", "Bir bardak azalt", |app| {
+        Kind::Island => items.push(item("\u{E8A7}", tr("Paneli aç"), |app| app.island.open_from_menu(app))),
+        Kind::Tray => items.push(item("\u{E70E}", tr("Windows tepsisini göster"), |app| app.peek_taskbar())),
+        Kind::Pomodoro => items.push(item("\u{E72C}", tr("Baştan başlat"), |app| app.tiles.reset_pomodoro(app))),
+        Kind::Stopwatch => items.push(item("\u{E72C}", tr("Sıfırla"), |app| app.tiles.reset_stopwatch(app))),
+        Kind::Counter => items.push(item("\u{E72C}", tr("Sıfırla"), |app| app.tiles.change_saved(|s| s.counter = 0))),
+        Kind::Water => items.push(item("\u{E738}", tr("Bir bardak azalt"), |app| {
             app.tiles.change_saved(|s| s.water = s.water.saturating_sub(1));
         })),
         _ => {}
@@ -501,33 +502,33 @@ fn widget_items(app: &App, kind: Kind) -> Vec<Item> {
         items.push(item("\u{E713}", text, move |_| launch(uri)));
     }
     if matches!(kind, Kind::Stock) {
-        items.push(item("\u{E70F}", "Hisse listesini düzenle", |app| app.edit_file("widgets.toml")));
+        items.push(item("\u{E70F}", tr("Hisse listesini düzenle"), |app| app.edit_file("widgets.toml")));
     }
     if kind.widths().is_some() {
-        items.push(item("\u{E9A6}", "Genişlik", move |app| {
+        items.push(item("\u{E9A6}", tr("Genişlik"), move |app| {
             app.menu.width_of.set(kind);
             app.menu.show_page(Some(|app| pointer_items(app, Some(app.menu.width_of.get()))), width_items(app, kind));
         }).page());
     }
-    items.push(item("\u{E711}", "Bardan kaldır", move |app| app.board.remove(kind)));
+    items.push(item("\u{E711}", tr("Bardan kaldır"), move |app| app.board.remove(kind)));
     items
 }
 
 fn settings_of(kind: Kind) -> Option<(&'static str, &'static str)> {
     use Kind::*;
     Some(match kind {
-        Clock | Seconds | Analog | Flip | Words | Binary | World | Utc | Date | Week => ("Tarih ve saat ayarlarına git", "ms-settings:dateandtime"),
-        Volume | Mic => ("Ses ayarlarına git", "ms-settings:sound"),
-        Brightness => ("Ekran ayarlarına git", "ms-settings:display"),
-        DarkMode => ("Renk ayarlarına git", "ms-settings:colors"),
-        Connection | Net | LocalIp | Ping => ("Ağ ayarlarına git", "ms-settings:network"),
-        Headset => ("Bluetooth ayarlarına git", "ms-settings:bluetooth"),
-        Battery => ("Güç ayarlarına git", "ms-settings:powersleep"),
-        Notifications => ("Bildirim ayarlarına git", "ms-settings:notifications"),
-        Clipboard | Copied => ("Pano ayarlarına git", "ms-settings:clipboard"),
-        Disk | Drives => ("Depolama ayarlarına git", "ms-settings:storagesense"),
-        Status => ("Ayarlara git", "ms-settings:"),
-        Ram | Cpu | Gpu | CpuGraph | Bars | TopApp | Processes => ("Görev Yöneticisi'ni aç", "taskmgr.exe"),
+        Clock | Seconds | Analog | Flip | Words | Binary | World | Utc | Date | Week => (tr("Tarih ve saat ayarlarına git"), "ms-settings:dateandtime"),
+        Volume | Mic => (tr("Ses ayarlarına git"), "ms-settings:sound"),
+        Brightness => (tr("Ekran ayarlarına git"), "ms-settings:display"),
+        DarkMode => (tr("Renk ayarlarına git"), "ms-settings:colors"),
+        Connection | Net | LocalIp | Ping => (tr("Ağ ayarlarına git"), "ms-settings:network"),
+        Headset => (tr("Bluetooth ayarlarına git"), "ms-settings:bluetooth"),
+        Battery => (tr("Güç ayarlarına git"), "ms-settings:powersleep"),
+        Notifications => (tr("Bildirim ayarlarına git"), "ms-settings:notifications"),
+        Clipboard | Copied => (tr("Pano ayarlarına git"), "ms-settings:clipboard"),
+        Disk | Drives => (tr("Depolama ayarlarına git"), "ms-settings:storagesense"),
+        Status => (tr("Ayarlara git"), "ms-settings:"),
+        Ram | Cpu | Gpu | CpuGraph | Bars | TopApp | Processes => (tr("Görev Yöneticisi'ni aç"), "taskmgr.exe"),
         _ => return None,
     })
 }
@@ -542,37 +543,37 @@ fn add_item(text: &str, card: Card) -> Item {
 
 fn profile_items(app: &App) -> Vec<Item> {
     let names = app.profiles.names().into_iter().enumerate();
-    let mut items = vec![header(Image::default(), "\u{E748}", "Profiller")];
+    let mut items = vec![header(Image::default(), "\u{E748}", tr("Profiller"))];
     items.extend(names.map(|(row, (name, on))| item("\u{E748}", name, move |app| app.profiles.switch(app, row)).check(on)));
-    items.push(add_item("Profil ekle veya sil", Card::Profiles));
+    items.push(add_item(tr("Profil ekle veya sil"), Card::Profiles));
     items
 }
 
 fn scene_items(app: &App) -> Vec<Item> {
     let names = app.scenes.names().into_iter().enumerate();
-    let mut items = vec![header(Image::default(), "\u{E90D}", "Pencere düzenleri")];
+    let mut items = vec![header(Image::default(), "\u{E90D}", tr("Pencere düzenleri"))];
     items.extend(names.map(|(row, (name, _))| item("\u{E90D}", name, move |app| app.scenes.apply(app, row))));
-    items.push(add_item("Düzen kaydet veya sil", Card::Scenes));
+    items.push(add_item(tr("Düzen kaydet veya sil"), Card::Scenes));
     items
 }
 
 /// Barın kendi menüsü.
 fn general_items(app: &App) -> Vec<Item> {
     vec![
-        item("\u{E70F}", "Barı düzenle", |app| {
+        item("\u{E70F}", tr("Barı düzenle"), |app| {
             app.studio.ui.set_page(0);
             app.set_editing(!app.bar.editing.get());
         }).check(app.bar.editing.get()),
-        item("\u{E713}", "Görünüm ve davranış", |app| {
+        item("\u{E713}", tr("Görünüm ve davranış"), |app| {
             app.studio.ui.set_page(1);
             app.set_editing(true);
         }),
-        item("\u{E8B7}", "Yeni klasör", crate::folders::create),
-        item("\u{E748}", "Profiller", |app| app.menu.show_page(Some(general_items), profile_items(app))).page(),
-        item("\u{E90D}", "Pencere düzenleri", |app| app.menu.show_page(Some(general_items), scene_items(app))).page(),
-        item("\u{E9D9}", "Görev Yöneticisi", |_| launch("taskmgr.exe")),
+        item("\u{E8B7}", tr("Yeni klasör"), crate::folders::create),
+        item("\u{E748}", tr("Profiller"), |app| app.menu.show_page(Some(general_items), profile_items(app))).page(),
+        item("\u{E90D}", tr("Pencere düzenleri"), |app| app.menu.show_page(Some(general_items), scene_items(app))).page(),
+        item("\u{E9D9}", tr("Görev Yöneticisi"), |_| launch("taskmgr.exe")),
         separator(),
-        item("\u{E7E8}", "Solis'i kapat", |_| {
+        item("\u{E7E8}", tr("Solis'i kapat"), |_| {
             let _ = slint::quit_event_loop();
         }),
     ]
@@ -593,18 +594,18 @@ pub fn program_items(app: &App, program: &str, window: Option<HWND>) -> Vec<Item
     let file = !program.is_empty() && !program.starts_with("shell:");
     if known {
         let p = program.to_owned();
-        items.push(item("\u{E78B}", if window.is_some() { "Yeni pencere" } else { "Aç" }, move |_| launch(&p)));
+        items.push(item("\u{E78B}", if window.is_some() { tr("Yeni pencere") } else { tr("Aç") }, move |_| launch(&p)));
         let p = program.to_owned();
-        items.push(item("\u{E7EF}", "Yönetici olarak aç", move |_| search::open(&p, true)));
+        items.push(item("\u{E7EF}", tr("Yönetici olarak aç"), move |_| search::open(&p, true)));
     }
     if file {
         let p = program.to_owned();
-        items.push(item("\u{E838}", "Dosya konumunu aç", move |_| reveal(&p)));
+        items.push(item("\u{E838}", tr("Dosya konumunu aç"), move |_| reveal(&p)));
     }
     if known && app.apps.folder_of(program).is_none() {
         let pinned = app.apps.is_pinned(program);
         let p = program.to_owned();
-        let text = if pinned { "Sabitlemeyi kaldır" } else { "Bara sabitle" };
+        let text = if pinned { tr("Sabitlemeyi kaldır") } else { tr("Bara sabitle") };
         items.push(item(if pinned { "\u{E77A}" } else { "\u{E718}" }, text, move |app| {
             if app.apps.is_pinned(&p) {
                 return app.apps.toggle_pin(&p, "");
@@ -612,7 +613,7 @@ pub fn program_items(app: &App, program: &str, window: Option<HWND>) -> Vec<Item
             crate::folders::named(p.clone(), |app, p, name| app.apps.toggle_pin(&p, &name));
         }));
         let p = program.to_owned();
-        items.push(item("\u{E8B7}", "Klasöre koy", move |app| {
+        items.push(item("\u{E8B7}", tr("Klasöre koy"), move |app| {
             app.menu.show_page(None, crate::folders::choices(app, &p));
         }).page());
     }
@@ -622,39 +623,39 @@ pub fn program_items(app: &App, program: &str, window: Option<HWND>) -> Vec<Item
     }
     unsafe {
         if IsIconic(hwnd).as_bool() {
-            items.push(item("\u{E923}", "Geri getir", move |_| popup::focus(hwnd)));
+            items.push(item("\u{E923}", tr("Geri getir"), move |_| popup::focus(hwnd)));
         } else {
-            items.push(item("\u{E921}", "Küçült", move |_| apps::show(hwnd, SW_MINIMIZE)));
+            items.push(item("\u{E921}", tr("Küçült"), move |_| apps::show(hwnd, SW_MINIMIZE)));
         }
         if IsZoomed(hwnd).as_bool() {
-            items.push(item("\u{E923}", "Önceki boyuta getir", move |_| apps::show(hwnd, SW_RESTORE)));
+            items.push(item("\u{E923}", tr("Önceki boyuta getir"), move |_| apps::show(hwnd, SW_RESTORE)));
         } else {
-            items.push(item("\u{E922}", "Ekranı kapla", move |_| {
+            items.push(item("\u{E922}", tr("Ekranı kapla"), move |_| {
                 apps::show(hwnd, SW_MAXIMIZE);
                 popup::focus(hwnd);
             }));
         }
     }
     items.push(separator());
-    items.push(item("\u{E8BB}", "Pencereyi kapat", move |_| {
+    items.push(item("\u{E8BB}", tr("Pencereyi kapat"), move |_| {
         apps::close(hwnd);
     }));
     let all = app.apps.windows_of(program);
     // Dosyası okunamayan veya başka programları çalıştıran programların
     // pencereleri birbirinin olmayabilir.
     if known && all.len() > 1 {
-        items.push(item("\u{E8BB}", format!("{} pencerenin hepsini kapat", all.len()), move |_| {
+        items.push(item("\u{E8BB}", trf!("{} pencerenin hepsini kapat", all.len()), move |_| {
             for hwnd in &all {
                 apps::close(*hwnd);
             }
         }));
     }
     items.push(
-        item("\u{E7BA}", "Kapanmaya zorla", move |app| {
+        item("\u{E7BA}", tr("Kapanmaya zorla"), move |app| {
             app.menu.show_page(None, vec![
-                header(Image::default(), "\u{E7BA}", "Kaydedilmemiş iş silinir"),
-                item("\u{E7BA}", "Evet, zorla kapat", move |_| apps::kill(hwnd)).danger(),
-                item("\u{E711}", "Vazgeç", |_| {}),
+                header(Image::default(), "\u{E7BA}", tr("Kaydedilmemiş iş silinir")),
+                item("\u{E7BA}", tr("Evet, zorla kapat"), move |_| apps::kill(hwnd)).danger(),
+                item("\u{E711}", tr("Vazgeç"), |_| {}),
             ]);
         })
         .danger()
@@ -674,7 +675,7 @@ pub fn reveal(path: &str) {
 pub fn settings_items_of(name: &str, uri: &'static str) -> Vec<Item> {
     vec![
         header(Image::default(), "\u{E713}", name),
-        item("\u{E713}", "Ayarlara git", move |app| {
+        item("\u{E713}", tr("Ayarlara git"), move |app| {
             app.quick.close(false);
             launch(uri);
         }),
@@ -707,7 +708,7 @@ pub fn tray_cell(row: usize, name: String, icon: Image, stays: bool) -> Item {
 
 /// Tepside hiç simge yokken.
 pub fn empty_tray() -> Vec<Item> {
-    vec![header(Image::default(), "\u{E70E}", "Arka planda çalışan yok")]
+    vec![header(Image::default(), "\u{E70E}", tr("Arka planda çalışan yok"))]
 }
 
 /// Asıl menüsü okunamayan tepsi uygulaması için.
@@ -715,7 +716,7 @@ pub fn tray_items(app: &App, name: &str, icon: Image, path: String) -> Vec<Item>
     let mut items = vec![header(icon, "\u{E70E}", name)];
     items.extend(program_items(app, &path, apps::window_of(&path)));
     items.push(separator());
-    items.push(item("\u{E70E}", "Windows tepsisini göster", |app| app.peek_taskbar()));
+    items.push(item("\u{E70E}", tr("Windows tepsisini göster"), |app| app.peek_taskbar()));
     items
 }
 

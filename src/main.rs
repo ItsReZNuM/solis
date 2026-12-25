@@ -1,5 +1,9 @@
 #![windows_subsystem = "windows"]
 
+use crate::lang::tr;
+// `trf!` ötekilerden önce tanımlanmalı.
+#[macro_use]
+mod lang;
 mod ai;
 mod almanac;
 mod appbar;
@@ -14,7 +18,9 @@ mod calculator;
 mod calendar;
 mod cards;
 mod catalog;
+mod capture;
 mod chat;
+mod clips;
 mod clipboard;
 mod config;
 mod countdown;
@@ -48,6 +54,7 @@ mod menu;
 mod meters;
 mod mixer;
 mod moment;
+mod monitors;
 mod network;
 mod news;
 mod notice;
@@ -64,6 +71,7 @@ mod screen;
 mod search;
 mod services;
 mod shelf;
+mod shot;
 mod shortcuts;
 mod snippets;
 mod store;
@@ -77,6 +85,8 @@ mod todos;
 mod tray;
 mod trayhost;
 mod tuck;
+mod twins;
+mod update;
 mod vault;
 mod watch;
 mod weather;
@@ -100,7 +110,9 @@ use appbar::{AppBar, Event};
 use apps::Apps;
 use bluetooth::Bluetooth;
 use board::Board;
+use capture::CaptureBox;
 use cards::Cards;
+use clips::ClipsBox;
 use config::{Config, Edge};
 use facts::Facts;
 use feeds::Feeds;
@@ -122,6 +134,7 @@ use studio::StudioBox;
 use switcher::WindowSwitcher;
 use tiles::Tiles;
 use tuck::Tuck;
+use twins::Twins;
 use wifi::Wifi;
 
 slint::include_modules!();
@@ -162,6 +175,11 @@ struct App {
     tooltip: Tooltip,
     tooltip_hwnd: HWND,
     preview: PreviewBox,
+    clips: ClipsBox,
+    capture: CaptureBox,
+    updater: update::Updater,
+    /// Son işlenen kopyanın sırası.
+    last_copy: Cell<u32>,
     lens: LensBox,
     profiles: Profiles,
     scenes: Scenes,
@@ -169,6 +187,7 @@ struct App {
     snippets: Snippets,
     studio: StudioBox,
     tuck: Tuck,
+    twins: Twins,
     clock_timer: Timer,
     appearance_timer: Timer,
     peek_timer: Timer,
@@ -213,6 +232,10 @@ fn with_app<T>(action: impl FnOnce(&App) -> T) -> Option<T> {
 
 /// `%USERPROFILE%\.solis\solis.log` dosyasına bir satır ekler.
 pub fn log(message: &str) {
+    // Denemeler kullanıcının günlüğüne yazmaz.
+    if cfg!(test) {
+        return;
+    }
     let Ok(dir) = config::dir() else { return };
     if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("solis.log")) {
         let _ = writeln!(file, "{message}");
@@ -239,6 +262,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     if limits::run_if_requested() || guard::run_if_requested()? || autostart::is_refused() {
         return Ok(());
     }
+
+    update::wait_for_old();
 
     // Tek kopya. Tutamak kapatılmaz, süreç bitince Windows bırakır.
     // Deneme kopyası, kullanılan barla yan yana çalışabilsin.
@@ -284,6 +309,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let config = Config::load_or_create(&config_path);
 
     let ui = Bar::new()?;
+    lang::start(config.language);
     ui.set_at_top(config.edge == Edge::Top);
     ui.window().on_close_requested(|| {
         let _ = slint::quit_event_loop();
@@ -302,53 +328,14 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     popup::prepare(tooltip_hwnd, true);
     let preview = PreviewBox::new().await?;
     let lens = LensBox::new().await?;
+    let clips = ClipsBox::new().await?;
+    let capture = CaptureBox::new().await?;
     let studio = StudioBox::new().await?;
 
     let apps = Apps::start(&dir);
     let data = Data::get(&ui);
     data.set_apps(apps.model());
-    data.on_app_clicked(|row| {
-        with_app(|app| {
-            app.hide_tooltip();
-            match app.apps.folder(row as usize) {
-                Some(folder) => folders::open(app, &folder),
-                None => {
-                    app.make_way();
-                    app.apps.click(row as usize);
-                }
-            }
-        });
-    });
-    data.on_app_hovered(|row, center| {
-        with_app(|app| app.app_hovered(usize::try_from(row).ok(), center));
-    });
-
-    data.on_app_another(|row| {
-        with_app(|app| {
-            if let Some(program) = app.apps.program(row as usize) {
-                launch(&program);
-            }
-        });
-    });
-    data.on_app_drag(|on| {
-        with_app(|app| {
-            app.hide_tooltip();
-            app.apps.hold(on);
-        });
-    });
-    data.on_app_moved(|from, to| {
-        with_app(|app| app.apps.move_slot(from as usize, to as usize));
-    });
-    data.on_app_joined(|from, into| {
-        with_app(|app| folders::join(app, from as usize, into as usize));
-    });
-    data.on_show_desktop(|| {
-        with_app(|app| app.hide_tooltip());
-        keys::shortcut(&[VK_LWIN, VK_D]);
-    });
-    data.on_desktop_hovered(|on| {
-        with_app(|app| app.desktop_hovered(on));
-    });
+    connect(&data);
 
     let board = Board::new(&ui, &dir, config.surface.is_classic());
     studio.ui.set_items(board.palette());
@@ -391,6 +378,10 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         tooltip,
         tooltip_hwnd,
         preview,
+        clips,
+        capture,
+        updater: update::Updater::default(),
+        last_copy: Cell::default(),
         lens,
         profiles: Profiles::new(&dir),
         scenes: Scenes::new(&dir),
@@ -398,6 +389,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         snippets: Snippets::new(&dir),
         studio,
         tuck: Tuck::default(),
+        twins: Twins::default(),
         clock_timer: Timer::default(),
         appearance_timer: Timer::default(),
         peek_timer: Timer::default(),
@@ -421,6 +413,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         app.show_bar()?;
         app.board.refresh();
         app.tuck.sync(app);
+        app.twins.sync(app);
         Ok::<_, slint::PlatformError>(())
     })
     .transpose()?;
@@ -445,6 +438,52 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Bardaki uygulama simgelerinin işleri; her ekranın barında aynıdır.
+fn connect(data: &Data) {
+    data.on_app_clicked(|row| {
+        with_app(|app| {
+            app.hide_tooltip();
+            match app.apps.folder(row as usize) {
+                Some(folder) => folders::open(app, &folder),
+                None => {
+                    app.make_way();
+                    app.apps.click(row as usize);
+                }
+            }
+        });
+    });
+    data.on_app_hovered(|row, center| {
+        with_app(|app| app.app_hovered(usize::try_from(row).ok(), center));
+    });
+
+    data.on_app_another(|row| {
+        with_app(|app| {
+            if let Some(program) = app.apps.program(row as usize) {
+                launch(&program);
+            }
+        });
+    });
+    data.on_app_drag(|on| {
+        with_app(|app| {
+            app.hide_tooltip();
+            app.apps.hold(on);
+        });
+    });
+    data.on_app_moved(|from, to| {
+        with_app(|app| app.apps.move_slot(from as usize, to as usize));
+    });
+    data.on_app_joined(|from, into| {
+        with_app(|app| folders::join(app, from as usize, into as usize));
+    });
+    data.on_show_desktop(|| {
+        with_app(|app| app.hide_tooltip());
+        keys::shortcut(&[VK_LWIN, VK_D]);
+    });
+    data.on_desktop_hovered(|on| {
+        with_app(|app| app.desktop_hovered(on));
+    });
+}
+
 impl App {
     fn files_changed(&self, config: Option<Config>) {
         if let Some(config) = config.filter(|config| *config != self.bar.config()) {
@@ -454,6 +493,7 @@ impl App {
             self.studio.config_changed(config, self.board.layout());
             self.ui.set_at_top(config.edge == Edge::Top);
             self.bar.apply(config);
+            self.twins.apply(self, config);
             self.sync_taskbar();
             self.sync_keys();
             self.sync_corner();
@@ -462,6 +502,9 @@ impl App {
                 self.sync_autostart();
             }
             self.update_colors();
+            if lang::differs(config.language) {
+                update::restart();
+            }
         }
         self.board.reload();
         self.tiles.reload(self);
@@ -487,7 +530,7 @@ impl App {
 
     fn sync_corner(&self) {
         let width = if self.bar.config().show_desktop { CORNER } else { 0.0 };
-        self.ui.set_desktop_width(width);
+        self.each_bar(|ui| ui.set_desktop_width(width));
         self.board.reserve(width);
     }
 
@@ -506,12 +549,48 @@ impl App {
 
     fn sync_keys(&self) {
         let config = self.bar.config();
-        keys::configure(config.replace_start, config.replace_alt_tab);
+        keys::configure(config.replace_start, config.replace_alt_tab, config.replace_clipboard);
+        if !config.replace_clipboard {
+            self.clips.forget();
+        }
+        self.watch_clipboard();
+    }
+
+    /// Pano yalnızca kopyalananları kullanan bir şey varken dinlenir.
+    fn watch_clipboard(&self) {
+        let config = self.bar.config();
+        self.bar.watch_clipboard(config.replace_clipboard || config.show_captures || self.board.shows(Kind::Copied));
+    }
+
+    fn copied(&self) {
+        self.tiles.clipboard_changed(self);
+        let config = self.bar.config();
+        if !config.replace_clipboard && !config.show_captures {
+            return;
+        }
+        catalog::worker(|| {
+            let Some((copied, owner, turn)) = clipboard::read() else { return };
+            on_app(move |app| {
+                let config = app.bar.config();
+                // Büyük bir resim sıkışırken kopyalanan yazı ondan önce gelebilir.
+                let late = turn < app.last_copy.get();
+                app.last_copy.set(app.last_copy.get().max(turn));
+                if let clipboard::Copied::Picture(shot) = &copied
+                    && config.show_captures
+                    && capture::is_screenshot(&owner, (shot.width, shot.height))
+                {
+                    app.capture.show(app, shot.clone());
+                }
+                if config.replace_clipboard {
+                    app.clips.add(copied, late);
+                }
+            });
+        });
     }
 
     /// Klavyeyi almış bir pencere açık mı?
     fn has_open_box(&self) -> bool {
-        self.search.is_open() || self.quick.is_open() || self.menu.is_open() || self.switcher.is_sticky() || self.island.holds_keyboard()
+        self.search.is_open() || self.quick.is_open() || self.menu.is_open() || self.switcher.is_sticky() || self.clips.is_open() || self.island.holds_keyboard()
     }
 
     /// Bardan açılmış ne varsa kapatır. Klavye önce kullanıcının penceresine
@@ -529,6 +608,18 @@ impl App {
         self.close_boxes(false);
     }
 
+    fn pressed(&self) {
+        self.armed.set(self.has_open_box());
+    }
+
+    /// Tıklama açık kutuya kendisi dokunmadıysa, barın başka bir yerine
+    /// tıklamak onu kapatır.
+    fn released(&self) {
+        if self.armed.replace(false) {
+            self.close_popups();
+        }
+    }
+
     fn close_boxes(&self, give_back: bool) {
         self.armed.set(false);
         self.lens.close(give_back);
@@ -537,6 +628,7 @@ impl App {
         self.menu.close(give_back);
         self.quick.close(give_back);
         self.search.close(give_back);
+        self.clips.close(give_back);
     }
 
     /// Bir sonraki dakikaya kurulur, arada çalışmaz.
@@ -573,8 +665,8 @@ impl App {
         if battery.present && before.is_some_and(|before| before != battery.charging) {
             self.notice.show(self, News {
                 glyph: if battery.charging { "\u{EBB5}" } else { "\u{E83F}" },
-                name: if battery.charging { "Şarj oluyor" } else { "Pille çalışıyor" }.into(),
-                detail: "Pil".into(),
+                name: if battery.charging { tr("Şarj oluyor") } else { tr("Pille çalışıyor") }.into(),
+                detail: tr("Pil").into(),
                 hue: 145.0,
                 share: Some(battery.percent as f32 / 100.0),
                 ..Default::default()
@@ -582,9 +674,20 @@ impl App {
         }
     }
 
+    /// Bütün ekranlardaki barlar.
+    fn each_bar(&self, set: impl Fn(&Bar)) {
+        set(&self.ui);
+        self.twins.each(|twin| set(&twin.ui));
+    }
+
+    /// Kullanıcının başında olduğu bar.
+    fn here(&self) -> &'static AppBar {
+        self.twins.seat().map_or(self.bar, |twin| twin.bar)
+    }
+
     /// Aynı veriyi gösteren her pencereye yazar.
     fn each_data(&self, set: impl Fn(&Data)) {
-        set(&Data::get(&self.ui));
+        self.each_bar(|ui| set(&Data::get(ui)));
         set(&Data::get(self.island.panel()));
         set(&self.quick.data());
     }
@@ -620,6 +723,8 @@ impl App {
             Theme::get(&self.tooltip),
             Theme::get(&self.preview.ui),
             Theme::get(&self.lens.ui),
+            Theme::get(&self.clips.ui),
+            Theme::get(&self.capture.ui),
             Theme::get(&self.studio.ui),
             Theme::get(self.island.panel()),
             Theme::get(self.search.ui()),
@@ -630,8 +735,9 @@ impl App {
         ] {
             paint(theme, &config, colors);
         }
+        self.twins.each(|twin| paint(Theme::get(&twin.ui), &config, colors));
         // Klasik barın simgeleri Windows'unkiler gibi tek renktir.
-        Theme::get(&self.ui).set_plain(config.surface.is_classic());
+        self.each_bar(|ui| Theme::get(ui).set_plain(config.surface.is_classic()));
         glass::set(config.theme.is_glass().then_some(colors.light));
         self.studio.sync(self);
     }
@@ -661,7 +767,7 @@ impl App {
         if on {
             self.tooltip_timer.start(TimerMode::SingleShot, TOOLTIP_DELAY, || {
                 with_app(|app| {
-                    app.show_label("Masaüstünü göster".into(), app.bar_width());
+                    app.show_label(tr("Masaüstünü göster").into(), app.bar_width());
                 });
             });
         }
@@ -677,10 +783,11 @@ impl App {
     }
 
     fn app_hovered(&self, row: Option<usize>, center: f32) {
-        self.bar.hovered.set(row);
+        let bar = self.here();
+        bar.hovered.set(row);
         if row.is_some() {
-            self.bar.hover_center.set(center);
-            self.bar.hover_row.set(row.unwrap_or_default());
+            bar.hover_center.set(center);
+            bar.hover_row.set(row.unwrap_or_default());
         }
         self.tooltip_timer.stop();
         self.hide_label();
@@ -713,7 +820,7 @@ impl App {
         self.tooltip.set_label(label);
         self.tooltip.set_anchor(center);
         self.tooltip.set_board_width(self.bar_width());
-        popup::place(self.tooltip_hwnd, self.bar.rect().left, top);
+        popup::place(self.tooltip_hwnd, self.here().rect().left, top);
         popup::show_quietly(self.tooltip_hwnd);
         if let Err(e) = self.tooltip.show() {
             log(&format!("etiket gösterilemedi: {e}"));
@@ -724,7 +831,7 @@ impl App {
     fn show_level(&self, glyph: &str, level: f32) {
         self.tooltip.set_glyph(glyph.into());
         self.tooltip.set_level(level);
-        self.show_label(format!("%{:.0}", level * 100.0).into(), self.tiles.center.get());
+        self.show_label(trf!("%{}", format_args!("{:.0}", level * 100.0)).into(), self.tiles.center.get());
         self.tooltip_timer.start(TimerMode::SingleShot, LEVEL_SHOWN, || {
             with_app(App::hide_tooltip);
         });
@@ -742,12 +849,12 @@ impl App {
     }
 
     fn scale(&self) -> f32 {
-        self.ui.window().scale_factor()
+        self.twins.seat().map_or(self.ui.window().scale_factor(), |twin| twin.ui.window().scale_factor())
     }
 
     /// Barın eni, mantıksal piksel.
     fn bar_width(&self) -> f32 {
-        let rect = self.bar.rect();
+        let rect = self.here().rect();
         (rect.right - rect.left) as f32 / self.scale()
     }
 
@@ -759,9 +866,9 @@ impl App {
 
     /// Barın ekranın içine bakan yanında `height` boyunda bir pencerenin üst kenarı.
     fn beside_bar(&self, height: f32, gap: f32) -> i32 {
-        let rect = self.bar.rect();
+        let rect = self.here().rect();
         let scale = self.scale();
-        match self.bar.config().edge {
+        match self.here().config().edge {
             Edge::Top => rect.bottom + (gap * scale) as i32,
             Edge::Bottom => rect.top - ((height + gap) * scale) as i32,
         }
@@ -772,6 +879,8 @@ impl App {
             // Yalnızca sayfa değişti; geri alma adımları dursun.
             return self.close_popups();
         }
+        // Düzenleme asıl barda yapılır.
+        self.twins.sit(self, None);
         self.bar.editing.set(editing);
         self.ui.set_editing(editing);
         self.tiles.editing_changed(editing);
@@ -858,11 +967,18 @@ fn on_key(action: keys::Action) {
     with_app(|app| match action {
         keys::Action::Start => {
             app.tuck.reveal(app);
+            app.twins.sit_by_pointer(app);
             app.search.toggle(app);
+        }
+        keys::Action::Clips => {
+            app.tuck.reveal(app);
+            app.twins.sit_by_pointer(app);
+            app.clips.toggle(app);
         }
         keys::Action::App(row) => match app.apps.folder(row) {
             Some(folder) => {
                 app.close_popups();
+                app.twins.sit_by_pointer(app);
                 folders::open(app, &folder);
             }
             None => {
@@ -915,23 +1031,29 @@ fn on_event(event: Event) {
         return screen::restore();
     }
     with_app(|app| match event {
-        Event::Menu => menu::open_for_pointer(app),
+        Event::Menu => {
+            app.twins.sit(app, None);
+            menu::open_for_pointer(app);
+        }
         Event::Appearance => app.appearance_changed(),
         Event::ShellRestarted => {
             app.sync_taskbar();
             // Bar Windows'un görev çubuğundan önce açıldıysa tepsi daha dinlenmiyordur.
             app.tiles.sync_tray(app);
         }
-        Event::Copied => app.tiles.clipboard_changed(app),
-        Event::Pressed => app.armed.set(app.has_open_box()),
-        // Tıklama açık kutuya kendisi dokunmadıysa, barın başka bir yerine
-        // tıklamak onu kapatır.
-        Event::Released => {
-            if app.armed.replace(false) {
-                app.close_popups();
-            }
+        Event::Copied => app.copied(),
+        Event::Pressed => {
+            app.twins.sit(app, None);
+            app.pressed();
         }
-        Event::Pointer => app.facts.pointer_moved(app),
+        Event::Released => app.released(),
+        Event::Pointer => {
+            if app.bar.has_pointer() {
+                app.twins.sit(app, None);
+            }
+            app.facts.pointer_moved(app);
+        }
+        Event::Screens => app.twins.sync(app),
         Event::TimeOrPower => {
             app.update_clock();
             app.update_battery();

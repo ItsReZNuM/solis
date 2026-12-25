@@ -5,15 +5,19 @@ use std::error::Error;
 use std::time::Duration;
 
 use slint::{ComponentHandle, Timer, TimerMode};
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 use crate::switcher::{HEADER, Place, SIDE, Thumbnail, limit};
-use crate::{App, Preview, apps, popup, with_app};
+use crate::geometry::Rect;
+use crate::{App, Preview, apps, monitors, popup, scenes, with_app};
 
 /// Fare simgeden karta geçerken aradaki boşlukta kart kapanmasın.
 const LINGER: Duration = Duration::from_millis(220);
 const PICTURE: f32 = 150.0;
 const GAP: f32 = 6.0;
+/// Sürüklenen pencere başlık çubuğundan tutulmuş gibi durur.
+const GRIP: f32 = 16.0;
 
 pub struct PreviewBox {
     pub ui: Preview,
@@ -21,6 +25,9 @@ pub struct PreviewBox {
     source: Cell<Option<HWND>>,
     thumbnail: RefCell<Option<Thumbnail>>,
     leave_timer: Timer,
+    /// Sürüklenirken farenin kartın sol üst köşesine uzaklığı, fiziksel piksel.
+    grab: Cell<Option<(i32, i32)>>,
+    corner: Cell<(i32, i32)>,
 }
 
 impl PreviewBox {
@@ -49,7 +56,18 @@ impl PreviewBox {
                 }
             });
         });
-        Ok(Self { ui, hwnd, source: Cell::default(), thumbnail: RefCell::default(), leave_timer: Timer::default() })
+        ui.on_dragged(|| _ = with_app(|app| app.preview.follow()));
+        ui.on_dropped(|share| crate::on_app(move |app| app.preview.drop_window(app, share)));
+        ui.on_closed_quietly(|| crate::on_app(|app| app.preview.close()));
+        Ok(Self {
+            ui,
+            hwnd,
+            source: Cell::default(),
+            thumbnail: RefCell::default(),
+            leave_timer: Timer::default(),
+            grab: Cell::default(),
+            corner: Cell::default(),
+        })
     }
 
     pub fn is_open(&self) -> bool {
@@ -59,7 +77,8 @@ impl PreviewBox {
     /// Pencerenin görüntüsü alınamıyorsa yanlış döner ve kart açılmaz.
     pub fn show(&self, app: &App, source: HWND, center: f32) -> bool {
         self.leave_timer.stop();
-        if self.source.get() == Some(source) {
+        // Sürüklenen kart barın üstünden geçerken başka pencereye dönmesin.
+        if self.source.get() == Some(source) || self.grab.get().is_some() {
             return true;
         }
         let scale = app.scale();
@@ -80,7 +99,9 @@ impl PreviewBox {
 
         self.ui.window().set_size(slint::LogicalSize::new(width, height));
         let left = app.keep_inside(center - width / 2.0, width, GAP);
-        let place = || popup::place(self.hwnd, app.bar.rect().left + (left * scale) as i32, app.beside_bar(height, GAP));
+        let (x, y) = (app.here().rect().left + (left * scale) as i32, app.beside_bar(height, GAP));
+        self.corner.set((x, y));
+        let place = || popup::place(self.hwnd, x, y);
         place();
         popup::show_quietly(self.hwnd);
         if let Err(e) = self.ui.show() {
@@ -93,7 +114,7 @@ impl PreviewBox {
 
     /// Fare simgeden ayrıldı; karta geçmediyse birazdan kapanır.
     pub fn leave(&self) {
-        if self.is_open() {
+        if self.is_open() && self.grab.get().is_none() {
             self.leave_timer.start(TimerMode::SingleShot, LINGER, || {
                 // Barın "fare ayrıldı" haberi, kartın "fare geldi" haberinden sonra gelebilir.
                 with_app(|app| if !app.preview.ui.get_has_hover() { app.preview.close() });
@@ -103,9 +124,41 @@ impl PreviewBox {
 
     pub fn close(&self) {
         self.leave_timer.stop();
+        self.grab.take();
+        self.ui.set_dragging(false);
         if self.source.take().is_some() {
             self.thumbnail.take();
             let _ = self.ui.hide();
+        }
+    }
+
+    /// Kart farenin altında onunla gezer.
+    fn follow(&self) {
+        let mut at = POINT::default();
+        if unsafe { GetCursorPos(&mut at) }.is_err() {
+            return;
+        }
+        let (left, top) = self.corner.get();
+        let (x, y) = self.grab.get().unwrap_or((at.x - left, at.y - top));
+        self.grab.set(Some((x, y)));
+        self.corner.set((at.x - x, at.y - y));
+        popup::place(self.hwnd, at.x - x, at.y - y);
+    }
+
+    /// Pencere bırakılan yere gider. `share`: kart eninin neresinden tutuldu.
+    /// Barın üstüne bırakmak vazgeçmektir.
+    fn drop_window(&self, app: &App, share: f32) {
+        let source = self.source.get();
+        self.close();
+        let (Some(source), mut at) = (source, POINT::default()) else { return };
+        if unsafe { GetCursorPos(&mut at) }.is_err() || app.bar.rect().contains(at.x, at.y) || app.twins.covers(at.x, at.y) {
+            return;
+        }
+        let screen = monitors::at(at);
+        let grip = (GRIP * screen.scale()) as i32;
+        if scenes::carry(source, &screen, |size| landing((at.x, at.y), size, share, grip, screen.work)) {
+            app.make_way();
+            popup::focus(source);
         }
     }
 
@@ -119,6 +172,14 @@ impl PreviewBox {
     }
 }
 
+/// `size` boyundaki pencerenin sol üst köşesi: fare başlığını tutuyormuş gibi,
+/// ama sığıyorsa bütünüyle ekranın boş yerinde.
+fn landing((x, y): (i32, i32), (width, height): (i32, i32), share: f32, grip: i32, work: Rect) -> (i32, i32) {
+    let inside = |at: i32, size: i32, from: i32, to: i32| at.min(to - size).max(from);
+    let left = x - (width as f32 * share.clamp(0.0, 1.0)) as i32;
+    (inside(left, width, work.left, work.right), inside(y - grip, height, work.top, work.bottom))
+}
+
 /// Görüntünün oranına uyan kartın eni ve boyu.
 fn board(width: f32, height: f32) -> (f32, f32) {
     (PICTURE * limit(width, height).max(1.1) + 2.0 * SIDE, PICTURE + HEADER + SIDE)
@@ -127,6 +188,16 @@ fn board(width: f32, height: f32) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_window_lands_under_the_pointer_but_stays_on_the_screen() {
+        let work = Rect { left: 0, top: 0, right: 1920, bottom: 1040 };
+        assert_eq!(landing((900, 300), (800, 600), 0.5, 16, work), (500, 284));
+        assert_eq!(landing((5, 5), (800, 600), 0.5, 16, work), (0, 0));
+        assert_eq!(landing((1900, 1030), (800, 600), 0.1, 16, work), (1120, 440));
+        // Sığmayan pencerenin başlığı görünür kalır.
+        assert_eq!(landing((900, 300), (2500, 1200), 0.5, 16, work), (0, 0));
+    }
 
     #[test]
     fn the_card_follows_the_window_shape() {

@@ -2,6 +2,7 @@
 
 use windows::Win32::Foundation::HWND;
 
+use crate::lang::tr;
 use crate::menu::{self, Item, header, item, separator};
 use crate::{App, catalog, gauges};
 
@@ -45,7 +46,7 @@ fn put(program: String, folder: String) {
 }
 
 pub fn tell_full(app: &App) {
-    app.notice.show(app, crate::notice::News { glyph: "\u{E8B7}", name: "Klasör dolu".into(), detail: format!("En çok {} uygulama sığar", crate::apps::FOLDER_ROOM), ..Default::default() });
+    app.notice.show(app, crate::notice::News { glyph: "\u{E8B7}", name: tr("Klasör dolu").into(), detail: trf!("En çok {} uygulama sığar", crate::apps::FOLDER_ROOM), ..Default::default() });
 }
 
 /// Klasörün kutusu, simgesinin hizasında.
@@ -78,7 +79,7 @@ fn contents(app: &App, folder: &str) -> Option<(String, Vec<Item>)> {
         .collect();
     if items.len() < crate::apps::FOLDER_ROOM {
         let folder = folder.to_owned();
-        items.push(item("\u{E710}", "Ekle", move |app| app.search.pick_for(app, &folder)));
+        items.push(item("\u{E710}", tr("Ekle"), move |app| app.search.pick_for(app, &folder)));
     }
     Some((name, items))
 }
@@ -88,8 +89,8 @@ fn inside_items(app: &App, program: &str, window: Option<HWND>) -> Vec<Item> {
     let mut items = menu::program_items(app, program, window);
     items.push(separator());
     let (p, q) = (program.to_owned(), program.to_owned());
-    items.push(item("\u{E718}", "Klasörden bara taşı", move |app| app.apps.take_out(&p, true)));
-    items.push(item("\u{E711}", "Klasörden sil", move |app| app.apps.take_out(&q, false)));
+    items.push(item("\u{E718}", tr("Klasörden bara taşı"), move |app| app.apps.take_out(&p, true)));
+    items.push(item("\u{E711}", tr("Klasörden sil"), move |app| app.apps.take_out(&q, false)));
     items
 }
 
@@ -98,27 +99,27 @@ pub fn items(app: &App, folder: &str, name: &str) -> Vec<Item> {
     let [open_it, add, gone] = [folder.to_owned(), folder.to_owned(), folder.to_owned()];
     let mut items = vec![
         header(Default::default(), "\u{E8B7}", name),
-        item("\u{E838}", "Aç ve adını değiştir", move |app| {
+        item("\u{E838}", tr("Aç ve adını değiştir"), move |app| {
             open(app, &open_it);
             app.menu.edit_name();
         }),
     ];
     if app.apps.folder_apps(folder).is_some_and(|(_, apps)| apps.len() < crate::apps::FOLDER_ROOM) {
-        items.push(item("\u{E710}", "Uygulama ekle", move |app| app.search.pick_for(app, &add)));
+        items.push(item("\u{E710}", tr("Uygulama ekle"), move |app| app.search.pick_for(app, &add)));
     }
-    items.push(item("\u{E8F4}", "Klasörü dağıt", move |app| app.apps.dissolve(&gone)));
+    items.push(item("\u{E8F4}", tr("Klasörü dağıt"), move |app| app.apps.dissolve(&gone)));
     items
 }
 
 /// "Klasöre koy" sayfası.
 pub fn choices(app: &App, program: &str) -> Vec<Item> {
-    let mut items = vec![header(Default::default(), "\u{E8B7}", "Hangi klasöre?")];
+    let mut items = vec![header(Default::default(), "\u{E8B7}", tr("Hangi klasöre?"))];
     for (folder, name) in app.apps.folders() {
         let program = program.to_owned();
         items.push(item("\u{E8B7}", name, move |_| put(program.clone(), folder.clone())));
     }
     let program = program.to_owned();
-    items.push(item("\u{E8F4}", "Yeni klasör", move |_| {
+    items.push(item("\u{E8F4}", tr("Yeni klasör"), move |_| {
         named(program.clone(), |app, program, name| {
             let folder = app.apps.new_folder(vec![(program, name)]);
             open(app, &folder);

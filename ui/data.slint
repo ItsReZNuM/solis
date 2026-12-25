@@ -1,6 +1,8 @@
 // Rust tarafından doldurulan canlı veriler. Her pencerenin kendi kopyası var.
 
 export struct AppItem {
+    // Ekran okuyucu için.
+    name: string,
     icon: image,
     // Fare üstündeyken büyüyen halleri alt alta: 23'ten 30'a kadar.
     grown: image,
@@ -136,6 +138,8 @@ export global Data {
 
     // Sıra, widget listesindeki sıradır.
     in property <[Tile]> tiles;
+    // Widget'ların adları, ekran okuyucu için.
+    in property <[string]> widget-names;
     callback tile-clicked(int);
     // Orta tuş: kartı açmadan widget'ın asıl işi.
     callback tile-pressed(int);

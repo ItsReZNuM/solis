@@ -2,6 +2,7 @@
 //! Kimlik Bilgisi Yöneticisi'ne yazılır: Windows onları hesabın parolasıyla
 //! şifreler, silmek de oradan veya karttan yapılır.
 
+use crate::lang::tr;
 use windows::Win32::Security::Credentials::*;
 use windows::core::{HSTRING, PWSTR, Result};
 
@@ -15,7 +16,7 @@ fn target(name: &str) -> HSTRING {
 
 pub fn save(name: &str, secret: &str) -> std::result::Result<(), String> {
     if secret.len() > LIMIT {
-        return Err("Yazı çok uzun".into());
+        return Err(tr("Yazı çok uzun").into());
     }
     let (target, mut bytes) = (target(name), secret.as_bytes().to_vec());
     let credential = CREDENTIALW {

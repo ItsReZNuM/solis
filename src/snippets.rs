@@ -5,8 +5,10 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use slint::{Timer, TimerMode};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_CONTROL, VK_V};
 
+use crate::lang::tr;
 use crate::cards::{line, tell, words};
 use crate::store::{Store, drop_row};
 use crate::widgets::Kind;
@@ -35,9 +37,23 @@ fn describe(text: &str) -> (String, String) {
     let title = lines.next().unwrap_or_default().chars().take(80).collect();
     let more = match lines.count() {
         0 => String::new(),
-        more => format!("{} satır", more + 1),
+        more => trf!("{} satır", more + 1),
     };
     (title, more)
+}
+
+/// Panodakini, klavye `target` penceresine dönünce oraya yapıştırır.
+pub fn paste_into(timer: &Timer, target: HWND, kind: Kind) {
+    timer.start(TimerMode::SingleShot, PASTE_DELAY, move || {
+        with_app(|app| {
+            // Kullanıcı o arada başka pencereye geçtiyse oraya yapıştırılmaz.
+            let ready = apps::foreground() == target && app.apps.title_of(target).is_some();
+            if ready {
+                keys::shortcut(&[VK_CONTROL, VK_V]);
+            }
+            app.tiles.done(kind, if ready { tr("Yapıştırıldı") } else { tr("Kopyalandı") });
+        });
+    });
 }
 
 impl Snippets {
@@ -63,9 +79,9 @@ impl Snippets {
     /// Bu dosya şifrelenmez; panoda kalmış bir parola fark edilmeden kaydedilmesin.
     pub fn add_copied(&self, app: &App) {
         match clipboard::text(LONGEST + 1).filter(|t| !t.trim().is_empty()) {
-            None => tell(app, "Eklenemedi", "Panoda alınabilecek bir yazı yok".into()),
-            Some(text) if clipboard::looks_secret(&text) => tell(app, "Eklenmedi", "Parola olabilir. Değilse karttaki kutuya yapıştır.".into()),
-            Some(text) if text.encode_utf16().count() > LONGEST => tell(app, "Eklenemedi", "Panodaki yazı çok uzun".into()),
+            None => tell(app, tr("Eklenemedi"), tr("Panoda alınabilecek bir yazı yok").into()),
+            Some(text) if clipboard::looks_secret(&text) => tell(app, tr("Eklenmedi"), tr("Parola olabilir. Değilse karttaki kutuya yapıştır.").into()),
+            Some(text) if text.encode_utf16().count() > LONGEST => tell(app, tr("Eklenemedi"), tr("Panodaki yazı çok uzun").into()),
             Some(text) => self.add(&text),
         }
     }
@@ -77,23 +93,12 @@ impl Snippets {
     /// Metin panoda da kalır; yapıştırılacak yer yoksa kullanıcı kendisi yapıştırır.
     pub fn paste(&self, app: &App, row: usize) {
         let Some(text) = self.store.get().texts.get(row).cloned() else { return };
-        // Parolaya benzeyen, Win+V geçmişine ve buluta gitmez.
-        let copied = if clipboard::looks_secret(&text) { clipboard::set_secret(&text) } else { clipboard::set(&text) };
-        if let Err(e) = copied {
-            return tell(app, "Metin kopyalanamadı", e.message());
+        if let Err(e) = clipboard::set_as_is(&text) {
+            return tell(app, tr("Metin kopyalanamadı"), e.message());
         }
         let target = app.island.typing_into();
         app.island.close();
-        self.timer.start(TimerMode::SingleShot, PASTE_DELAY, move || {
-            with_app(|app| {
-                // Kullanıcı o arada başka pencereye geçtiyse oraya yapıştırılmaz.
-                let ready = apps::foreground() == target && app.apps.title_of(target).is_some();
-                if ready {
-                    keys::shortcut(&[VK_CONTROL, VK_V]);
-                }
-                app.tiles.done(Kind::Snippets, if ready { "Yapıştırıldı" } else { "Kopyalandı" });
-            });
-        });
+        paste_into(&self.timer, target, Kind::Snippets);
     }
 
     pub fn card(&self) -> (CardState, Vec<Line>) {
@@ -108,9 +113,9 @@ impl Snippets {
             })
             .collect();
         let state = CardState {
-            ask: "Yeni metin, Enter'a bas".into(),
-            note: "Sık yazdıklarını ekle: adres, imza, hazır cevap. Tıklayınca yazdığın yere yapışır.".into(),
-            actions: words(&["Panodakini ekle"]),
+            ask: tr("Yeni metin, Enter'a bas").into(),
+            note: tr("Sık yazdıklarını ekle: adres, imza, hazır cevap. Tıklayınca yazdığın yere yapışır.").into(),
+            actions: words(&[tr("Panodakini ekle")]),
             value: -1.0,
             ..Default::default()
         };

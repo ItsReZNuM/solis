@@ -272,7 +272,7 @@ fn group(icons: &[Image], side: u32) -> Pixels {
 }
 
 fn scale() -> f32 {
-    crate::appbar::primary_monitor().map_or(1.0, |(_, dpi)| dpi as f32 / 96.0)
+    crate::monitors::primary().map_or(1.0, |m| m.scale())
 }
 
 fn shrink(from: &Pixels, size: u32) -> Pixels {

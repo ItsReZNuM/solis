@@ -88,9 +88,12 @@ fn enable() -> io::Result<()> {
 
 /// Çalışan programın dosyası üstüne yazılamaz ama adı değiştirilebilir. Yenisi
 /// önce yanına kopyalanır; yarıda kalan bir kopya eskisini bozmaz.
-fn put_in_place(from: &Path, to: &Path) -> io::Result<()> {
+pub fn put_in_place(from: &Path, to: &Path) -> io::Result<()> {
     let fresh = to.with_extension("yeni");
-    fs::copy(from, &fresh)?;
+    if let Err(e) = fs::copy(from, &fresh) {
+        let _ = fs::remove_file(&fresh);
+        return Err(e);
+    }
     // Önceki değişimde kenara alınan hâlâ çalışıyorsa silinemez, başka ad gerekir.
     let old = (0..9).map(|n| to.with_extension(if n == 0 { "eski".into() } else { format!("eski{n}") })).find(|old| {
         let _ = fs::remove_file(old);

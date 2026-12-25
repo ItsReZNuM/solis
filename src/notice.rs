@@ -63,7 +63,7 @@ impl NoticeBox {
 
     pub fn show(&self, app: &App, news: News) {
         // Film izlerken veya oyundayken araya girmesin.
-        if app.bar.is_fullscreen() {
+        if app.here().is_fullscreen() {
             return;
         }
         // Çalan alarmın "Kapat" düğmesi başka bir haberin altında kaybolmasın.
@@ -79,11 +79,11 @@ impl NoticeBox {
         self.ui.set_share(news.share.unwrap_or(-1.0));
         self.ui.set_action(news.action.map_or("", |(name, _)| name).into());
         self.action.set(news.action.map(|(_, action)| action));
-        self.ui.set_at_top(app.bar.config().edge == Edge::Top);
+        self.ui.set_at_top(app.here().config().edge == Edge::Top);
 
         let center = app.board.center_of(Kind::Island).unwrap_or(app.bar_width() / 2.0);
         let left = app.keep_inside(center - WIDTH / 2.0, WIDTH, GAP);
-        popup::place(self.hwnd, app.bar.rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
+        popup::place(self.hwnd, app.here().rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
         popup::show_quietly(self.hwnd);
         if let Err(e) = self.ui.show() {
             return crate::log(&format!("haber gösterilemedi: {e}"));

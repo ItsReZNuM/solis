@@ -84,7 +84,7 @@ export component Lens inherits Window {
         Icon { x: 18px; width: 16px; text: root.picking ? "\u{EF3C}" : "\u{E8D2}"; font-size: 16px; color: Theme.accent; }
         hint := Text {
             x: 44px;
-            text: root.picking ? "Rengi kopyalamak için tıkla. Esc vazgeçer." : "Yazının üstünü sürükleyerek seç. Esc vazgeçer.";
+            text: root.picking ? @tr("Rengi kopyalamak için tıkla. Esc vazgeçer.") : @tr("Yazının üstünü sürükleyerek seç. Esc vazgeçer.");
             color: Theme.text;
             font-size: 13px;
         }

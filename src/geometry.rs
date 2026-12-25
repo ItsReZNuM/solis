@@ -10,6 +10,12 @@ pub struct Rect {
     pub bottom: i32,
 }
 
+impl Rect {
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        (self.left..self.right).contains(&x) && (self.top..self.bottom).contains(&y)
+    }
+}
+
 /// %100 ölçekteki yüksekliği ekranın ölçeğine çevirir.
 pub fn scale(height: u32, dpi: u32) -> i32 {
     ((height * dpi + 48) / 96) as i32

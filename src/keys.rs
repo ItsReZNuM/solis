@@ -25,6 +25,7 @@ static MASKED: AtomicBool = AtomicBool::new(true);
 
 static START: AtomicBool = AtomicBool::new(false);
 static SWITCH: AtomicBool = AtomicBool::new(false);
+static CLIPS: AtomicBool = AtomicBool::new(false);
 /// Kancaya bekleyen istek: 1 pencere geçişini başlat, 2 bitir.
 static HOLD: AtomicU8 = AtomicU8::new(0);
 /// Fareyle açılan pencere geçişi klavyeyi kullanıyor.
@@ -50,6 +51,16 @@ pub enum Action {
     Erase,
     /// Win ve bir rakam: bardaki sıradaki uygulama.
     App(usize),
+    /// Win+V.
+    Clips,
+}
+
+/// Devralınan tuşlar.
+#[derive(Clone, Copy)]
+struct Taken {
+    start: bool,
+    switch: bool,
+    clips: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +69,8 @@ enum Verdict {
     Swallow,
     /// Tuşu geçir; işlendikten sonra arkasından boş bir tuş gönder.
     Mask,
+    /// Tuşu yut, yerine boş bir tuş gönder.
+    SwallowMask,
     /// Tuşu yut, önüne boş bir tuş koyup yeniden gönder.
     Replay,
 }
@@ -80,7 +93,7 @@ struct Press {
 struct State {
     /// Win basılı ve ondan beri başka tuşa basılmadı.
     win_alone: bool,
-    /// Win ile kullanıldığı için bırakılması da yutulacak rakam.
+    /// Win ile kullanıldığı için bırakılması da yutulacak rakam ya da V.
     digit: Option<VIRTUAL_KEY>,
     switching: bool,
     /// Pencere geçişi Alt'sız açıldı, tuş bırakılınca kapanmaz.
@@ -88,7 +101,7 @@ struct State {
 }
 
 impl State {
-    fn handle(&mut self, press: Press, start: bool, switch: bool) -> (Verdict, Option<Action>) {
+    fn handle(&mut self, press: Press, Taken { start, switch, clips }: Taken) -> (Verdict, Option<Action>) {
         let Press { key, down, alt, shift, others, win, .. } = press;
         if self.switching {
             return self.switch_key(press);
@@ -99,10 +112,19 @@ impl State {
                 self.digit = None;
             }
             return (Verdict::Swallow, None);
-        } else if start && win && down && !(alt || shift || others) && (VK_1.0..=VK_9.0).contains(&key.0) {
+        }
+        let action = match key {
+            _ if !(win && down) || alt || shift || others => None,
+            VK_V if clips => Some(Action::Clips),
+            _ if start && (VK_1.0..=VK_9.0).contains(&key.0) => Some(Action::App((key.0 - VK_1.0) as usize)),
+            _ => None,
+        };
+        if action.is_some() {
+            // Windows yutulan tuşu görmez; Win tek başına basılmış sayılıp Başlat açılmasın.
+            let verdict = if start { Verdict::Swallow } else { Verdict::SwallowMask };
             self.win_alone = false;
             self.digit = Some(key);
-            return (Verdict::Swallow, Some(Action::App((key.0 - VK_1.0) as usize)));
+            return (verdict, action);
         }
         if switch && key == VK_TAB && down && alt && !others {
             self.switching = true;
@@ -192,7 +214,8 @@ thread_local! {
 }
 
 /// Hangi tuşların devralınacağını ayarlar.
-pub fn configure(start: bool, switch: bool) {
+pub fn configure(start: bool, switch: bool, clips: bool) {
+    CLIPS.store(clips, Ordering::Relaxed);
     START.store(start, Ordering::Relaxed);
     SWITCH.store(switch, Ordering::Relaxed);
     sync();
@@ -200,7 +223,7 @@ pub fn configure(start: bool, switch: bool) {
 
 /// Kanca yalnızca gerekirken durur; her tuş ondan geçer.
 fn sync() {
-    let wanted = [&START, &SWITCH, &HELD].iter().any(|flag| flag.load(Ordering::Relaxed));
+    let wanted = [&START, &SWITCH, &HELD, &CLIPS].iter().any(|flag| flag.load(Ordering::Relaxed));
     let running = THREAD.load(Ordering::Relaxed);
     if wanted && running == 0 {
         let (send, receive) = std::sync::mpsc::channel();
@@ -300,8 +323,8 @@ unsafe extern "system" fn hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRE
     }
     // Windows'un Başlat'ı veya araması açıksa Win onu kapatmalı.
     let start = START.load(Ordering::Relaxed) && !(press.down && start_is_open());
-    let switch = SWITCH.load(Ordering::Relaxed);
-    let (verdict, action) = STATE.with(|state| state.borrow_mut().handle(press, start, switch));
+    let taken = Taken { start, switch: SWITCH.load(Ordering::Relaxed), clips: CLIPS.load(Ordering::Relaxed) };
+    let (verdict, action) = STATE.with(|state| state.borrow_mut().handle(press, taken));
     // Çok hızlı dokunuşta boş tuş henüz gitmemiş olabilir.
     let late = action == Some(Action::Start) && !MASKED.swap(true, Ordering::Relaxed);
     let verdict = if late { Verdict::Replay } else { verdict };
@@ -315,10 +338,10 @@ unsafe extern "system" fn hook(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRE
     }
     match verdict {
         Verdict::Pass => next(),
-        Verdict::Mask => {
+        Verdict::Mask | Verdict::SwallowMask => {
             MASKED.store(false, Ordering::Relaxed);
             later(WM_MASK, 0, 0);
-            next()
+            if verdict == Verdict::Mask { next() } else { LRESULT(1) }
         }
         Verdict::Swallow | Verdict::Replay => LRESULT(1),
     }
@@ -359,6 +382,7 @@ mod tests {
     use super::*;
 
     const E: VIRTUAL_KEY = VK_E;
+    const ALL: Taken = Taken { start: true, switch: true, clips: true };
 
     fn press(key: VIRTUAL_KEY, down: bool) -> Press {
         Press { key, down, alt: false, shift: false, scan: 0, others: false, win: false }
@@ -374,7 +398,7 @@ mod tests {
 
     fn run(presses: &[Press]) -> Vec<(Verdict, Option<Action>)> {
         let mut state = State::default();
-        presses.iter().map(|p| state.handle(*p, true, true)).collect()
+        presses.iter().map(|p| state.handle(*p, ALL)).collect()
     }
 
     #[test]
@@ -393,17 +417,17 @@ mod tests {
     #[test]
     fn win_works_again_after_the_lock_screen_ate_the_release() {
         let mut state = State::default();
-        state.handle(press(VK_LWIN, true), true, true);
-        state.handle(press(VK_L, true), true, true);
-        state.handle(press(VK_LWIN, true), true, true);
-        assert_eq!(state.handle(press(VK_LWIN, false), true, true).1, Some(Action::Start));
+        state.handle(press(VK_LWIN, true), ALL);
+        state.handle(press(VK_L, true), ALL);
+        state.handle(press(VK_LWIN, true), ALL);
+        assert_eq!(state.handle(press(VK_LWIN, false), ALL).1, Some(Action::Start));
     }
 
     #[test]
     fn win_with_ctrl_held_is_a_shortcut() {
         let mut state = State::default();
-        state.handle(Press { others: true, ..press(VK_LWIN, true) }, true, true);
-        assert_eq!(state.handle(press(VK_LWIN, false), true, true), (Verdict::Pass, None));
+        state.handle(Press { others: true, ..press(VK_LWIN, true) }, ALL);
+        assert_eq!(state.handle(press(VK_LWIN, false), ALL), (Verdict::Pass, None));
     }
 
     #[test]
@@ -439,7 +463,7 @@ mod tests {
     fn nothing_is_taken_when_turned_off() {
         let mut state = State::default();
         for p in [press(VK_LWIN, true), press(VK_LWIN, false), alt(VK_TAB, true)] {
-            assert_eq!(state.handle(p, false, false), (Verdict::Pass, None));
+            assert_eq!(state.handle(p, Taken { start: false, switch: false, clips: false }), (Verdict::Pass, None));
         }
     }
 
@@ -460,18 +484,34 @@ mod tests {
     #[test]
     fn letters_search_while_alt_is_held() {
         let mut state = State::default();
-        state.handle(alt(VK_TAB, true), true, true);
-        assert_eq!(state.handle(alt(VK_C, true), true, true), (Verdict::Swallow, Some(Action::Type(VK_C.0, 0))));
-        assert_eq!(state.handle(alt(VK_BACK, true), true, true).1, Some(Action::Erase));
-        assert_eq!(state.handle(press(VK_MENU, false), true, true).1, Some(Action::Done));
-        assert_eq!(state.handle(press(VK_C, true), true, true), (Verdict::Pass, None));
+        state.handle(alt(VK_TAB, true), ALL);
+        assert_eq!(state.handle(alt(VK_C, true), ALL), (Verdict::Swallow, Some(Action::Type(VK_C.0, 0))));
+        assert_eq!(state.handle(alt(VK_BACK, true), ALL).1, Some(Action::Erase));
+        assert_eq!(state.handle(press(VK_MENU, false), ALL).1, Some(Action::Done));
+        assert_eq!(state.handle(press(VK_C, true), ALL), (Verdict::Pass, None));
     }
 
     #[test]
     fn a_sticky_switch_waits_for_enter() {
         let mut state = State { switching: true, sticky: true, ..Default::default() };
-        assert_eq!(state.handle(press(VK_MENU, false), true, true), (Verdict::Pass, None));
-        assert_eq!(state.handle(press(VK_RETURN, true), true, true).1, Some(Action::Done));
-        assert_eq!(state.handle(press(VK_C, true), true, true), (Verdict::Pass, None));
+        assert_eq!(state.handle(press(VK_MENU, false), ALL), (Verdict::Pass, None));
+        assert_eq!(state.handle(press(VK_RETURN, true), ALL).1, Some(Action::Done));
+        assert_eq!(state.handle(press(VK_C, true), ALL), (Verdict::Pass, None));
+    }
+
+    #[test]
+    fn win_v_opens_the_clipboard_history_once() {
+        let mut state = State::default();
+        state.handle(press(VK_LWIN, true), ALL);
+        assert_eq!(state.handle(with_win(VK_V, true), ALL), (Verdict::Swallow, Some(Action::Clips)));
+        assert_eq!(state.handle(with_win(VK_V, true), ALL), (Verdict::Swallow, None));
+        assert_eq!(state.handle(with_win(VK_V, false), ALL), (Verdict::Swallow, None));
+        assert_eq!(state.handle(press(VK_LWIN, false), ALL), (Verdict::Pass, None));
+        assert_eq!(state.handle(press(VK_V, true), ALL), (Verdict::Pass, None));
+        // Başlat Windows'taysa, Win bırakılınca açılmasın diye araya boş tuş girer.
+        let only = Taken { start: false, switch: false, clips: true };
+        assert_eq!(state.handle(with_win(VK_V, true), only), (Verdict::SwallowMask, Some(Action::Clips)));
+        state.handle(with_win(VK_V, false), only);
+        assert_eq!(state.handle(with_win(VK_1, true), only), (Verdict::Pass, None));
     }
 }

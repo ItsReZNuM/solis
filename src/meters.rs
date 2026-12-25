@@ -111,7 +111,7 @@ pub fn size(bytes: f64) -> String {
     if unit == 0 || value >= 9.95 {
         format!("{value:.0} {name}")
     } else {
-        format!("{value:.1} {name}").replace('.', ",")
+        crate::lang::decimal(format!("{value:.1} {name}"))
     }
 }
 

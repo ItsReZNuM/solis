@@ -54,6 +54,9 @@ export component Switcher inherits Window {
         }
 
         for item[i] in root.items: Rectangle {
+            accessible-role: button;
+            accessible-label: item.title;
+            accessible-action-default => { root.chosen(i); }
             property <bool> current: i == root.selected;
             property <bool> numbered: i < 9 && root.query == "";
             x: item.x;

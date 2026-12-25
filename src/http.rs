@@ -4,6 +4,7 @@
 //! WinRT'nin HttpClient'ı bazı sunucularda geçerli sertifikayı 0x80072F8F ile
 //! reddediyor, WinHTTP aynı sunucuyla sorunsuz.
 
+use crate::lang::tr;
 use std::ffi::c_void;
 use std::thread;
 use std::time::Duration;
@@ -41,7 +42,7 @@ pub fn get(host: &str, path: &str) -> std::result::Result<String, String> {
 fn try_get(host: &str, path: &str) -> std::result::Result<String, String> {
     let (status, body) = Call { host, path, ..Default::default() }.send()?;
     if status != 200 {
-        return Err(format!("{host} {status} döndürdü"));
+        return Err(trf!("{} {} döndürdü", host, status));
     }
     Ok(body)
 }
@@ -64,8 +65,12 @@ pub struct Call<'a> {
 impl Call<'_> {
     /// Durum kodu ve cevap. Bekletir, ayrı iş parçacığından çağrılmalı.
     pub fn send(&self) -> std::result::Result<(u32, String), String> {
-        let (status, body) = request(self).map_err(|e| format!("{} ({:#x})", e.message(), e.code().0))?;
+        let (status, body) = self.bytes()?;
         Ok((status, String::from_utf8_lossy(&body).into_owned()))
+    }
+
+    pub fn bytes(&self) -> std::result::Result<(u32, Vec<u8>), String> {
+        request(self).map_err(|e| format!("{} ({:#x})", e.message(), e.code().0))
     }
 }
 
@@ -128,7 +133,7 @@ fn request(call: &Call) -> Result<(u32, Vec<u8>)> {
             body.extend_from_slice(&chunk[..read as usize]);
             // Yarım cevap tammış gibi gösterilmesin.
             if body.len() > limit {
-                return Err(Error::new(E_FAIL, "Cevap çok büyük"));
+                return Err(Error::new(E_FAIL, tr("Cevap çok büyük")));
             }
         }
         Ok((status, body))

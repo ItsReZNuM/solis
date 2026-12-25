@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::lang::tr;
 use crate::{config, moment};
 
 /// Claude Code'un durum satırı olarak çalıştırdığı komutun bayrağı.
@@ -67,7 +68,7 @@ fn limit(name: String, window: &Value, percent: &str, now: i64) -> Option<Limit>
 }
 
 fn claude(limits: &Value, now: i64) -> Vec<Limit> {
-    [("five_hour", "Claude, 5 saat"), ("seven_day", "Claude, hafta")].iter().filter_map(|(key, name)| limit((*name).into(), &limits[*key], "used_percentage", now)).collect()
+    [("five_hour", tr("Claude, 5 saat")), ("seven_day", tr("Claude, hafta"))].iter().filter_map(|(key, name)| limit((*name).into(), &limits[*key], "used_percentage", now)).collect()
 }
 
 fn codex(line: &str, now: i64) -> Option<Vec<Limit>> {
@@ -81,9 +82,9 @@ fn codex(line: &str, now: i64) -> Option<Vec<Limit>> {
         .filter_map(|key| {
             let window = &limits[*key];
             let name = match window["window_minutes"].as_i64()? {
-                m if m < 1440 => format!("ChatGPT, {} saat", (m as f64 / 60.0).round()),
-                10_080 => "ChatGPT, hafta".into(),
-                m => format!("ChatGPT, {} gün", (m as f64 / 1440.0).round()),
+                m if m < 1440 => trf!("ChatGPT, {} saat", (m as f64 / 60.0).round()),
+                10_080 => tr("ChatGPT, hafta").into(),
+                m => trf!("ChatGPT, {} gün", (m as f64 / 1440.0).round()),
             };
             limit(name, window, "used_percent", now)
         })
@@ -147,9 +148,9 @@ pub fn claude_link() -> Option<bool> {
 
 /// Claude Code'un ayarına durum satırını ekler. Kullanıcının düğmeye basması gerekir.
 pub fn link_claude() -> Result<(), String> {
-    let path = settings().ok_or("Kullanıcı klasörü bulunamadı")?;
+    let path = settings().ok_or(tr("Kullanıcı klasörü bulunamadı"))?;
     let old = if path.exists() { fs::read_to_string(&path).map_err(|e| e.to_string())? } else { "{}\n".into() };
-    let new = with_line(&old, &command().ok_or("Programın yeri bulunamadı")?)?;
+    let new = with_line(&old, &command().ok_or(tr("Programın yeri bulunamadı"))?)?;
     // Dosya Claude Code'un; değiştirmeden önceki hali yanında durur.
     if path.exists() {
         fs::copy(&path, path.with_extension("json.solis-yedek")).map_err(|e| e.to_string())?;
@@ -158,9 +159,9 @@ pub fn link_claude() -> Result<(), String> {
 }
 
 pub fn unlink_claude() -> Result<(), String> {
-    let path = settings().ok_or("Kullanıcı klasörü bulunamadı")?;
+    let path = settings().ok_or(tr("Kullanıcı klasörü bulunamadı"))?;
     let old = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let new = without_line(&old).ok_or("Ayar elle değiştirilmiş, dosyadan silmen gerekiyor")?;
+    let new = without_line(&old).ok_or(tr("Ayar elle değiştirilmiş, dosyadan silmen gerekiyor"))?;
     config::write(&path, &new).map_err(|e| e.to_string())?;
     // İkisi de bizim; dosya eski halindeyken gerekmezler.
     for file in file().into_iter().chain([path.with_extension("json.solis-yedek")]) {
@@ -171,10 +172,10 @@ pub fn unlink_claude() -> Result<(), String> {
 
 /// Dosyanın geri kalanı harfi harfine korunur.
 fn with_line(old: &str, command: &str) -> Result<String, String> {
-    let value: Value = serde_json::from_str(old.trim_start_matches('\u{feff}')).map_err(|_| "Claude Code'un ayar dosyası okunamadı")?;
-    let map = value.as_object().ok_or("Claude Code'un ayar dosyası okunamadı")?;
+    let value: Value = serde_json::from_str(old.trim_start_matches('\u{feff}')).map_err(|_| tr("Claude Code'un ayar dosyası okunamadı"))?;
+    let map = value.as_object().ok_or(tr("Claude Code'un ayar dosyası okunamadı"))?;
     if map.contains_key("statusLine") {
-        return Err("Claude Code'da zaten başka bir durum satırın var, ona dokunmadım".into());
+        return Err(tr("Claude Code'da zaten başka bir durum satırın var, ona dokunmadım").into());
     }
     let at = old.find('{').unwrap_or(0) + 1;
     let line = format!("\n  \"statusLine\": {}{}", json!({"type": "command", "command": command}), if map.is_empty() { "\n" } else { "," });

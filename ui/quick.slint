@@ -36,6 +36,12 @@ export struct MixerRow {
 
 component Switch inherits Rectangle {
     in property <QuickTile> tile;
+    accessible-role: button;
+    accessible-label: root.tile.name;
+    accessible-description: root.tile.detail;
+    accessible-checkable: true;
+    accessible-checked: root.tile.on;
+    accessible-action-default => { root.clicked(); }
     in property <bool> editing;
     callback clicked();
     callback expanded();
@@ -95,6 +101,7 @@ component Level inherits HorizontalLayout {
     in property <float> value;
     in property <bool> muted;
     in property <bool> can-mute: true;
+    in property <string> label;
     callback mute();
     callback moved <=> slider.moved;
     height: 34px;
@@ -104,6 +111,7 @@ component Level inherits HorizontalLayout {
         IconButton {
             size: 32px;
             glyph: root.glyph;
+            label: root.can-mute ? @tr("Sesi kapat veya aç") : root.label;
             tint: root.muted ? Theme.muted : Theme.accent;
             clicked => { if (root.can-mute) { root.mute(); } }
         }
@@ -111,11 +119,11 @@ component Level inherits HorizontalLayout {
     VerticalLayout {
         horizontal-stretch: 1;
         alignment: center;
-        slider := Slider { value: root.value; muted: root.muted; accent: Theme.accent; }
+        slider := Slider { label: root.label; value: root.value; muted: root.muted; accent: Theme.accent; }
     }
     Text {
         width: 34px;
-        text: root.muted ? "Kapalı" : round(root.value * 100);
+        text: root.muted ? @tr("Kapalı") : round(root.value * 100);
         color: Theme.muted;
         font-size: root.muted ? 10px : 12px;
         horizontal-alignment: right;
@@ -143,9 +151,9 @@ component Voice inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 Text { horizontal-stretch: 1; min-width: 0px; text: root.app.name; color: Theme.text; font-size: 12px; font-weight: 500; overflow: elide; }
-                Text { text: root.app.muted ? "Kapalı" : round(root.app.volume * 100); color: Theme.muted; font-size: 11px; horizontal-alignment: right; }
+                Text { text: root.app.muted ? @tr("Kapalı") : round(root.app.volume * 100); color: Theme.muted; font-size: 11px; horizontal-alignment: right; }
             }
-            slider := Slider { wheel: false; accent: Theme.accent; value: root.app.volume; muted: root.app.muted; }
+            slider := Slider { label: root.app.name; wheel: false; accent: Theme.accent; value: root.app.volume; muted: root.app.muted; }
         }
         VerticalLayout {
             alignment: center;
@@ -251,7 +259,7 @@ export component Quick inherits Window {
         clip: true;
         Glass { }
         Rectangle { background: Theme.wash; }
-        animate y { duration: 200ms; easing: Motion.ease; }
+        animate y { duration: root.open ? 340ms : 200ms; easing: Motion.soft; }
         animate opacity { duration: 120ms; }
 
         if root.page == "": VerticalLayout {
@@ -280,6 +288,7 @@ export component Quick inherits Window {
                 spacing: 6px;
                 if root.volume-present: Level {
                     glyph: Data.volume-glyph;
+                    label: @tr("Ses");
                     value: root.volume;
                     muted: root.volume-muted;
                     mute => { root.mute-volume(); }
@@ -288,6 +297,7 @@ export component Quick inherits Window {
                 if root.microphone-present: Level {
                     glyph: root.microphone-muted ? "\u{F781}" : "\u{E720}";
                     value: root.microphone;
+                    label: @tr("Mikrofon");
                     muted: root.microphone-muted;
                     mute => { root.mute-microphone(); }
                     moved(to) => { root.set-microphone(to); }
@@ -296,6 +306,7 @@ export component Quick inherits Window {
                     glyph: "\u{E706}";
                     can-mute: false;
                     value: root.brightness;
+                    label: @tr("Parlaklık");
                     moved(to) => { root.set-brightness(to); }
                 }
             }
@@ -305,8 +316,8 @@ export component Quick inherits Window {
                 spacing: 4px;
                 Text {
                     horizontal-stretch: 1;
-                    text: root.editing ? "Göstermek istediklerini seç"
-                        : Data.battery-present ? "Pil %" + Data.battery-percent + (Data.battery-charging ? ", şarj oluyor" : "") : Data.long-date;
+                    text: root.editing ? @tr("Göstermek istediklerini seç")
+                        : Data.battery-present ? (Data.battery-charging ? @tr("Pil %{}, şarj oluyor", Data.battery-percent) : @tr("Pil %{}", Data.battery-percent)) : Data.long-date;
                     color: Theme.muted;
                     font-size: 12px;
                     vertical-alignment: center;
@@ -314,7 +325,7 @@ export component Quick inherits Window {
                 }
                 if root.editing: VerticalLayout {
                     alignment: center;
-                    Chip { text: "Bitti"; filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.edit-toggled(); } }
+                    Chip { text: @tr("Bitti"); filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.edit-toggled(); } }
                 }
                 if !root.editing: IconButton { size: 34px; glyph: "\u{E72E}"; clicked => { root.lock(); } }
                 if !root.editing: IconButton { size: 34px; glyph: "\u{E70F}"; clicked => { root.edit-toggled(); } }
@@ -341,6 +352,11 @@ export component Quick inherits Window {
                     if root.page-has-switch: VerticalLayout {
                         alignment: center;
                         Toggle {
+                            accessible-role: switch;
+                            accessible-label: root.page;
+                            accessible-checkable: true;
+                            accessible-checked: root.page-on;
+                            accessible-action-default => { root.page-switched(); }
                             on: root.page-on;
                             accent: Theme.accent;
                             on-accent: Theme.on-accent;
@@ -368,6 +384,11 @@ export component Quick inherits Window {
                             vertical-alignment: center;
                         }
                         for row[i] in root.rows: Rectangle {
+                            accessible-role: button;
+                            accessible-label: row.title;
+                            accessible-description: row.detail;
+                            accessible-enabled: row.clickable;
+                            accessible-action-default => { if (row.clickable) { line.clicked(); } }
                             border-radius: 12px;
                             background: row.on ? Theme.accent.with-alpha(18%) : line.has-hover && row.clickable ? Theme.pill : transparent;
                             VerticalLayout {
@@ -400,14 +421,14 @@ export component Quick inherits Window {
                                     secret := Field {
                                         horizontal-stretch: 1;
                                         accent: Theme.accent;
-                                        placeholder: "Ağ parolası";
+                                        placeholder: @tr("Ağ parolası");
                                         input-type: InputType.password;
                                         accepted(text) => { root.password-given(i, text); }
                                         escaped => { root.back(); }
                                     }
                                     VerticalLayout {
                                         alignment: center;
-                                        Chip { text: "Bağlan"; filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.password-given(i, secret.text); } }
+                                        Chip { text: @tr("Bağlan"); filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.password-given(i, secret.text); } }
                                     }
                                 }
                             }
@@ -415,11 +436,11 @@ export component Quick inherits Window {
                         mixer-top := Rectangle {
                             height: root.page-mixes ? 40px : 0px;
                             visible: root.page-mixes;
-                            Text { x: 12px; y: 16px; text: "Uygulamalar"; color: Theme.muted; font-size: 12px; font-weight: 600; }
+                            Text { x: 12px; y: 16px; text: @tr("Uygulamalar"); color: Theme.muted; font-size: 12px; font-weight: 600; }
                         }
                         if root.page-mixes && root.mixer.length == 0: Rectangle {
                             height: 32px;
-                            Text { x: 12px; text: "Şu an ses çıkaran uygulama yok."; color: Theme.muted; font-size: 12px; }
+                            Text { x: 12px; text: @tr("Şu an ses çıkaran uygulama yok."); color: Theme.muted; font-size: 12px; }
                         }
                         for voice[i] in root.page-mixes ? root.mixer : []: Voice {
                             app: voice;
@@ -436,7 +457,7 @@ export component Quick inherits Window {
                 x: (parent.width - self.width) / 2;
                 y: parent.height - self.height - 14px;
                 width: self.min-width;
-                text: "Uygulama sesleri";
+                text: @tr("Uygulama sesleri");
                 filled: true;
                 accent: Theme.accent;
                 on-accent: Theme.on-accent;

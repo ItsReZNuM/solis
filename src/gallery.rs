@@ -283,7 +283,7 @@ fn state(card: Card) -> CardState {
         Card::Whatsapp | Card::X | Card::Google | Card::Instagram | Card::Tiktok => {
             let page = crate::shortcuts::page(card).unwrap();
             state = CardState { value: -1.0, mode: 2, ask: page.ask.into(), ..Default::default() };
-            state.lines = rows(page.rows.iter().map(|r| line(r.0, r.1, "", "", -1.0)).collect());
+            state.lines = rows(page.rows.iter().map(|r| line(r.0, tr(r.1), "", "", -1.0)).collect());
         }
         Card::Gmail | Card::Events | Card::Stripe | Card::Shopify | Card::Youtube | Card::Cursor => {
             let big = if matches!(card, Card::Stripe | Card::Shopify) { "₺4.280,00" } else { "" };
@@ -406,6 +406,8 @@ fn panel_data(p: PanelData<'_>) {
 #[ignore = "resim dosyaları yazar"]
 fn gallery() {
     slint::platform::set_platform(Box::new(Paper)).unwrap();
+    let _first = Bar::new().unwrap();
+    lang::start(if std::env::var_os("SOLIS_ENGLISH").is_some() { config::Language::English } else { config::Language::Turkish });
 
     let mut boards: Vec<(String, Vec<(Kind, f32)>)> =
         Kind::ALL.chunks(16).enumerate().map(|(page, kinds)| (format!("bar{page}"), kinds.iter().map(|k| (*k, 0.0)).collect())).collect();
@@ -715,6 +717,35 @@ fn gallery() {
     preview.set_picture(icon(90, 160, 240));
     preview.set_name("Uzunca bir pencere başlığı burada".into());
     shoot("preview", 260, 198, || preview.show().unwrap());
+
+    let clips = Clips::new().unwrap();
+    tint(Theme::get(&clips));
+    let mut y = 0.0;
+    let row = |(glyph, text, detail, height): (&str, &str, &str, f32)| {
+        let picture = if height > 80.0 { icon(90, 160, 240) } else { Image::default() };
+        y += height + 6.0;
+        ClipRow { y: y - height - 6.0, height, picture, glyph: glyph.into(), text: text.into(), detail: detail.into() }
+    };
+    clips.set_rows(list(
+        [
+            ("\u{E8C8}", "Toplantı yarın 14.00'te, sunumu unutma", "38 karakter", 58.0),
+            ("\u{E8B9}", "Resim", "1920 × 1080", 128.0),
+            ("\u{E8A5}", "rapor.pdf", "Dosya", 58.0),
+            ("\u{E8C8}", "https://www.example.com/uzunca/bir/adres/burada", "Bağlantı", 58.0),
+        ]
+        .into_iter()
+        .map(row)
+        .collect(),
+    ));
+    clips.set_full(320.0);
+    clips.set_open(true);
+    shoot("kopya", 420, 580, || clips.show().unwrap());
+
+    let capture = Capture::new().unwrap();
+    tint(Theme::get(&capture));
+    capture.set_picture(icon(90, 160, 240));
+    capture.set_open(true);
+    shoot("goruntu", 300, 230, || capture.show().unwrap());
 
     let lens = Lens::new().unwrap();
     tint(Theme::get(&lens));

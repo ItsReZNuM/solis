@@ -102,9 +102,9 @@ component Horizon inherits Rectangle {
         height: 100%;
         alignment: center;
         spacing: 2px;
-        Text { text: root.editing ? "Paneli düzenle" : Data.greeting; color: Theme.text; font-family: Theme.display; font-size: 25px; font-weight: 700; letter-spacing: -0.5px; overflow: elide; }
+        Text { text: root.editing ? @tr("Paneli düzenle") : Data.greeting; color: Theme.text; font-family: Theme.display; font-size: 25px; font-weight: 700; letter-spacing: -0.5px; overflow: elide; }
         Text {
-            text: root.editing ? "Kartları sürükle, alttan yenisini seç." : root.path-shown ? Data.long-date : Data.time + "  " + Data.long-date;
+            text: root.editing ? @tr("Kartları sürükle, alttan yenisini seç.") : root.path-shown ? Data.long-date : Data.time + "  " + Data.long-date;
             color: Theme.text;
             font-size: 13px;
             font-weight: 500;
@@ -152,7 +152,7 @@ component Horizon inherits Rectangle {
         y: 14px;
         width: self.preferred-width;
         height: self.preferred-height;
-        Chip { text: "Bitti"; filled: true; clicked => { root.editing = false; } }
+        Chip { text: @tr("Bitti"); filled: true; clicked => { root.editing = false; } }
     }
 }
 
@@ -215,7 +215,9 @@ export component Panel inherits Window {
         clip: true;
         Glass { }
         opacity: root.open ? 1 : 0;
-        animate width, height { duration: 260ms; easing: Motion.ease; }
+        // Eni boyundan önce açılır; yüzey esneyerek oturur. Kapanırken taşmaz.
+        animate width { duration: root.open ? 340ms : 260ms; easing: Motion.soft; }
+        animate height { duration: root.open ? 430ms : 260ms; easing: Motion.soft; }
         animate opacity { duration: 140ms; }
 
         if root.alone: Rectangle {
@@ -263,7 +265,7 @@ export component Panel inherits Window {
                     content-width: self.width;
                     content-height: max(self.height, root.grid-height);
                     if root.shown-count == 0: Text {
-                        text: "Panel boş. Kalemle düzenleyip kart ekleyebilirsin.";
+                        text: @tr("Panel boş. Kalemle düzenleyip kart ekleyebilirsin.");
                         color: Theme.muted;
                         font-size: 12px;
                     }
@@ -281,11 +283,14 @@ export component Panel inherits Window {
                         background: Theme.surface(card.hue);
                         border-width: root.editing ? 1.5px : 0px;
                         border-color: Theme.tint(card.hue).with-alpha(grip.pressed ? 100% : 45%);
-                        animate x, y { duration: grip.pressed ? 0ms : 220ms; easing: Motion.ease; }
+                        animate x, y { duration: grip.pressed ? 0ms : 340ms; easing: Motion.soft; }
 
+                        // Panel açılırken içerik arkadan, sırayla yerine oturur.
+                        property <length> lift: root.open ? 0px : root.at-top ? -26px : 26px;
+                        animate lift { duration: 460ms; delay: root.open ? 30ms * (card.column + card.row) : 0ms; easing: Motion.soft; }
                         if card.shown: CardBody {
                             x: 16px;
-                            y: 12px;
+                            y: 12px + parent.lift;
                             width: parent.width - 32px;
                             height: parent.height - 26px;
                             opacity: root.editing ? 0.45 : 1;

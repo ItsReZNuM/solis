@@ -93,7 +93,7 @@ impl Facts {
     }
 
     fn sampling(app: &App) -> bool {
-        let live = app.bar.config().live_gauges || app.bar.has_pointer() || app.facts.beat.get() < FIRST;
+        let live = app.bar.config().live_gauges || app.here().has_pointer() || app.facts.beat.get() < FIRST;
         !app.bar.is_asleep()
             && (Self::wanted(app, &[], &[Card::System, Card::Processes, Card::Network]) || live && Self::wanted(app, METERS, &[]))
     }
@@ -106,7 +106,7 @@ impl Facts {
     }
 
     pub fn pointer_moved(&self, app: &App) {
-        if app.bar.has_pointer() && !self.timer.running() {
+        if app.here().has_pointer() && !self.timer.running() {
             self.beat.set(0);
         }
         self.update_timer(app);

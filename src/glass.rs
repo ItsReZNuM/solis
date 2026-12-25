@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::IsWindowVisible;
 
 use crate::Theme;
 use crate::geometry::Rect;
-use crate::lens;
+use crate::{lens, monitors};
 
 /// Yumuşatma yarı boyda yapılır: sonuç aynı görünür, iş dörtte bire iner.
 const CELL: usize = 2;
@@ -97,7 +97,7 @@ pub fn placed(hwnd: HWND, x: i32, y: i32) {
         let panes = s.panes.borrow();
         let Some(pane) = panes.iter().find(|p| p.hwnd == hwnd) else { return };
         pane.corner.set((x, y));
-        let screen = lens::monitor_at(POINT { x, y });
+        let screen = monitors::at(POINT { x, y }).area;
         // Başka bir penceremiz açıkken yeniden bakılırsa onun da resmi çıkardı.
         let usable = s.taken.borrow().as_ref().is_some_and(|t| t.soft.area == screen && t.at.elapsed() < FRESH);
         let others = panes.iter().any(|p| visible(p.hwnd));
@@ -159,7 +159,7 @@ fn visible(hwnd: HWND) -> bool {
 impl State {
     fn dress(&self, pane: &Pane) {
         let (x, y) = pane.corner.get();
-        let screen = lens::monitor_at(POINT { x, y });
+        let screen = monitors::at(POINT { x, y }).area;
         let taken = self.taken.borrow();
         // Pencere açıkken cam temaya geçildiyse ekrana bakmak pencerenin kendisini
         // de çekerdi; o zaman zemini daha dolu ve bulanıksız olur.

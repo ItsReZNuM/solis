@@ -7,10 +7,11 @@ use std::time::SystemTime;
 
 use serde_json::Value;
 
+use crate::lang::tr;
 use crate::http::encode;
 use crate::widgets::Card;
 
-/// Simge, yazı, adres.
+/// Simge, yazı (gösterilirken çevrilir), adres.
 type Row = (&'static str, &'static str, &'static str);
 
 pub struct Page {
@@ -41,7 +42,7 @@ pub fn page(card: Card) -> Option<Page> {
         ),
         Card::Whatsapp => (
             &[("\u{E8BD}", "WhatsApp Web", "https://web.whatsapp.com/"), ("\u{E737}", "WhatsApp uygulaması", "whatsapp://")],
-            "Numara yaz: 90 5xx xxx xx xx",
+            tr("Numara yaz: 90 5xx xxx xx xx"),
         ),
         Card::X => (
             &[
@@ -49,7 +50,7 @@ pub fn page(card: Card) -> Option<Page> {
                 ("\u{E8BD}", "Mesajlar", "https://x.com/messages"),
                 ("\u{E734}", "Yer işaretleri", "https://x.com/i/bookmarks"),
             ],
-            "Ne düşünüyorsun?",
+            tr("Ne düşünüyorsun?"),
         ),
         Card::Google => (
             &[
@@ -58,7 +59,7 @@ pub fn page(card: Card) -> Option<Page> {
                 ("\u{E80A}", "Yeni tablo", "https://sheets.new"),
                 ("\u{E714}", "Toplantı başlat", "https://meet.google.com/new"),
             ],
-            "Google'da ara",
+            tr("Google'da ara"),
         ),
         _ => return None,
     };

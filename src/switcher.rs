@@ -11,9 +11,10 @@ use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Dwm::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::lang::tr;
 use crate::keys::Action;
 use crate::matching::{fold, score};
-use crate::{App, SwitchItem, Switcher, appbar, apps, popup, with_app};
+use crate::{App, SwitchItem, Switcher, apps, popup, with_app};
 
 /// Hızlı Alt+Tab'da ekran hiç görünmeden önceki pencereye geçilir.
 const SHOW_DELAY: Duration = Duration::from_millis(35);
@@ -258,7 +259,7 @@ impl WindowSwitcher {
     }
 
     fn show(&self, app: &App) {
-        let Some((screen, _)) = appbar::primary_monitor() else { return };
+        let Some(screen) = app.here().monitor().map(|m| m.area) else { return };
         let scale = app.scale();
         let targets = self.targets.borrow().clone();
         let previews: Vec<Option<Thumbnail>> = targets
@@ -311,8 +312,8 @@ impl WindowSwitcher {
         self.ui.set_query(query.as_str().into());
         self.ui.set_hint(
             match targets.first() {
-                None => "Böyle bir pencere veya uygulama yok",
-                Some(Target::Program { .. }) => "Açık değil, bırakınca açılır",
+                None => tr("Böyle bir pencere veya uygulama yok"),
+                Some(Target::Program { .. }) => tr("Açık değil, bırakınca açılır"),
                 Some(Target::Window(_)) => "",
             }
             .into(),

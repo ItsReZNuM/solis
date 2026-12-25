@@ -16,6 +16,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, PCWSTR};
 
+use crate::lang::tr;
 use crate::catalog::{self, Pixels, Program, SETTINGS};
 use crate::config::Edge;
 use crate::matching::{fold, score};
@@ -78,8 +79,8 @@ fn level(text: &str) -> Option<Order> {
     let (word, value) = text.trim().rsplit_once(' ')?;
     let value: f32 = value.trim_matches('%').parse().ok().filter(|v| (0.0..=100.0).contains(v))?;
     match fold(word).as_str() {
-        "ses" | "volume" => Some(Order::Volume(value / 100.0)),
-        "parlaklik" | "isik" => Some(Order::Brightness(value / 100.0)),
+        "ses" | "volume" | "sound" => Some(Order::Volume(value / 100.0)),
+        "parlaklik" | "isik" | "brightness" => Some(Order::Brightness(value / 100.0)),
         _ => None,
     }
 }
@@ -87,10 +88,10 @@ fn level(text: &str) -> Option<Order> {
 /// "100 dolar", "25,5 euro", "500 tl dolar". İkinci para yazılmazsa lira.
 fn money(text: &str) -> Option<(f64, &'static str, &'static str)> {
     let folded = fold(text);
-    let mut words = folded.split_whitespace().filter(|w| !["kac", "ka", "to", "eder"].contains(w));
+    let mut words = folded.split_whitespace().filter(|w| !["kac", "ka", "to", "in", "eder"].contains(w));
     let amount = crate::finance::amount(words.next()?).filter(|a| *a > 0.0)?;
     let currency = |word: &str| match word {
-        "dolar" | "usd" | "$" => Some("USD"),
+        "dolar" | "dollar" | "dollars" | "usd" | "$" => Some("USD"),
         "euro" | "eur" | "avro" => Some("EUR"),
         "sterlin" | "gbp" | "pound" => Some("GBP"),
         "tl" | "lira" | "try" => Some("TRY"),
@@ -347,9 +348,9 @@ impl SearchBox {
     fn open(&self, app: &App) {
         self.hide_timer.stop();
         app.close_popups();
-        let rect = app.bar.rect();
+        let rect = app.here().rect();
         let left = (rect.left + rect.right - (WIDTH * app.scale()) as i32) / 2;
-        self.ui.set_at_top(app.bar.config().edge == Edge::Top);
+        self.ui.set_at_top(app.here().config().edge == Edge::Top);
         self.folder.take();
         self.ui.set_picking("".into());
         popup::place(self.hwnd, left, app.beside_bar(HEIGHT, GAP));
@@ -463,7 +464,7 @@ impl SearchBox {
         if let Some(value) = calculator::evaluate(text) {
             entries.push(Entry {
                 title: value.clone(),
-                detail: format!("{text} sonucu. Enter kopyalar."),
+                detail: trf!("{} sonucu. Enter kopyalar.", text),
                 glyph: "\u{E8EF}",
                 icon: None,
                 letter: String::new(),
@@ -472,8 +473,8 @@ impl SearchBox {
         }
         if let Some(length) = calculator::duration(text) {
             entries.push(Entry {
-                title: format!("Zamanlayıcı: {}", crate::countdown::format(length)),
-                detail: "Enter başlatır".into(),
+                title: trf!("Zamanlayıcı: {}", crate::countdown::format(length)),
+                detail: tr("Enter başlatır").into(),
                 glyph: "\u{E916}",
                 icon: None,
                 letter: String::new(),
@@ -483,11 +484,11 @@ impl SearchBox {
 
         if let Some(order) = level(text) {
             let (name, glyph, to) = match order {
-                Order::Volume(to) => ("Ses", "\u{E995}", to),
-                Order::Brightness(to) => ("Parlaklık", "\u{E706}", to),
+                Order::Volume(to) => (tr("Ses"), "\u{E995}", to),
+                Order::Brightness(to) => (tr("Parlaklık"), "\u{E706}", to),
                 _ => unreachable!("yalnızca bu ikisi döner"),
             };
-            entries.push(Entry { title: format!("{name}: %{:.0}", to * 100.0), detail: "Enter uygular".into(), glyph, icon: None, letter: String::new(), target: Target::Do(order) });
+            entries.push(Entry { title: format!("{name}: {}", trf!("%{}", format_args!("{:.0}", to * 100.0))), detail: tr("Enter uygular").into(), glyph, icon: None, letter: String::new(), target: Target::Do(order) });
         }
         if let Some((amount, from, to)) = money(text) {
             let result = with_app(|app| crate::cards::convert(app, amount, from, to)).flatten();
@@ -496,7 +497,7 @@ impl SearchBox {
                     let value = crate::finance::number(value, 2);
                     Entry {
                         title: format!("{value} {to}"),
-                        detail: format!("{} {from}. Enter kopyalar.", crate::finance::number(amount, 2)),
+                        detail: trf!("{} {}. Enter kopyalar.", crate::finance::number(amount, 2), from),
                         glyph: "\u{E8AB}",
                         icon: None,
                         letter: String::new(),
@@ -504,8 +505,8 @@ impl SearchBox {
                     }
                 }
                 None => Entry {
-                    title: "Kurlar alınıyor…".into(),
-                    detail: "Birazdan burada görünür".into(),
+                    title: tr("Kurlar alınıyor…").into(),
+                    detail: tr("Birazdan burada görünür").into(),
                     glyph: "\u{E8AB}",
                     icon: None,
                     letter: String::new(),
@@ -516,9 +517,9 @@ impl SearchBox {
 
         let mut ranked: Vec<(u32, Entry)> = Vec::new();
         for (order, name, words, glyph) in ORDERS {
-            let by_word = || score(&query, &fold(words)).filter(|p| *p >= 450);
-            if let Some(points) = score(&query, &fold(name)).max(by_word()).filter(|_| query.chars().count() >= 3) {
-                ranked.push((points, Entry { title: name.into(), detail: "Komut".into(), glyph, icon: None, letter: String::new(), target: Target::Do(order) }));
+            let by_word = || score(&query, &fold(tr(words))).filter(|p| *p >= 450);
+            if let Some(points) = score(&query, &fold(tr(name))).max(by_word()).filter(|_| query.chars().count() >= 3) {
+                ranked.push((points, Entry { title: tr(name).into(), detail: tr("Komut").into(), glyph, icon: None, letter: String::new(), target: Target::Do(order) }));
             }
         }
         for (name, program) in self.programs.borrow().iter() {
@@ -527,9 +528,9 @@ impl SearchBox {
             }
         }
         for setting in SETTINGS {
-            let by_word = || score(&query, &fold(setting.words)).filter(|p| *p >= 450).map(|p| p / 2);
+            let by_word = || score(&query, &fold(tr(setting.words))).filter(|p| *p >= 450).map(|p| p / 2);
             // Aynı puanda uygulama önce gelsin.
-            if let Some(points) = score(&query, &fold(setting.name)).or_else(by_word) {
+            if let Some(points) = score(&query, &fold(tr(setting.name))).or_else(by_word) {
                 ranked.push((points.saturating_sub(60), setting_entry(setting)));
             }
         }
@@ -692,7 +693,7 @@ impl SearchBox {
 fn program_entry(program: &Program) -> Entry {
     Entry {
         title: program.name.clone(),
-        detail: "Uygulama".into(),
+        detail: tr("Uygulama").into(),
         glyph: "\u{E737}",
         icon: Some(format!("shell:AppsFolder\\{}", program.id)),
         letter: String::new(),
@@ -719,8 +720,8 @@ fn first_letters<'a>(names: impl Iterator<Item = &'a str>) -> Vec<(usize, String
 
 fn setting_entry(setting: &catalog::Setting) -> Entry {
     Entry {
-        title: setting.name.into(),
-        detail: "Windows ayarı".into(),
+        title: tr(setting.name).into(),
+        detail: tr("Windows ayarı").into(),
         glyph: "\u{E713}",
         icon: None,
         letter: String::new(),
@@ -733,16 +734,16 @@ fn always(text: &str) -> [Entry; ALWAYS] {
     let query: String = crate::http::encode(text);
     [
         Entry {
-            title: format!("Web'de ara: {text}"),
-            detail: "Varsayılan tarayıcıda açılır".into(),
+            title: trf!("Web'de ara: {}", text),
+            detail: tr("Varsayılan tarayıcıda açılır").into(),
             glyph: "\u{E774}",
             icon: None,
             letter: String::new(),
             target: Target::Open(format!("https://www.google.com/search?q={query}")),
         },
         Entry {
-            title: format!("Yapılacaklara ekle: {text}"),
-            detail: "Adanın panelindeki listeye".into(),
+            title: trf!("Yapılacaklara ekle: {}", text),
+            detail: tr("Adanın panelindeki listeye").into(),
             glyph: "\u{E73A}",
             icon: None,
             letter: String::new(),

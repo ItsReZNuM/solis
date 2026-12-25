@@ -33,6 +33,11 @@ component Segments inherits Rectangle {
     border-radius: 12px;
     background: Theme.pill;
     for name[i] in root.names: Rectangle {
+        accessible-role: button;
+        accessible-label: name;
+        accessible-checkable: true;
+        accessible-checked: i == root.selected;
+        accessible-action-default => { root.picked(i); }
         x: i * root.cell + 3px;
         y: 3px;
         width: root.cell - 6px;
@@ -76,6 +81,14 @@ export component Studio inherits Window {
     in property <int> least-size;
     in property <int> most-size;
     in property <[SwitchCard]> switches;
+    in property <[string]> languages;
+    in property <int> language;
+    in property <string> version;
+    in property <string> update-note;
+    in property <bool> update-busy;
+    in property <bool> update-ready;
+    callback pick-language(int);
+    callback update();
     in property <bool> can-undo;
     in property <bool> can-redo;
 
@@ -128,7 +141,7 @@ export component Studio inherits Window {
             spacing: 8px;
             Segments {
                 width: 330px;
-                names: ["Widget'lar", "Görünüm", "Davranış"];
+                names: [@tr("Widget'lar"), @tr("Görünüm"), @tr("Davranış")];
                 selected: root.page;
                 picked(i) => { root.page = i; root.hint = ""; root.leave-keyboard(); }
             }
@@ -137,7 +150,7 @@ export component Studio inherits Window {
             IconButton { size: 32px; glyph-size: 14px; glyph: "\u{E7A6}"; enabled: root.can-redo; clicked => { root.redo(); } }
             Rectangle {
                 width: 84px;
-                VerticalLayout { alignment: center; Chip { text: "Bitti"; filled: true; clicked => { root.done(); } } }
+                VerticalLayout { alignment: center; Chip { text: @tr("Bitti"); filled: true; clicked => { root.done(); } } }
             }
         }
 
@@ -151,6 +164,9 @@ export component Studio inherits Window {
                 alignment: start;
                 spacing: 4px;
                 for bead[i] in root.groups: Rectangle {
+                    accessible-role: button;
+                    accessible-label: bead.name;
+                    accessible-action-default => { bead-touch.clicked(); }
                     property <bool> chosen: i == root.group && root.search-text == "";
                     width: self.chosen ? face.preferred-width : 40px;
                     height: 38px;
@@ -178,7 +194,7 @@ export component Studio inherits Window {
             x: parent.width - self.width - 20px;
             y: 66px;
             width: 210px;
-            placeholder: "Widget ara";
+            placeholder: @tr("Widget ara");
             wants-keyboard => { root.wants-keyboard(); }
             edited(text) => { shelf.content-y = 0px; root.filtered(root.group, text); }
             accepted => { root.leave-keyboard(); }
@@ -193,8 +209,11 @@ export component Studio inherits Window {
             interactive: false;
             content-width: self.width;
             content-height: max(self.height, ceil(root.found / 4) * 76px - 8px);
-            if root.found == 0: Text { text: "Bu adda bir widget yok"; color: Theme.muted; font-size: 13px; height: shelf.height; width: 100%; horizontal-alignment: center; }
+            if root.found == 0: Text { text: @tr("Bu adda bir widget yok"); color: Theme.muted; font-size: 13px; height: shelf.height; width: 100%; horizontal-alignment: center; }
             for item[i] in root.items: Rectangle {
+                accessible-role: button;
+                accessible-label: item.name;
+                accessible-description: item.hint;
                 visible: item.place >= 0;
                 x: mod(max(item.place, 0), 4) * 231px;
                 y: floor(max(item.place, 0) / 4) * 76px;
@@ -257,6 +276,11 @@ export component Studio inherits Window {
             width: parent.width - 40px;
             height: 344px;
             for theme[i] in root.themes: Rectangle {
+                accessible-role: button;
+                accessible-label: theme.name;
+                accessible-checkable: true;
+                accessible-checked: i == root.theme;
+                accessible-action-default => { root.pick-theme(i); }
                 x: mod(i, 4) * 150px;
                 y: floor(i / 4) * 69px;
                 width: 142px;
@@ -300,12 +324,17 @@ export component Studio inherits Window {
                 VerticalLayout {
                     spacing: 7px;
                     HorizontalLayout {
-                        Label { text: "Vurgu rengi"; }
+                        Label { text: @tr("Vurgu rengi"); }
                         Label { horizontal-alignment: right; text: root.accent-names[root.accent]; color: Theme.accent; }
                     }
                     Rectangle {
                         height: 26px;
                         for shade[i] in root.accents: Rectangle {
+                            accessible-role: button;
+                            accessible-label: root.accent-names[i];
+                            accessible-checkable: true;
+                            accessible-checked: i == root.accent;
+                            accessible-action-default => { root.pick-accent(i); }
                             x: i * 30.6px;
                             width: 26px;
                             height: 26px;
@@ -324,29 +353,29 @@ export component Studio inherits Window {
                 }
                 VerticalLayout {
                     spacing: 7px;
-                    Label { text: "Köşeler"; }
+                    Label { text: @tr("Köşeler"); }
                     Segments { names: root.shapes; selected: root.shape; picked(i) => { root.pick-shape(i); } }
                 }
                 VerticalLayout {
                     spacing: 7px;
-                    Label { text: "Bar düzeni"; }
+                    Label { text: @tr("Bar düzeni"); }
                     Segments { names: root.surfaces; selected: root.surface; picked(i) => { root.pick-surface(i); } }
                 }
                 VerticalLayout {
                     spacing: 3px;
                     HorizontalLayout {
-                        Label { text: "Doluluk"; }
-                        Label { horizontal-alignment: right; text: "%" + round(root.least-solid + root.solid * (100 - root.least-solid)); }
+                        Label { text: @tr("Doluluk"); }
+                        Label { horizontal-alignment: right; text: @tr("%{}", round(root.least-solid + root.solid * (100 - root.least-solid))); }
                     }
-                    Slider { value: root.solid; moved(to) => { root.solid = to; } released => { root.set-solid(root.solid); } }
+                    Slider { label: @tr("Doluluk"); value: root.solid; moved(to) => { root.solid = to; } released => { root.set-solid(root.solid); } }
                 }
                 VerticalLayout {
                     spacing: 3px;
                     HorizontalLayout {
-                        Label { text: "Yükseklik"; }
-                        Label { horizontal-alignment: right; text: round(root.least-size + root.size * (root.most-size - root.least-size)) + " piksel"; }
+                        Label { text: @tr("Yükseklik"); }
+                        Label { horizontal-alignment: right; text: @tr("{} piksel", round(root.least-size + root.size * (root.most-size - root.least-size))); }
                     }
-                    Slider { value: root.size; moved(to) => { root.size = to; } released => { root.set-size(root.size); } }
+                    Slider { label: @tr("Yükseklik"); value: root.size; moved(to) => { root.size = to; } released => { root.set-size(root.size); } }
                 }
             }
         }
@@ -358,23 +387,74 @@ export component Studio inherits Window {
             width: parent.width - 40px;
             height: 344px;
             for card[i] in root.switches: Rectangle {
+                accessible-role: switch;
+                accessible-label: card.name;
+                accessible-description: card.detail;
+                accessible-checkable: true;
+                accessible-checked: card.on;
+                accessible-action-default => { root.flip(i); }
                 x: mod(i, 2) * 464px;
-                y: floor(i / 2) * 68px;
+                y: floor(i / 2) * 43px;
                 width: 456px;
-                height: 60px;
-                border-radius: 18px;
+                height: 39px;
+                border-radius: 13px;
                 background: switch-touch.has-hover ? Theme.hover : Theme.pill;
-                Badge { x: 12px; size: 36px; glyph: card.glyph; tint: card.on ? Theme.accent : Theme.muted; }
+                Badge { x: 8px; size: 26px; glyph: card.glyph; tint: card.on ? Theme.accent : Theme.muted; }
                 VerticalLayout {
-                    x: 60px;
-                    width: parent.width - 124px;
+                    x: 44px;
+                    width: parent.width - 104px;
                     alignment: center;
-                    spacing: 2px;
-                    Text { text: card.name; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
-                    Text { text: card.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                    Text { text: card.name; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+                    Text { text: card.detail; color: Theme.muted; font-size: 10px; overflow: elide; }
                 }
-                Toggle { x: parent.width - 54px; on: card.on; }
+                Toggle { x: parent.width - 50px; on: card.on; }
                 switch-touch := TouchArea { clicked => { root.flip(i); } }
+            }
+            // Dil, düğmelerin son sırasındaki boş yerde.
+            Rectangle {
+                x: 464px;
+                y: 6 * 43px;
+                width: 456px;
+                height: 39px;
+                border-radius: 13px;
+                background: Theme.pill;
+                Badge { x: 8px; size: 26px; glyph: "\u{E774}"; }
+                Text { x: 44px; text: @tr("Dil"); color: Theme.text; font-size: 12px; font-weight: 600; }
+                Segments {
+                    x: parent.width - self.width - 4px;
+                    width: 270px;
+                    names: root.languages;
+                    selected: root.language;
+                    picked(i) => { root.pick-language(i); }
+                }
+            }
+            Rectangle {
+                y: 7 * 43px;
+                width: 920px;
+                height: 43px;
+                border-radius: 13px;
+                background: Theme.pill;
+                Badge { x: 8px; size: 26px; glyph: "\u{E895}"; tint: root.update-ready ? Theme.accent : Theme.muted; }
+                VerticalLayout {
+                    x: 44px;
+                    width: parent.width - 190px;
+                    alignment: center;
+                    Text { text: "Solis " + root.version; color: Theme.text; font-size: 12px; font-weight: 600; }
+                    Text {
+                        text: root.update-note != "" ? root.update-note : @tr("Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez.");
+                        color: root.update-ready ? Theme.accent : Theme.muted;
+                        font-size: 10px;
+                        overflow: elide;
+                    }
+                }
+                Chip {
+                    x: parent.width - self.width - 7px;
+                    width: 128px;
+                    filled: root.update-ready;
+                    enabled: !root.update-busy;
+                    text: root.update-ready ? @tr("Güncelle") : @tr("Denetle");
+                    clicked => { root.update(); }
+                }
             }
         }
 
@@ -386,8 +466,8 @@ export component Studio inherits Window {
             vertical-alignment: center;
             horizontal-alignment: left;
             text: root.hint != "" ? root.hint
-                : root.page == 0 ? "Bara sürükle veya tıkla. Kaldırmak için bardan dışarı çek."
-                : root.page == 1 ? (root.surfaces[root.surface] == "Klasik" ? "Klasik düzenin widget'ları ayrı saklanır; geri dönünce eskiler olduğu gibi gelir." : "Seçtiğin hemen uygulanır.") : "";
+                : root.page == 0 ? @tr("Bara sürükle veya tıkla. Kaldırmak için bardan dışarı çek.")
+                : root.page == 1 ? (root.surface == 3 ? @tr("Klasik düzenin widget'ları ayrı saklanır; geri dönünce eskiler olduğu gibi gelir.") : @tr("Seçtiğin hemen uygulanır.")) : "";
             color: Theme.muted;
             font-size: 12px;
             overflow: elide;
@@ -399,7 +479,7 @@ export component Studio inherits Window {
             height: 24px;
             border-radius: 12px;
             background: link-touch.has-hover ? Theme.hover : transparent;
-            link := Text { text: root.page == 0 ? "Yeni klasör" : "Ayar dosyasını aç"; color: Theme.accent; font-size: 12px; font-weight: 600; }
+            link := Text { text: root.page == 0 ? @tr("Yeni klasör") : @tr("Ayar dosyasını aç"); color: Theme.accent; font-size: 12px; font-weight: 600; }
             link-touch := TouchArea { clicked => { if (root.page == 0) { root.new-folder(); } else { root.open-file(); } } }
         }
     }

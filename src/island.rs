@@ -14,6 +14,7 @@ use windows::Win32::Media::Audio::{PlaySoundW, SND_ALIAS, SND_ASYNC, SND_LOOP};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 use windows::core::{PCWSTR, w};
 
+use crate::lang::tr;
 use crate::almanac;
 use crate::calendar::{self, Date};
 use crate::config::Edge;
@@ -77,6 +78,42 @@ pub struct Island {
     countdown_timer: Timer,
     media_timer: Timer,
     ring_timer: Timer,
+}
+
+fn call(action: impl FnOnce(&Island, &App)) {
+    with_app(|app| action(&app.island, app));
+}
+
+pub fn connect_media(data: &Data) {
+    data.on_media_toggle(|| call(|i, _| i.media.toggle()));
+    data.on_media_next(|| call(|i, _| i.media.next()));
+    data.on_media_previous(|| call(|i, _| i.media.previous()));
+    data.on_media_seek(|to| {
+        call(|i, _| {
+            let length = i.playing.borrow().as_ref().map(|(p, _)| p.length);
+            i.media.seek(length.unwrap_or_default().mul_f32(to.clamp(0.0, 1.0)));
+        })
+    });
+    data.on_media_volume_set(|to| {
+        with_app(|app| app.mixer.set_music(to));
+    });
+    data.on_media_mute(|| {
+        with_app(|app| app.mixer.toggle_music());
+    });
+    data.on_media_volume_scrolled(|by| {
+        with_app(|app| app.mixer.nudge_music(app, by as f32 * 0.02));
+    });
+    data.on_timer_cancel(|| call(|i, _| i.cancel_timer()));
+}
+
+pub fn connect_hover(data: &Data) {
+    data.on_island_hovered(|on, center, width| {
+        call(|i, app| {
+            i.over_island.set(on);
+            i.anchor.set((center, width));
+            i.hover_changed(app);
+        })
+    });
 }
 
 impl Island {
@@ -146,41 +183,14 @@ impl Island {
         if let Some(bar) = self.bar.upgrade() {
             set(&Data::get(&bar));
         }
+        with_app(|app| app.twins.each(|twin| set(&Data::get(&twin.ui))));
         set(&Data::get(&self.panel));
     }
 
     fn connect(&self, bar: &Bar) {
-        fn call(action: impl FnOnce(&Island, &App)) {
-            with_app(|app| action(&app.island, app));
-        }
-        for data in [Data::get(bar), Data::get(&self.panel)] {
-            data.on_media_toggle(|| call(|i, _| i.media.toggle()));
-            data.on_media_next(|| call(|i, _| i.media.next()));
-            data.on_media_previous(|| call(|i, _| i.media.previous()));
-            data.on_media_seek(|to| {
-                call(|i, _| {
-                    let length = i.playing.borrow().as_ref().map(|(p, _)| p.length);
-                    i.media.seek(length.unwrap_or_default().mul_f32(to.clamp(0.0, 1.0)));
-                })
-            });
-            data.on_media_volume_set(|to| {
-                with_app(|app| app.mixer.set_music(to));
-            });
-            data.on_media_mute(|| {
-                with_app(|app| app.mixer.toggle_music());
-            });
-            data.on_media_volume_scrolled(|by| {
-                with_app(|app| app.mixer.nudge_music(app, by as f32 * 0.02));
-            });
-            data.on_timer_cancel(|| call(|i, _| i.cancel_timer()));
-        }
-        Data::get(bar).on_island_hovered(|on, center, width| {
-            call(|i, app| {
-                i.over_island.set(on);
-                i.anchor.set((center, width));
-                i.hover_changed(app);
-            })
-        });
+        connect_media(&Data::get(bar));
+        connect_media(&Data::get(&self.panel));
+        connect_hover(&Data::get(bar));
 
         self.panel.on_hover_changed(|_| call(|i, app| i.hover_changed(app)));
         self.panel.on_shaped(|x, y, w, h| call(|i, app| i.shape(app, x, y, w, h)));
@@ -306,11 +316,11 @@ impl Island {
         app.close_popups();
         // Açık olan panel az önce kapandıysa gecikmeli gizleme yenisini götürmesin.
         self.hide_timer.stop();
-        let rect = app.bar.rect();
+        let rect = app.here().rect();
         let scale = app.scale();
         let (_, width) = self.anchor.get();
-        if let Some((screen, _)) = crate::appbar::primary_monitor() {
-            let free = match app.bar.config().edge {
+        if let Some(screen) = app.here().monitor().map(|m| m.area) {
+            let free = match app.here().config().edge {
                 Edge::Top => screen.bottom - rect.bottom,
                 Edge::Bottom => rect.top - screen.top,
             };
@@ -320,7 +330,7 @@ impl Island {
                 self.panel.window().set_size(slint::LogicalSize::new(WIDTH, room));
             }
         }
-        self.panel.set_at_top(app.bar.config().edge == Edge::Top);
+        self.panel.set_at_top(app.here().config().edge == Edge::Top);
         self.panel.set_solo(solo.map_or(-1, |card| card as i32));
         self.cards_changed(app);
         self.panel.set_island_width(width);
@@ -460,7 +470,7 @@ impl Island {
 
     fn shape(&self, app: &App, x: f32, y: f32, width: f32, height: f32) {
         let scale = app.scale();
-        let bar = app.bar.rect();
+        let bar = app.here().rect();
         let left = bar.left + (self.left(app) * scale) as i32;
         let top = app.beside_bar(self.room.get(), GAP);
         let [x, y, width, height] = [x, y, width, height].map(|v| (v * scale).round() as i32);
@@ -766,7 +776,7 @@ impl Island {
         match (left.len(), forecast) {
             (0, Some(f)) => format!("{}° {}", f.temperature, f.text),
             (0, None) => String::new(),
-            (n, _) => format!("{n} iş seni bekliyor"),
+            (n, _) => trf!("{} iş seni bekliyor", n),
         }
     }
 
@@ -810,14 +820,14 @@ impl Island {
                 name: h.time.as_str().into(),
                 sky: h.sky as i32,
                 degrees: format!("{}°", h.degrees).into(),
-                rain: if h.rain >= 10 { format!("%{}", h.rain) } else { String::new() }.into(),
+                rain: if h.rain >= 10 { trf!("%{}", h.rain) } else { String::new() }.into(),
             })
             .collect();
         self.each(|data| data.set_hours(ModelRc::new(VecModel::from(hours.clone()))));
         let missing = match (self.place.borrow().is_some(), self.unreachable.get()) {
-            (false, _) => "Şehir seç",
-            (true, false) => "Yükleniyor…",
-            (true, true) => "Ulaşılamadı",
+            (false, _) => tr("Şehir seç"),
+            (true, false) => tr("Yükleniyor…"),
+            (true, true) => tr("Ulaşılamadı"),
         };
         app.tiles.weather_changed(forecast.as_ref(), missing);
         drop(forecast);
@@ -828,7 +838,7 @@ impl Island {
         if name.trim().is_empty() {
             return;
         }
-        PanelData::get(&self.panel).set_weather_status("Aranıyor…".into());
+        PanelData::get(&self.panel).set_weather_status(tr("Aranıyor…").into());
         weather::find_places(
             name,
             Box::new(|result| {
@@ -841,12 +851,12 @@ impl Island {
         let data = PanelData::get(&self.panel);
         let places = match result {
             Ok(places) => {
-                data.set_weather_status(if places.is_empty() { "Bu adla bir yer bulunamadı." } else { "" }.into());
+                data.set_weather_status(if places.is_empty() { tr("Bu adla bir yer bulunamadı.") } else { "" }.into());
                 places
             }
             Err(e) => {
                 crate::log(&format!("şehir aranamadı: {e}"));
-                data.set_weather_status("Hava durumu servisine ulaşılamadı.".into());
+                data.set_weather_status(tr("Hava durumu servisine ulaşılamadı.").into());
                 Vec::new()
             }
         };
@@ -876,7 +886,7 @@ impl Island {
         let Some(place) = place.as_ref() else { return };
         let data = PanelData::get(&self.panel);
         if data.get_weather_temperature().is_empty() {
-            data.set_weather_status("Yükleniyor…".into());
+            data.set_weather_status(tr("Yükleniyor…").into());
         }
         let name = place.name.clone();
         weather::fetch(
@@ -897,7 +907,7 @@ impl Island {
             Ok(forecast) => forecast,
             Err(e) => {
                 crate::log(&format!("hava durumu alınamadı: {e}"));
-                data.set_weather_status("Hava durumu alınamadı.".into());
+                data.set_weather_status(tr("Hava durumu alınamadı.").into());
                 self.unreachable.set(true);
                 with_app(|app| self.show_weather(app));
                 return;
@@ -920,7 +930,7 @@ impl Island {
         data.set_weather_status("".into());
         data.set_weather_sky(forecast.sky as i32);
         data.set_weather_text(forecast.text.into());
-        data.set_weather_feels(format!("Hissedilen {}°", forecast.feels_like).into());
+        data.set_weather_feels(trf!("Hissedilen {}°", forecast.feels_like).into());
         data.set_weather_temperature(format!("{}°", forecast.temperature).into());
         data.set_weather_days(ModelRc::new(VecModel::from(days)));
         self.forecast.replace(Some(forecast));
@@ -937,9 +947,9 @@ fn clock_text(time: Duration) -> String {
 
 pub fn day_name(day: Date, today: Date) -> String {
     match day.to_days() - today.to_days() {
-        -1 => "Dün".into(),
-        0 => "Bugün".into(),
-        1 => "Yarın".into(),
+        -1 => tr("Dün").into(),
+        0 => tr("Bugün").into(),
+        1 => tr("Yarın").into(),
         _ => day.format("d MMMM"),
     }
 }

@@ -1,6 +1,7 @@
 //! Takvim dosyası (iCalendar) okuma: Google Takvim'in gizli adresi bu biçimde
 //! cevap verir. Yinelenen etkinliklerin yaygın biçimleri açılır.
 
+use crate::lang::tr;
 use crate::calendar::Date;
 use crate::moment;
 
@@ -45,7 +46,7 @@ pub fn upcoming(text: &str, from: Date, days: i64) -> Vec<Event> {
         if field(block, "STATUS").is_some_and(|(_, s)| s == "CANCELLED") {
             continue;
         }
-        let title = field(block, "SUMMARY").map_or("(Adsız)".into(), |(_, t)| t.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\\\", "\\"));
+        let title = field(block, "SUMMARY").map_or(tr("(Adsız)").into(), |(_, t)| t.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\\\", "\\"));
         let id = field(block, "UID").map_or("", |f| f.1);
         let mut skipped: Vec<Date> = block.lines().filter(|l| l.starts_with("EXDATE")).filter_map(|l| l.split_once(':')).flat_map(|(_, v)| v.split(',')).filter_map(|v| Some(when(v)?.0)).collect();
         let rule = field(block, "RRULE").map(|(_, r)| rule(r));

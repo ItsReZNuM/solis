@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::lang::tr;
 use crate::marks::*;
 use crate::{CardKind, WidgetStyle};
 
@@ -45,7 +46,7 @@ macro_rules! kinds {
                 match self {
                     $(Kind::$kind => Info {
                         style: WidgetStyle::$style, group: $group, hue: $hue as f32, card: None$(.or(Some(Card::$card)))?,
-                        glyph: $glyph, title: $title, hint: $hint,
+                        glyph: $glyph, title: tr($title), hint: tr($hint),
                     },)*
                 }
             }
@@ -92,7 +93,7 @@ macro_rules! cards {
             pub fn info(self) -> CardInfo {
                 match self {
                     $(Card::$card => CardInfo {
-                        kind: CardKind::$card, glyph: $glyph, hue: $hue as f32, span: $span, title: $title,
+                        kind: CardKind::$card, glyph: $glyph, hue: $hue as f32, span: $span, title: tr($title),
                     },)*
                 }
             }
@@ -261,7 +262,7 @@ cards! {
     World "\u{E774}" 200 1 "Dünya saatleri";
     Calendar "\u{E787}" 335 1 "Takvim";
     Sun "\u{ED39}" 60 1 "Güneş";
-    Moon "\u{E708}" 280 1 "Ay";
+    Moon "\u{E708}" 280 1 "Ay evresi";
     Year "\u{E81C}" 130 1 "Yıl";
     Hourly "\u{E9CA}" 235 2 "Saatlik hava";
     Weather "\u{E753}" 225 1 "Beş günlük hava";

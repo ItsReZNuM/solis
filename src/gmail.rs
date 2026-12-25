@@ -12,6 +12,7 @@ use windows::Storage::Streams::{Buffer, DataReader, DataWriter, InputStreamOptio
 use windows::Win32::Globalization::{MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
 use windows::core::HSTRING;
 
+use crate::lang::tr;
 use crate::http::encode;
 
 const HOST: &str = "imap.gmail.com";
@@ -55,11 +56,11 @@ impl Session {
         let mut all = Vec::new();
         loop {
             if let Some(ok) = finished(&all, &tag) {
-                return if ok { Ok(all) } else { Err(REFUSED.into()) };
+                return if ok { Ok(all) } else { Err(tr(REFUSED).into()) };
             }
             let part = self.read().map_err(|e| e.message())?;
             if part.is_empty() || all.len() > LIMIT {
-                return Err("Gmail bağlantısı kesildi".into());
+                return Err(tr("Gmail bağlantısı kesildi").into());
             }
             all.extend(part);
         }
@@ -91,7 +92,7 @@ pub fn fetch(address: &str, password: &str) -> Result<(usize, Vec<Mail>), String
     let connect = || -> windows::core::Result<()> {
         socket.ConnectWithProtectionLevelAsync(&HostName::CreateHostName(&HSTRING::from(HOST))?, &HSTRING::from("993"), SocketProtectionLevel::Tls12)?.join()
     };
-    connect().map_err(|e| format!("Gmail'e bağlanılamadı: {}", e.message()))?;
+    connect().map_err(|e| trf!("Gmail'e bağlanılamadı: {}", e.message()))?;
     let mut session = Session { socket, count: 0 };
     let result = read(&mut session, address, &password);
     drop(done);
@@ -100,7 +101,7 @@ pub fn fetch(address: &str, password: &str) -> Result<(usize, Vec<Mail>), String
 }
 
 fn read(session: &mut Session, address: &str, password: &str) -> Result<(usize, Vec<Mail>), String> {
-    session.command(&format!("LOGIN {} {}", quoted(address)?, quoted(password)?)).map_err(|e| if e == REFUSED { "Gmail adresi veya uygulama şifresi kabul edilmedi".to_owned() } else { e })?;
+    session.command(&format!("LOGIN {} {}", quoted(address)?, quoted(password)?)).map_err(|e| if e == tr(REFUSED) { tr("Gmail adresi veya uygulama şifresi kabul edilmedi").to_owned() } else { e })?;
     session.command("EXAMINE INBOX")?;
     let found = session.command("UID SEARCH X-GM-RAW \"in:inbox category:primary is:unread\"")?;
     let ids = numbers(&String::from_utf8_lossy(&found));
@@ -118,7 +119,7 @@ fn read(session: &mut Session, address: &str, password: &str) -> Result<(usize, 
 
 fn quoted(text: &str) -> Result<String, String> {
     if text.chars().any(char::is_control) || !text.is_ascii() {
-        return Err("Adreste veya şifrede kullanılamayan bir harf var".into());
+        return Err(tr("Adreste veya şifrede kullanılamayan bir harf var").into());
     }
     Ok(format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\"")))
 }
@@ -158,7 +159,7 @@ fn mail(head: &str) -> Mail {
     let id = id.trim_matches(['<', '>']);
     Mail {
         from: if name.is_empty() { from.trim_matches(['<', '>']).into() } else { name.into() },
-        subject: if subject.is_empty() { "(Konu yok)".into() } else { subject },
+        subject: if subject.is_empty() { tr("(Konu yok)").into() } else { subject },
         link: if id.is_empty() { "https://mail.google.com/mail/".into() } else { format!("https://mail.google.com/mail/#search/rfc822msgid%3A{}", encode(id)) },
     }
 }

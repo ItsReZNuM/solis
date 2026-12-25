@@ -1,6 +1,7 @@
 //! Son açılan dosyalar ve son indirilenler. Yavaş olabilir, arayüz iş
 //! parçacığında çağrılmaz.
 
+use crate::lang::tr;
 use std::fs;
 use std::path::PathBuf;
 use std::time::SystemTime;
@@ -68,10 +69,10 @@ fn shortcut_name(name: &str) -> Option<String> {
 pub fn ago(at: SystemTime) -> String {
     let minutes = at.elapsed().map_or(0, |d| d.as_secs() / 60);
     match minutes {
-        0 => "Az önce".into(),
-        1..60 => format!("{minutes} dk önce"),
-        60..1440 => format!("{} sa önce", minutes / 60),
-        _ => format!("{} gün önce", minutes / 1440),
+        0 => tr("Az önce").into(),
+        1..60 => trf!("{} dk önce", minutes),
+        60..1440 => trf!("{} sa önce", minutes / 60),
+        _ => trf!("{} gün önce", minutes / 1440),
     }
 }
 

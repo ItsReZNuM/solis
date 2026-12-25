@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::core::HSTRING;
 
+use crate::lang::tr;
 use crate::calendar::Date;
 use crate::cards::clock;
 use crate::finance::number;
@@ -138,7 +139,7 @@ impl Service {
 
     /// Bekletir, COM'u kurulu ayrı iş parçacığından çağrılmalı.
     pub fn fetch(self) -> Result<Report, String> {
-        let saved = vault::load(self.key()).ok_or("Bağlı değil")?;
+        let saved = vault::load(self.key()).ok_or(tr("Bağlı değil"))?;
         let answers: Vec<&str> = saved.split('\n').map(str::trim).collect();
         let answer = |i: usize| answers.get(i).copied().unwrap_or_default();
         match self {
@@ -156,12 +157,12 @@ impl Service {
 fn read(call: Call) -> Result<Value, String> {
     let (status, text) = call.send()?;
     match status {
-        200 => serde_json::from_str(&text).map_err(|_| "Anlaşılmayan bir cevap geldi".into()),
-        403 if text.contains("rate limit") => Err("Servis biraz beklememizi istiyor".into()),
-        401 | 403 => Err("Anahtar kabul edilmedi ya da izni eksik".into()),
-        404 => Err("Bulunamadı, yazdığın bilgileri kontrol et".into()),
-        429 => Err("Servis biraz beklememizi istiyor".into()),
-        _ => Err(format!("Servis {status} döndürdü")),
+        200 => serde_json::from_str(&text).map_err(|_| tr("Anlaşılmayan bir cevap geldi").into()),
+        403 if text.contains("rate limit") => Err(tr("Servis biraz beklememizi istiyor").into()),
+        401 | 403 => Err(tr("Anahtar kabul edilmedi ya da izni eksik").into()),
+        404 => Err(tr("Bulunamadı, yazdığın bilgileri kontrol et").into()),
+        429 => Err(tr("Servis biraz beklememizi istiyor").into()),
+        _ => Err(trf!("Servis {} döndürdü", status)),
     }
 }
 
@@ -182,9 +183,9 @@ fn gmail(address: &str, password: &str) -> Result<Report, String> {
     let (count, mails) = gmail::fetch(address, password)?;
     Ok(Report {
         badge: count.to_string(),
-        sub: if count == 0 { String::new() } else { format!("{count} okunmamış") },
+        sub: if count == 0 { String::new() } else { trf!("{} okunmamış", count) },
         entries: mails.into_iter().map(|m| Entry { title: m.subject, detail: m.from, link: m.link, ..Default::default() }).collect(),
-        empty: "Okunmamış posta yok",
+        empty: tr("Okunmamış posta yok"),
         ..Default::default()
     })
 }
@@ -197,13 +198,13 @@ fn parts(link: &str) -> Option<(&str, String)> {
 }
 
 fn events(link: &str) -> Result<Report, String> {
-    let (host, path) = parts(link).filter(|(host, _)| *host == "calendar.google.com").ok_or("Bu bir Google Takvim adresi değil")?;
-    let (status, text) = Call { host, path: &path, private: true, large: true, ..Default::default() }.send().map_err(|e| format!("Takvim adresi açılamadı: {e}"))?;
+    let (host, path) = parts(link).filter(|(host, _)| *host == "calendar.google.com").ok_or(tr("Bu bir Google Takvim adresi değil"))?;
+    let (status, text) = Call { host, path: &path, private: true, large: true, ..Default::default() }.send().map_err(|e| trf!("Takvim adresi açılamadı: {}", e))?;
     if status != 200 {
-        return Err("Takvim adresi açılamadı".into());
+        return Err(tr("Takvim adresi açılamadı").into());
     }
     if !text.contains("BEGIN:VCALENDAR") {
-        return Err("Bu adreste takvim yok. Gizli iCal adresini kopyaladığından emin ol.".into());
+        return Err(tr("Bu adreste takvim yok. Gizli iCal adresini kopyaladığından emin ol.").into());
     }
     let (today, now) = moment::local(moment::now());
     Ok(calendar(&text, today, now))
@@ -214,11 +215,11 @@ fn calendar(text: &str, today: Date, now: u32) -> Report {
     let here = coming.iter().filter(|e| e.day == today).count();
     let badge = match coming.first() {
         Some(e) if e.day == today => e.minute.map_or(e.title.clone(), |m| format!("{} {}", clock(m), e.title)),
-        _ => "Bugün boş".into(),
+        _ => tr("Bugün boş").into(),
     };
     Report {
         badge,
-        sub: if here == 0 { "Bugün boş".into() } else { format!("Bugün {here}") },
+        sub: if here == 0 { tr("Bugün boş").into() } else { trf!("Bugün {}", here) },
         entries: coming
             .into_iter()
             .take(20)
@@ -230,7 +231,7 @@ fn calendar(text: &str, today: Date, now: u32) -> Report {
                 warn: false,
             })
             .collect(),
-        empty: "Önümüzdeki iki hafta boş",
+        empty: tr("Önümüzdeki iki hafta boş"),
         ..Default::default()
     }
 }
@@ -256,8 +257,8 @@ fn pulls(mine: &Value, review: &Value, news: &Value) -> Report {
             })
             .collect()
     };
-    let mut entries = list(review, "İncelemeni bekliyor", true);
-    entries.extend(list(mine, "Senin", false));
+    let mut entries = list(review, tr("İncelemeni bekliyor"), true);
+    entries.extend(list(mine, tr("Senin"), false));
     entries.extend(rows(news).map(|n| Entry {
         title: word(&n["subject"]["title"]),
         detail: word(&n["repository"]["full_name"]),
@@ -270,11 +271,11 @@ fn pulls(mine: &Value, review: &Value, news: &Value) -> Report {
         badge: (waiting as usize + unread).to_string(),
         sub: match (waiting, unread) {
             (0, 0) => String::new(),
-            (0, n) => format!("{n} bildirim"),
-            (w, _) => format!("{w} inceleme"),
+            (0, n) => trf!("{} bildirim", n),
+            (w, _) => trf!("{} inceleme", w),
         },
         entries,
-        empty: "Bekleyen bir şey yok",
+        empty: tr("Bekleyen bir şey yok"),
         ..Default::default()
     }
 }
@@ -286,7 +287,7 @@ fn linear(key: &str) -> Result<Report, String> {
     let headers = [("Authorization", key), ("Content-Type", "application/json")];
     let answer = read(Call { host: "api.linear.app", path: "/graphql", headers: &headers, body: Some(&body), ..Default::default() })?;
     if answer["data"]["viewer"].is_null() {
-        return Err("Linear isteği kabul etmedi, anahtarı kontrol et".into());
+        return Err(tr("Linear isteği kabul etmedi, anahtarı kontrol et").into());
     }
     Ok(issues(&answer, Date::today()))
 }
@@ -311,7 +312,7 @@ fn issues(answer: &Value, today: Date) -> Report {
             }
         })
         .collect();
-    Report { badge: entries.len().to_string(), sub: format!("{} açık iş", entries.len()), entries, empty: "Üstünde açık iş yok", ..Default::default() }
+    Report { badge: entries.len().to_string(), sub: trf!("{} açık iş", entries.len()), entries, empty: tr("Üstünde açık iş yok"), ..Default::default() }
 }
 
 /// Stripe tutarı kuruş cinsinden verir; bazı paraların kuruşu yoktur.
@@ -363,10 +364,10 @@ fn sales(charges: &Value, balance: &Value, midnight: i64) -> Report {
             count += 1;
         }
         if entries.len() < 12 {
-            let who = [&charge["billing_details"]["name"], &charge["description"]].iter().find_map(|v| v.as_str()).unwrap_or("Ödeme").to_owned();
+            let who = [&charge["billing_details"]["name"], &charge["description"]].iter().find_map(|v| v.as_str()).unwrap_or(tr("Ödeme")).to_owned();
             entries.push(Entry {
                 title: who,
-                detail: if paid { moment::ago(at) } else { format!("Başarısız, {}", moment::ago(at)) },
+                detail: if paid { moment::ago(at) } else { trf!("Başarısız, {}", moment::ago(at)) },
                 value: money(amount, &currency),
                 link: format!("https://dashboard.stripe.com/payments/{}", encode(charge["payment_intent"].as_str().or(charge["id"].as_str()).unwrap_or_default())),
                 warn: !paid,
@@ -379,9 +380,9 @@ fn sales(charges: &Value, balance: &Value, midnight: i64) -> Report {
     Report {
         badge: sum.clone(),
         big: sum,
-        sub: if ready.is_empty() { format!("Bugün {count}{more} ödeme") } else { format!("Bakiye {ready}") },
+        sub: if ready.is_empty() { trf!("Bugün {}{} ödeme", count, more) } else { trf!("Bakiye {}", ready) },
         entries,
-        empty: "Henüz ödeme yok",
+        empty: tr("Henüz ödeme yok"),
     }
 }
 
@@ -393,18 +394,18 @@ fn shop_host(text: &str) -> Option<String> {
 }
 
 fn shopify(shop: &str, id: &str, secret: &str) -> Result<Report, String> {
-    let host = shop_host(shop).ok_or("Mağaza adresi magazam.myshopify.com biçiminde olmalı")?;
+    let host = shop_host(shop).ok_or(tr("Mağaza adresi magazam.myshopify.com biçiminde olmalı"))?;
     let form = format!("grant_type=client_credentials&client_id={}&client_secret={}", encode(id), encode(secret));
     let headers = [("Content-Type", "application/x-www-form-urlencoded")];
     let token = read(Call { host: &host, path: "/admin/oauth/access_token", headers: &headers, body: Some(&form), ..Default::default() })?;
-    let token = token["access_token"].as_str().ok_or("Shopify erişim vermedi")?.to_owned();
+    let token = token["access_token"].as_str().ok_or(tr("Shopify erişim vermedi"))?.to_owned();
     let query = "{ orders(first: 100, sortKey: CREATED_AT, reverse: true) { nodes { legacyResourceId name createdAt displayFulfillmentStatus cancelledAt \
         currentTotalPriceSet { shopMoney { amount currencyCode } } } } }";
     let body = json!({ "query": query }).to_string();
     let headers = [("X-Shopify-Access-Token", token.as_str()), ("Content-Type", "application/json")];
     let answer = read(Call { host: &host, path: "/admin/api/2026-10/graphql.json", headers: &headers, body: Some(&body), ..Default::default() })?;
     if answer["data"]["orders"].is_null() {
-        return Err("Siparişler okunamadı: uygulamanın read_orders izni olmalı".into());
+        return Err(tr("Siparişler okunamadı: uygulamanın read_orders izni olmalı").into());
     }
     Ok(orders(&answer, &host, moment::at(Date::today(), 0)))
 }
@@ -425,7 +426,7 @@ fn orders(answer: &Value, host: &str, midnight: i64) -> Report {
             count += 1;
         }
         if entries.len() < 12 {
-            let state = if cancelled { "İptal" } else if waiting { "Hazırlanacak" } else { "Gönderildi" };
+            let state = if cancelled { tr("İptal") } else if waiting { tr("Hazırlanacak") } else { tr("Gönderildi") };
             entries.push(Entry {
                 title: word(&order["name"]),
                 detail: format!("{state}, {}", moment::ago(at)),
@@ -437,7 +438,7 @@ fn orders(answer: &Value, host: &str, midnight: i64) -> Report {
     }
     let more = more(count);
     let sum = if today.is_empty() { "0".into() } else { format!("{}{more}", totals(&today, |sum, currency| price(sum, currency, 2))) };
-    Report { badge: sum.clone(), big: sum, sub: format!("Bugün {count}{more}, bekleyen {open}"), entries, empty: "Henüz sipariş yok" }
+    Report { badge: sum.clone(), big: sum, sub: trf!("Bugün {}{}, bekleyen {}", count, more, open), entries, empty: tr("Henüz sipariş yok") }
 }
 
 fn youtube(channel: &str) -> Result<Report, String> {
@@ -445,10 +446,10 @@ fn youtube(channel: &str) -> Result<Report, String> {
     let id = if is_channel(name) {
         name.to_owned()
     } else {
-        let page = get("www.youtube.com", &format!("/@{}", encode(name.trim_start_matches('@')))).map_err(|_| "Bu adda bir kanal bulunamadı".to_owned())?;
-        page.split("/channel/").skip(1).filter_map(|rest| rest.get(..24)).find(|id| is_channel(id)).ok_or("Kanal bulunamadı")?.to_owned()
+        let page = get("www.youtube.com", &format!("/@{}", encode(name.trim_start_matches('@')))).map_err(|_| tr("Bu adda bir kanal bulunamadı").to_owned())?;
+        page.split("/channel/").skip(1).filter_map(|rest| rest.get(..24)).find(|id| is_channel(id)).ok_or(tr("Kanal bulunamadı"))?.to_owned()
     };
-    videos(&get("www.youtube.com", &format!("/feeds/videos.xml?channel_id={id}")).map_err(|_| "Kanalın videoları okunamadı".to_owned())?)
+    videos(&get("www.youtube.com", &format!("/feeds/videos.xml?channel_id={id}")).map_err(|_| tr("Kanalın videoları okunamadı").to_owned())?)
 }
 
 fn is_channel(text: &str) -> bool {
@@ -484,11 +485,11 @@ fn videos(body: &str) -> Result<Report, String> {
     let (owner, found) = read().map_err(|e| e.message())?;
     let latest = found.first().map(|video| video.value.clone()).unwrap_or_default();
     Ok(Report {
-        badge: if latest.is_empty() { "Video yok".into() } else { latest.clone() },
+        badge: if latest.is_empty() { tr("Video yok").into() } else { latest.clone() },
         big: latest,
         sub: owner,
         entries: found,
-        empty: "Kanalda video yok",
+        empty: tr("Kanalda video yok"),
     })
 }
 

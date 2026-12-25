@@ -11,6 +11,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{VK_D, VK_LWIN};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, HWND_BROADCAST, SendNotifyMessageW, WM_SETTINGCHANGE};
 use windows::core::w;
 
+use crate::lang::tr;
 use crate::audio::{Audio, Device, Level};
 use crate::brightness::Brightness;
 use crate::config::Edge;
@@ -60,22 +61,22 @@ struct SwitchInfo {
 
 fn info(switch: Switch) -> SwitchInfo {
     let (glyph, name, settings, page) = match switch {
-        Switch::Network => ("\u{E701}", "Ağ", "ms-settings:network", Some(Page::Network)),
+        Switch::Network => ("\u{E701}", tr("Ağ"), "ms-settings:network", Some(Page::Network)),
         Switch::Bluetooth => ("\u{E702}", "Bluetooth", "ms-settings:bluetooth", Some(Page::Bluetooth)),
-        Switch::Output => ("\u{E7F5}", "Ses çıkışı", "ms-settings:sound", Some(Page::Output)),
-        Switch::Power => ("\u{EC49}", "Güç modu", "ms-settings:powersleep", Some(Page::Power)),
-        Switch::Dark => ("\u{E708}", "Koyu mod", "ms-settings:colors", None),
-        Switch::Night => ("\u{F08C}", "Gece ışığı", "ms-settings:nightlight", None),
-        Switch::Awake => ("\u{EC32}", "Uyanık tut", "ms-settings:powersleep", None),
-        Switch::Mic => ("\u{E720}", "Mikrofon", "ms-settings:sound", None),
-        Switch::Capture => ("\u{E8C6}", "Ekran alıntısı", "ms-settings:easeofaccess-keyboard", None),
-        Switch::Project => ("\u{EBC6}", "Yansıt", "ms-settings:display", Some(Page::Project)),
-        Switch::Focus => ("\u{E7BE}", "Odaklan", "ms-settings:quiethours", None),
-        Switch::Icons => ("\u{E8A9}", "Simgeler", "ms-settings:personalization", None),
-        Switch::ScreenOff => ("\u{E7E8}", "Ekranı kapat", "ms-settings:powersleep", None),
-        Switch::Desktop => ("\u{E7F4}", "Masaüstü", "ms-settings:multitasking", None),
-        Switch::Lock => ("\u{E72E}", "Kilitle", "ms-settings:signinoptions", None),
-        Switch::Files => ("\u{E8B7}", "Dosyalar", "ms-settings:storagesense", None),
+        Switch::Output => ("\u{E7F5}", tr("Ses çıkışı"), "ms-settings:sound", Some(Page::Output)),
+        Switch::Power => ("\u{EC49}", tr("Güç modu"), "ms-settings:powersleep", Some(Page::Power)),
+        Switch::Dark => ("\u{E708}", tr("Koyu mod"), "ms-settings:colors", None),
+        Switch::Night => ("\u{F08C}", tr("Gece ışığı"), "ms-settings:nightlight", None),
+        Switch::Awake => ("\u{EC32}", tr("Uyanık tut"), "ms-settings:powersleep", None),
+        Switch::Mic => ("\u{E720}", tr("Mikrofon"), "ms-settings:sound", None),
+        Switch::Capture => ("\u{E8C6}", tr("Ekran alıntısı"), "ms-settings:easeofaccess-keyboard", None),
+        Switch::Project => ("\u{EBC6}", tr("Yansıt"), "ms-settings:display", Some(Page::Project)),
+        Switch::Focus => ("\u{E7BE}", tr("Odaklan"), "ms-settings:quiethours", None),
+        Switch::Icons => ("\u{E8A9}", tr("Simgeler"), "ms-settings:personalization", None),
+        Switch::ScreenOff => ("\u{E7E8}", tr("Ekranı kapat"), "ms-settings:powersleep", None),
+        Switch::Desktop => ("\u{E7F4}", tr("Masaüstü"), "ms-settings:multitasking", None),
+        Switch::Lock => ("\u{E72E}", tr("Kilitle"), "ms-settings:signinoptions", None),
+        Switch::Files => ("\u{E8B7}", tr("Dosyalar"), "ms-settings:storagesense", None),
     };
     SwitchInfo { glyph, name, settings, page }
 }
@@ -343,7 +344,7 @@ impl QuickBox {
             Job::Nothing => {}
             Job::Copy(text) => {
                 cards::copy(Some(text));
-                self.ui.set_page_status("Kopyalandı.".into());
+                self.ui.set_page_status(tr("Kopyalandı.").into());
                 return;
             }
             Job::Wifi(name) => app.wifi.connect(&name, None),
@@ -389,8 +390,8 @@ impl QuickBox {
         self.ui.set_page_has_switch(switch.is_some());
         self.ui.set_page_on(switch == Some(true));
         let action = match page {
-            Some(Page::Bluetooth) if status.bluetooth == Some(true) => "Yeni cihaz ekle",
-            Some(Page::Network) if status.wifi == Some(true) => "Ağları yeniden ara",
+            Some(Page::Bluetooth) if status.bluetooth == Some(true) => tr("Yeni cihaz ekle"),
+            Some(Page::Network) if status.wifi == Some(true) => tr("Ağları yeniden ara"),
             _ => "",
         };
         self.ui.set_page_action(action.into());
@@ -410,24 +411,24 @@ impl QuickBox {
     fn tile(&self, app: &App, switch: Switch) -> QuickTile {
         let SwitchInfo { glyph, name, page, .. } = info(switch);
         let status = self.status();
-        let on_off = |on: bool| if on { "Açık" } else { "Kapalı" }.to_owned();
+        let on_off = |on: bool| if on { tr("Açık") } else { tr("Kapalı") }.to_owned();
         let mut glyph = glyph;
         let mut missing = false;
         let (on, detail) = match switch {
             Switch::Network => {
                 glyph = network_glyph(&status);
                 let on = !status.name.is_empty();
-                (on, if on { status.name.clone() } else if status.wifi == Some(false) { "Wi-Fi kapalı".into() } else { "Bağlı değil".into() })
+                (on, if on { status.name.clone() } else if status.wifi == Some(false) { tr("Wi-Fi kapalı").into() } else { tr("Bağlı değil").into() })
             }
             Switch::Bluetooth => {
                 missing = status.bluetooth.is_none();
                 let connected = app.bluetooth.devices().iter().find(|d| d.connected).map(|d| d.name.clone());
                 let on = status.bluetooth == Some(true);
-                (on, if missing { "Alıcı yok".into() } else { connected.filter(|_| on).unwrap_or_else(|| on_off(on)) })
+                (on, if missing { tr("Alıcı yok").into() } else { connected.filter(|_| on).unwrap_or_else(|| on_off(on)) })
             }
             Switch::Output => {
                 let output = self.audio.outputs().into_iter().find(|o| o.chosen);
-                (output.is_some(), output.map_or("Cihaz yok".into(), |o| o.name))
+                (output.is_some(), output.map_or(tr("Cihaz yok").into(), |o| o.name))
             }
             Switch::Power => {
                 let mode = screen::power_mode();
@@ -435,14 +436,14 @@ impl QuickBox {
                     glyph = screen::POWER_MODES[mode].1;
                 }
                 let name = match mode {
-                    Some(mode) => ["Verimli", "Dengeli", "Performans"][mode].into(),
-                    None => screen::plans().into_iter().find(|p| p.active).map_or("Bilinmiyor".into(), |p| p.name),
+                    Some(mode) => [tr("Verimli"), tr("Dengeli"), tr("Performans")][mode].into(),
+                    None => screen::plans().into_iter().find(|p| p.active).map_or(tr("Bilinmiyor").into(), |p| p.name),
                 };
                 (mode == Some(2), name)
             }
             Switch::Dark => (is_dark(), on_off(is_dark())),
             Switch::Night => (screen::is_warm(), on_off(screen::is_warm())),
-            Switch::Awake => (self.awake.get(), if self.awake.get() { "Uyumayacak".into() } else { "Kapalı".into() }),
+            Switch::Awake => (self.awake.get(), if self.awake.get() { tr("Uyumayacak").into() } else { tr("Kapalı").into() }),
             Switch::Mic => {
                 let level = self.level(Device::Microphone);
                 missing = !level.present;
@@ -450,13 +451,13 @@ impl QuickBox {
                 if !on {
                     glyph = "\u{F781}";
                 }
-                (on, if missing { "Takılı değil".into() } else { on_off(on) })
+                (on, if missing { tr("Takılı değil").into() } else { on_off(on) })
             }
             Switch::Focus => {
                 let (_, text, running, resting) = app.tiles.pomodoro_state();
-                (running, if running { format!("{} {text}", if resting { "Mola" } else { "Çalışma" }) } else { format!("{} dakika", app.tiles.saved().work) })
+                (running, if running { format!("{} {text}", if resting { tr("Mola") } else { tr("Çalışma") }) } else { trf!("{} dakika", app.tiles.saved().work) })
             }
-            Switch::Icons => (screen::icons_shown(), if screen::icons_shown() { "Görünüyor" } else { "Gizli" }.into()),
+            Switch::Icons => (screen::icons_shown(), if screen::icons_shown() { tr("Görünüyor") } else { tr("Gizli") }.into()),
             Switch::Capture | Switch::Project | Switch::ScreenOff | Switch::Desktop | Switch::Lock | Switch::Files => (false, String::new()),
         };
         QuickTile { glyph: glyph.into(), name: name.into(), detail: detail.into(), on, expands: page.is_some(), missing, chosen: false }
@@ -475,7 +476,7 @@ impl QuickBox {
                 if status.wifi == Some(true) {
                     for spot in app.wifi.spots() {
                         let current = status.wireless && status.name == spot.name;
-                        let detail = if current { "Bağlı, ayrılmak için tıkla" } else if spot.locked { "Parolalı" } else { "Parolasız" };
+                        let detail = if current { tr("Bağlı, ayrılmak için tıkla") } else if spot.locked { tr("Parolalı") } else { tr("Parolasız") };
                         let glyph = network_glyph(&Status { name: spot.name.clone(), wireless: true, bars: spot.bars, ..Default::default() });
                         let job = if current { Job::LeaveWifi } else { Job::Wifi(spot.name.clone()) };
                         let mut entry = row(glyph, &spot.name, detail.into(), current, job);
@@ -486,7 +487,7 @@ impl QuickBox {
                 let wired = !status.wireless && !status.name.is_empty();
                 if wired || rows.is_empty() {
                     if wired {
-                        let detail = if status.online { "Kabloyla bağlı, internet var" } else { "Kabloyla bağlı, internet yok" };
+                        let detail = if status.online { tr("Kabloyla bağlı, internet var") } else { tr("Kabloyla bağlı, internet yok") };
                         rows.insert(0, row("\u{E839}", &status.name, detail.into(), true, Job::Nothing));
                     }
                     for line in cards::network_lines(app) {
@@ -495,9 +496,9 @@ impl QuickBox {
                 }
                 let text = match () {
                     _ if status.wifi == Some(true) => app.wifi.status(),
-                    _ if status.wifi == Some(false) => "Wi-Fi kapalı.".into(),
-                    _ if status.name.is_empty() => "Ağ bağlantısı yok.".into(),
-                    _ => "Adreslere tıklayınca kopyalanır.".into(),
+                    _ if status.wifi == Some(false) => tr("Wi-Fi kapalı.").into(),
+                    _ if status.name.is_empty() => tr("Ağ bağlantısı yok.").into(),
+                    _ => tr("Adreslere tıklayınca kopyalanır.").into(),
                 };
                 (text, rows)
             }
@@ -508,39 +509,39 @@ impl QuickBox {
                     .iter()
                     .enumerate()
                     .map(|(i, d)| {
-                        let state = if d.connected { "Bağlı" } else { "Bağlı değil" };
-                        let detail = d.battery.map_or(state.into(), |b| format!("{state}, şarj %{b}"));
+                        let state = if d.connected { tr("Bağlı") } else { tr("Bağlı değil") };
+                        let detail = d.battery.map_or(state.into(), |b| trf!("{}, şarj %{}", state, b));
                         row(d.glyph(), &d.name, detail, d.connected, Job::Device(i))
                     })
                     .collect();
                 let text = match status.bluetooth {
-                    None => "Bu bilgisayarda Bluetooth alıcısı bulunamadı.".into(),
-                    Some(false) => "Bluetooth kapalı.".into(),
-                    Some(true) if rows.is_empty() && app.bluetooth.status().is_empty() => "Eşleşmiş cihaz yok.".into(),
+                    None => tr("Bu bilgisayarda Bluetooth alıcısı bulunamadı.").into(),
+                    Some(false) => tr("Bluetooth kapalı.").into(),
+                    Some(true) if rows.is_empty() && app.bluetooth.status().is_empty() => tr("Eşleşmiş cihaz yok.").into(),
                     Some(true) => app.bluetooth.status(),
                 };
                 (text, rows)
             }
             Page::Pair => {
                 let found = app.bluetooth.found();
-                (app.bluetooth.status(), found.into_iter().map(|f| row("\u{E702}", &f.name, "Eşleştirmek için tıkla".into(), false, Job::Pair(f.id))).collect())
+                (app.bluetooth.status(), found.into_iter().map(|f| row("\u{E702}", &f.name, tr("Eşleştirmek için tıkla").into(), false, Job::Pair(f.id))).collect())
             }
             Page::Output => {
                 let outputs = self.audio.outputs();
-                let text = if outputs.is_empty() { "Takılı ses çıkışı yok." } else { "" };
+                let text = if outputs.is_empty() { tr("Takılı ses çıkışı yok.") } else { "" };
                 (text.into(), outputs.into_iter().map(|o| row(output_glyph(&o.name), &o.name, o.card, o.chosen, Job::Output(o.id))).collect())
             }
             Page::Power => {
                 let mode = screen::power_mode();
-                let modes = screen::POWER_MODES.iter().enumerate().map(|(i, (name, glyph, _))| row(glyph, name, String::new(), mode == Some(i), Job::Power(i)));
-                let plans = screen::plans().into_iter().map(|p| row("\u{E945}", &p.name, "Güç planı".into(), p.active, Job::Plan(p.id)));
+                let modes = screen::POWER_MODES.iter().enumerate().map(|(i, (name, glyph, _))| row(glyph, tr(name), String::new(), mode == Some(i), Job::Power(i)));
+                let plans = screen::plans().into_iter().map(|p| row("\u{E945}", &p.name, tr("Güç planı").into(), p.active, Job::Plan(p.id)));
                 (String::new(), modes.chain(plans).collect())
             }
             Page::Project => {
                 if screen::connected_screens() < 2 {
-                    return ("İkinci bir ekran bağlı değil.".into(), vec![]);
+                    return (tr("İkinci bir ekran bağlı değil.").into(), vec![]);
                 }
-                (String::new(), screen::PROJECTIONS.iter().enumerate().map(|(i, (name, glyph))| row(glyph, name, String::new(), false, Job::Project(i))).collect())
+                (String::new(), screen::PROJECTIONS.iter().enumerate().map(|(i, (name, glyph))| row(glyph, tr(name), String::new(), false, Job::Project(i))).collect())
             }
         }
     }
@@ -564,8 +565,8 @@ impl QuickBox {
         self.ui.set_page_mixes(false);
         self.ui.set_editing(false);
         let left = app.keep_inside(center - WIDTH / 2.0, WIDTH, GAP);
-        self.ui.set_at_top(app.bar.config().edge == Edge::Top);
-        popup::place(self.hwnd, app.bar.rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
+        self.ui.set_at_top(app.here().config().edge == Edge::Top);
+        popup::place(self.hwnd, app.here().rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
         self.ui.invoke_report_shape();
         if let Err(e) = self.ui.show() {
             return crate::log(&format!("hızlı ayarlar açılamadı: {e}"));
@@ -692,12 +693,12 @@ impl QuickBox {
 /// Sayfanın başlığı, menüdeki adı ve Windows ayarı.
 fn page_info(page: Page) -> (&'static str, &'static str, &'static str) {
     match page {
-        Page::Network => ("Ağ", "Ağ", "ms-settings:network"),
+        Page::Network => (tr("Ağ"), tr("Ağ"), "ms-settings:network"),
         Page::Bluetooth => ("Bluetooth", "Bluetooth", "ms-settings:bluetooth"),
-        Page::Pair => ("Yeni cihaz", "Bluetooth", "ms-settings:bluetooth"),
-        Page::Output => ("Ses çıkışı", "Ses", "ms-settings:sound"),
-        Page::Power => ("Güç modu", "Güç", "ms-settings:powersleep"),
-        Page::Project => ("Yansıt", "Ekran", "ms-settings:display"),
+        Page::Pair => (tr("Yeni cihaz"), "Bluetooth", "ms-settings:bluetooth"),
+        Page::Output => (tr("Ses çıkışı"), tr("Ses"), "ms-settings:sound"),
+        Page::Power => (tr("Güç modu"), tr("Güç"), "ms-settings:powersleep"),
+        Page::Project => (tr("Yansıt"), tr("Ekran"), "ms-settings:display"),
     }
 }
 

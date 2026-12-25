@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use windows::Win32::System::SystemInformation::{GetLocalTime, GetSystemTime};
 use windows::Win32::System::Time::*;
 
+use crate::lang::tr;
 use crate::calendar::Date;
 
 /// ISO hafta numarası: yılın ilk perşembesini içeren hafta birincidir.
@@ -34,16 +35,16 @@ pub fn moon(date: Date) -> f32 {
 }
 
 pub fn moon_name(phase: f32) -> &'static str {
-    ["Yeni ay", "Hilal", "İlk dördün", "Şişkin ay", "Dolunay", "Şişkin ay", "Son dördün", "Hilal"]
+    [tr("Yeni ay"), tr("Hilal"), tr("İlk dördün"), tr("Şişkin ay"), tr("Dolunay"), tr("Şişkin ay"), tr("Son dördün"), tr("Hilal")]
         [(phase * 8.0).round() as usize % 8]
 }
 
 pub fn greeting(hour: u32) -> &'static str {
     match hour {
-        5..=11 => "Günaydın",
-        12..=17 => "İyi günler",
-        18..=22 => "İyi akşamlar",
-        _ => "İyi geceler",
+        5..=11 => tr("Günaydın"),
+        12..=17 => tr("İyi günler"),
+        18..=22 => tr("İyi akşamlar"),
+        _ => tr("İyi geceler"),
     }
 }
 
@@ -63,6 +64,9 @@ pub fn minute_of_day() -> u32 {
 
 /// Saatin okunuşu: "on dört yirmi beş", "dokuz buçuk".
 pub fn in_words(hour: u32, minute: u32) -> String {
+    if crate::lang::english() {
+        return in_english(hour, minute);
+    }
     const ONES: [&str; 10] = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
     const TENS: [&str; 6] = ["", "on", "yirmi", "otuz", "kırk", "elli"];
     let number = |n: u32| format!("{} {}", TENS[n as usize / 10], ONES[n as usize % 10]).trim().to_owned();
@@ -73,6 +77,22 @@ pub fn in_words(hour: u32, minute: u32) -> String {
         (0, 30) => "yarım".into(),
         (_, 30) => format!("{hours} buçuk"),
         (_, 1..10) => format!("{hours} sıfır {}", number(minute)),
+        _ => format!("{hours} {}", number(minute)),
+    }
+}
+
+fn in_english(hour: u32, minute: u32) -> String {
+    const ONES: [&str; 20] = [
+        "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
+        "sixteen", "seventeen", "eighteen", "nineteen",
+    ];
+    const TENS: [&str; 6] = ["", "", "twenty", "thirty", "forty", "fifty"];
+    let number = |n: u32| if n < 20 { ONES[n as usize].to_owned() } else { format!("{} {}", TENS[n as usize / 10], ONES[n as usize % 10]).trim().to_owned() };
+    let hours = number(if hour.is_multiple_of(12) { 12 } else { hour % 12 });
+    match (hour, minute) {
+        (0, 0) => "midnight".into(),
+        (_, 0) => format!("{hours} o'clock"),
+        (_, 1..10) => format!("{hours} oh {}", number(minute)),
         _ => format!("{hours} {}", number(minute)),
     }
 }
@@ -127,9 +147,9 @@ fn zone_info(zone: &str) -> Option<DYNAMIC_TIME_ZONE_INFORMATION> {
 /// "3 g 4 sa", "4 sa 12 dk" veya "12 dk".
 pub fn duration(minutes: u64) -> String {
     match (minutes / 1440, minutes / 60 % 24, minutes % 60) {
-        (0, 0, m) => format!("{m} dk"),
-        (0, h, m) => format!("{h} sa {m} dk"),
-        (d, h, _) => format!("{d} g {h} sa"),
+        (0, 0, m) => trf!("{} dk", m),
+        (0, h, m) => trf!("{} sa {} dk", h, m),
+        (d, h, _) => trf!("{} g {} sa", d, h),
     }
 }
 

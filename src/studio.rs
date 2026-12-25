@@ -7,8 +7,9 @@ use std::error::Error;
 use slint::{ComponentHandle, ModelRc, SharedString};
 use windows::Win32::Foundation::HWND;
 
+use crate::lang::tr;
 use crate::cards::list;
-use crate::config::{Config, Edge, MAX_HEIGHT, MIN_HEIGHT, MIN_SOLID};
+use crate::config::{Config, Edge, Language, MAX_HEIGHT, MIN_HEIGHT, MIN_SOLID};
 use crate::layout::Layout;
 use crate::themes::{Accent, Shape, Surface, Theme};
 use crate::widgets::{GROUPS, Kind};
@@ -21,7 +22,7 @@ const STEPS: usize = 60;
 /// Aç kapa ayarları: simge, ad, açıklama, şimdiki hali, değiştiren.
 type Switch = (&'static str, &'static str, &'static str, fn(&Config) -> bool, fn(&mut Config));
 
-const SWITCHES: [Switch; 10] = [
+const SWITCHES: [Switch; 13] = [
     ("\u{E74A}", "Bar üstte dursun", "Kapalıyken ekranın altında durur", |c| c.edge == Edge::Top, |c| {
         c.edge = if c.edge == Edge::Top { Edge::Bottom } else { Edge::Top }
     }),
@@ -38,6 +39,9 @@ const SWITCHES: [Switch; 10] = [
     ("\u{E90D}", "Sağda masaüstü düğmesi", "En sağ uçtaki ince şerit", |c| c.show_desktop, |c| c.show_desktop = !c.show_desktop),
     ("\u{E767}", "Alarm ve sayaç ses çıkarsın", "Süre bitince kısa bir ses", |c| c.timer_sound, |c| c.timer_sound = !c.timer_sound),
     ("\u{E7E8}", "Bilgisayarla birlikte açılsın", "Oturum açılınca bar hazır olur", |c| c.start_with_windows, |c| c.start_with_windows = !c.start_with_windows),
+    ("\u{E7F4}", "Bar bütün ekranlarda dursun", "Birden çok ekran bağlıyken her birinde", |c| c.every_screen, |c| c.every_screen = !c.every_screen),
+    ("\u{E77F}", "Win+V'yi Solis açsın", "Kopyaladıkların yalnızca bellekte durur", |c| c.replace_clipboard, |c| c.replace_clipboard = !c.replace_clipboard),
+    ("\u{E722}", "Ekran görüntüsü adada belirsin", "Oradan istediğin yere sürüklenir", |c| c.show_captures, |c| c.show_captures = !c.show_captures),
 ];
 
 #[derive(Clone, PartialEq)]
@@ -97,7 +101,7 @@ fn place<T: PartialEq>(all: &[T], item: T) -> i32 {
 /// Grupların boncukları; simge ve renk grubun ilk widget'ından gelir.
 pub fn beads() -> Vec<Bead> {
     let first = |group| Kind::ALL.iter().map(|k| k.info()).find(|i| i.group == group && i.hue >= 0.0);
-    GROUPS.iter().enumerate().map(|(i, name)| Bead { name: (*name).into(), glyph: first(i).map_or("", |f| f.glyph).into(), hue: first(i).map_or(0.0, |f| f.hue) }).collect()
+    GROUPS.iter().enumerate().map(|(i, name)| Bead { name: tr(name).into(), glyph: first(i).map_or("", |f| f.glyph).into(), hue: first(i).map_or(0.0, |f| f.hue) }).collect()
 }
 
 /// Ayarların ekrandaki karşılığı.
@@ -121,8 +125,11 @@ pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: boo
     ui.set_most_size(MAX_HEIGHT as i32);
     ui.set_solid((config.solid - MIN_SOLID) as f32 / (100 - MIN_SOLID) as f32);
     ui.set_size((config.height - MIN_HEIGHT) as f32 / (MAX_HEIGHT - MIN_HEIGHT) as f32);
+    ui.set_languages(list(vec![tr("Otomatik").into(), "Türkçe".into(), "English".into()]));
+    ui.set_language(place(Language::ALL, config.language));
+    ui.set_version(crate::update::VERSION.into());
     ui.set_switches(list(
-        SWITCHES.iter().map(|(glyph, name, detail, on, _)| SwitchCard { glyph: (*glyph).into(), name: (*name).into(), detail: (*detail).into(), on: on(config) }).collect(),
+        SWITCHES.iter().map(|(glyph, name, detail, on, _)| SwitchCard { glyph: (*glyph).into(), name: tr(name).into(), detail: tr(detail).into(), on: on(config) }).collect(),
     ));
 }
 
@@ -150,6 +157,8 @@ impl StudioBox {
         ui.on_set_solid(|to| pick(move |c| c.solid = between(to, MIN_SOLID, 100)));
         ui.on_set_size(|to| pick(move |c| c.height = between(to, MIN_HEIGHT, MAX_HEIGHT)));
         ui.on_flip(|i| pick(SWITCHES[i as usize].4));
+        ui.on_pick_language(|i| pick(move |c| c.language = Language::ALL[i as usize]));
+        ui.on_update(|| _ = with_app(|app| app.updater.press(app)));
         ui.on_undo(|| _ = with_app(|app| app.studio.step(app, -1)));
         ui.on_redo(|| _ = with_app(|app| app.studio.step(app, 1)));
         ui.on_new_folder(|| _ = with_app(crate::folders::create));

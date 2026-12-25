@@ -8,9 +8,10 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use slint::{Timer, TimerMode};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect, MonitorFromWindow};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::lang::tr;
 use crate::cards::line;
 use crate::store::{Store, drop_row};
 use crate::widgets::{Card, Kind};
@@ -132,6 +133,29 @@ fn put(hwnd: HWND, spot: &Spot) {
     }
 }
 
+/// Pencereyi `screen` ekranına, `corner`ın boyuna göre verdiği köşeye taşır.
+/// Başka ekrana taşınan tam boy pencere orada da tam boy kalır.
+pub fn carry(hwnd: HWND, screen: &crate::monitors::Monitor, corner: impl Fn((i32, i32)) -> (i32, i32)) -> bool {
+    let from = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    let Some(mut spot) = spot(hwnd, String::new(), String::new()) else { return false };
+    let to = unsafe { MonitorFromRect(&to_win(screen.area), MONITOR_DEFAULTTONEAREST) };
+    if spot.state != State::Maximized || from == to {
+        spot.state = State::Normal;
+    }
+    let [left, top, right, bottom] = spot.place;
+    let (width, height) = (right - left, bottom - top);
+    let (x, y) = corner((width, height));
+    // Windows bu yeri ekranın boş alanına göre ister.
+    let by = POINT { x: screen.work.left - screen.area.left, y: screen.work.top - screen.area.top };
+    spot.place = [x - by.x, y - by.y, x - by.x + width, y - by.y + height];
+    put(hwnd, &spot);
+    true
+}
+
+fn to_win(r: crate::geometry::Rect) -> RECT {
+    RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
+}
+
 impl Scenes {
     pub fn new(dir: &Path) -> Self {
         Self {
@@ -168,7 +192,7 @@ impl Scenes {
             true
         });
         if !saved {
-            crate::cards::tell(app, "Düzen kaydedilemedi", format!("En çok {MOST} düzen olabilir"));
+            crate::cards::tell(app, tr("Düzen kaydedilemedi"), trf!("En çok {} düzen olabilir", MOST));
         }
         app.cards.refresh_only(app, &[Card::Scenes]);
     }
@@ -214,7 +238,7 @@ impl Scenes {
         }
         self.until.set((!missing.is_empty()).then(|| Instant::now() + PATIENCE));
         self.waiting.replace(missing);
-        app.tiles.done(Kind::Scenes, if self.until.get().is_some() { "Açılıyor" } else { "Yerleşti" });
+        app.tiles.done(Kind::Scenes, if self.until.get().is_some() { tr("Açılıyor") } else { tr("Yerleşti") });
     }
 
     /// Beklenen programlardan birinin penceresi açılmış olabilir.
@@ -244,10 +268,10 @@ impl Scenes {
     }
 
     pub fn card(&self) -> (CardState, Vec<Line>) {
-        let lines = self.names().into_iter().map(|(name, count)| Line { detail: format!("{count} pencere").into(), ..line("\u{E90D}", name) }).collect();
+        let lines = self.names().into_iter().map(|(name, count)| Line { detail: trf!("{} pencere", count).into(), ..line("\u{E90D}", name) }).collect();
         let state = CardState {
-            ask: "Düzene ad ver, Enter'a bas".into(),
-            note: "Pencerelerini yerleştir ve bir ad yaz. Tıklayınca hepsi aynı yere döner, kapalı olanlar açılır.".into(),
+            ask: tr("Düzene ad ver, Enter'a bas").into(),
+            note: tr("Pencerelerini yerleştir ve bir ad yaz. Tıklayınca hepsi aynı yere döner, kapalı olanlar açılır.").into(),
             value: -1.0,
             ..Default::default()
         };

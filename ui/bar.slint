@@ -10,9 +10,10 @@ import { Lens } from "lens.slint";
 import { Preview } from "preview.slint";
 import { Quick, QuickTile, QuickRow } from "quick.slint";
 import { Menu, MenuRow } from "menu.slint";
+import { Clips, ClipRow, Capture } from "clips.slint";
 
 export { Panel, PanelData, CardKind, CardItem, TodoItem, DayCell, ForecastDay, PlaceItem, Line, CardState, Setting, Hour }
-export { Search, SearchRow, Letter, Switcher, SwitchItem, Preview, Lens, Quick, QuickTile, QuickRow, Menu, MenuRow }
+export { Search, SearchRow, Letter, Switcher, SwitchItem, Preview, Lens, Quick, QuickTile, QuickRow, Menu, MenuRow, Clips, ClipRow, Capture }
 export { Theme, Data, Tile, WidgetItem, WidgetStyle, PillItem, AppItem, Tooltip, Notice, Studio, PaletteItem, Bead, ThemeCard, SwitchCard }
 
 // Tahta. Üstünde ne olacağını ve nerede duracağını kullanıcı belirler.
@@ -84,7 +85,7 @@ export component Bar inherits Window {
         clip: Theme.glass;
         border-width: 1px;
         border-color: Theme.line;
-        animate x, width { duration: 280ms; easing: Motion.ease; }
+        animate x, width { duration: 340ms; easing: Motion.soft; }
         Glass { bare: Theme.haze; }
     }
 
@@ -100,7 +101,7 @@ export component Bar inherits Window {
     }
 
     if root.empty: Text {
-        text: root.editing ? "Widget'ları buraya sürükle." : "Boş tahta. Düzenlemek için sağ tıkla.";
+        text: root.editing ? @tr("Widget'ları buraya sürükle.") : @tr("Boş tahta. Düzenlemek için sağ tıkla.");
         color: Theme.text;
         font-size: 12px;
     }
@@ -112,7 +113,7 @@ export component Bar inherits Window {
         height: parent.height - 8px;
         border-radius: Theme.corner;
         background: Theme.accent.with-alpha(12%);
-        animate x { duration: 160ms; easing: ease-out; }
+        animate x { duration: 260ms; easing: Motion.soft; }
     }
 
     for item[i] in root.widgets: WidgetHost {
@@ -150,6 +151,9 @@ export component Bar inherits Window {
             animate height, background { duration: 140ms; }
         }
         corner := TouchArea {
+            accessible-role: button;
+            accessible-label: @tr("Masaüstünü göster");
+            accessible-action-default => { Data.show-desktop(); }
             clicked => { Data.show-desktop(); }
             changed has-hover => { Data.desktop-hovered(self.has-hover); }
         }

@@ -9,6 +9,7 @@ use windows::Networking::Connectivity::NetworkAuthenticationType;
 use windows::Security::Credentials::PasswordCredential;
 use windows::core::{HSTRING, Result};
 
+use crate::lang::tr;
 use crate::App;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,7 +52,7 @@ fn start() -> Sender<Message> {
                 card = adapter().inspect_err(|e| crate::log(&format!("Wi-Fi kartı açılamadı: {e}"))).ok();
             }
             let Some(card) = &card else {
-                tell(|_, wifi| wifi.report("Ağlar okunamadı. Windows'ta konum iznini açman gerekebilir."));
+                tell(|_, wifi| wifi.report(tr("Ağlar okunamadı. Windows'ta konum iznini açman gerekebilir.")));
                 continue;
             };
             match message {
@@ -63,7 +64,7 @@ fn start() -> Sender<Message> {
                     }),
                     Err(e) => {
                         crate::log(&format!("ağlar aranamadı: {e}"));
-                        tell(|_, wifi| wifi.report("Ağlar aranamadı."));
+                        tell(|_, wifi| wifi.report(tr("Ağlar aranamadı.")));
                     }
                 },
                 Message::Leave => {
@@ -78,13 +79,13 @@ fn start() -> Sender<Message> {
                             wifi.asking.take();
                         }
                         Ok(WiFiConnectionStatus::InvalidCredential) => {
-                            wifi.report(if asked { "Parola yanlış." } else { "" });
+                            wifi.report(if asked { tr("Parola yanlış.") } else { "" });
                             wifi.asking.replace(Some(name));
                         }
-                        Ok(_) => wifi.report("Bağlanılamadı."),
+                        Ok(_) => wifi.report(tr("Bağlanılamadı.")),
                         Err(e) => {
                             crate::log(&format!("ağa bağlanılamadı: {e}"));
-                            wifi.report("Bağlanılamadı.");
+                            wifi.report(tr("Bağlanılamadı."));
                         }
                     });
                 }
@@ -127,7 +128,7 @@ impl Wifi {
     pub fn scan(&self) {
         if !self.busy.replace(true) {
             if self.spots.borrow().is_empty() {
-                self.status.replace("Ağlar aranıyor…".into());
+                self.status.replace(tr("Ağlar aranıyor…").into());
             }
             self.send(Message::Scan);
         }
@@ -135,7 +136,7 @@ impl Wifi {
 
     /// Parola verilmezse Windows'un sakladığı parolayla denenir.
     pub fn connect(&self, name: &str, password: Option<String>) {
-        self.status.replace(format!("{name} ağına bağlanılıyor…"));
+        self.status.replace(trf!("{} ağına bağlanılıyor…", name));
         self.send(Message::Connect(name.to_owned(), password));
     }
 

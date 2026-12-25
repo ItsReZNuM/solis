@@ -119,7 +119,7 @@ export component Menu inherits Window {
             x: 10px;
             y: 10px;
             width: parent.width - 20px;
-            placeholder: "Klasör adı";
+            placeholder: @tr("Klasör adı");
             edited(text) => { root.renamed(text); }
             accepted => { keys.focus(); }
             escaped => { root.dismissed(); }
@@ -127,6 +127,9 @@ export component Menu inherits Window {
 
         if root.columns > 0: Rectangle {
             for row[i] in root.rows: cell := Rectangle {
+                accessible-role: button;
+                accessible-label: row.text;
+                accessible-action-default => { root.chosen(i); }
                 x: 6px + mod(i, root.columns) * root.cell-width;
                 y: 6px + root.top + floor(i / root.columns) * root.cell-height;
                 width: root.cell-width;
@@ -141,7 +144,7 @@ export component Menu inherits Window {
                 if !root.foldered && row.icon.width == 0: Icon { text: "\u{E737}"; font-size: 16px; color: Theme.muted; }
                 if root.foldered: Rectangle {
                     y: i == root.selected && !spot.pressed ? 7px : 11px;
-                    animate y { duration: 220ms; easing: Motion.spring; }
+                    animate y { duration: 220ms; easing: Motion.bounce; }
                     width: 34px;
                     height: 34px;
                     border-radius: 11px;
@@ -187,6 +190,10 @@ export component Menu inherits Window {
                 height: row.separator ? 9px : row.header ? 38px : 34px;
                 if row.separator: Rectangle { height: 1px; width: parent.width - 16px; background: Theme.line; }
                 if !row.separator: Rectangle {
+                    accessible-role: button;
+                    accessible-label: row.text;
+                    accessible-enabled: !row.header && !row.disabled;
+                    accessible-action-default => { if (!row.header && !row.disabled) { root.chosen(i); } }
                     border-radius: 11px;
                     background: i == root.selected && !row.header && !row.disabled
                         ? (row.danger ? Theme.warning.with-alpha(20%) : Theme.accent.with-alpha(18%)) : transparent;

@@ -18,6 +18,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{SHQUERYRBINFO, SHQueryRecycleBinW};
 use windows::core::{PCWSTR, w};
 
+use crate::lang::tr;
 use crate::almanac::{self, CITIES};
 use crate::audio::Device;
 use crate::calendar::Date;
@@ -202,7 +203,7 @@ fn ring(value: f32, text: String) -> Tile {
 }
 
 fn percent(value: i32) -> Tile {
-    Tile { warn: value >= 90, chars: 4, ..ring(value as f32 / 100.0, format!("%{value}")) }
+    Tile { warn: value >= 90, chars: 4, ..ring(value as f32 / 100.0, trf!("%{}", value)) }
 }
 
 const WEATHER: &[Kind] = &[
@@ -265,9 +266,9 @@ impl Tiles {
             let info = ai.info();
             tiles.set(ai, tile(info.glyph, info.title));
         }
-        tiles.set(Kind::Dice, tile("\u{F158}", "Zar at"));
-        tiles.set(Kind::Coin, tile("\u{E8C7}", "Yazı tura"));
-        tiles.set(Kind::Decide, tile("\u{E897}", "Karar ver"));
+        tiles.set(Kind::Dice, tile("\u{F158}", tr("Zar at")));
+        tiles.set(Kind::Coin, tile("\u{E8C7}", tr("Yazı tura")));
+        tiles.set(Kind::Decide, tile("\u{E897}", tr("Karar ver")));
         tiles
     }
 
@@ -329,7 +330,7 @@ impl Tiles {
                 self.sync_tray(app);
             }
             if copied_changed {
-                app.bar.watch_clipboard(app.board.shows(Kind::Copied));
+                app.watch_clipboard();
             }
         }
         app.facts.sync(app);
@@ -343,12 +344,12 @@ impl Tiles {
         let clock = system::clock();
         self.set(Kind::Clock, Tile { sub: clock.date.into(), ..tile("", clock.time) });
         self.set(Kind::Date, Tile { sub: today.format("ddd").to_uppercase().into(), ..tile("", today.day.to_string()) });
-        self.set(Kind::Week, Tile { sub: "hafta".into(), ..tile("", format!("{}.", almanac::week(today))) });
+        self.set(Kind::Week, Tile { sub: tr("hafta").into(), ..tile("", format!("{}.", almanac::week(today))) });
         let passed = (now.wHour as f32 * 60.0 + now.wMinute as f32) / 1440.0;
-        self.set(Kind::Day, Tile { sub: "gün".into(), ..ring(passed, format!("%{:.0}", (passed * 100.0).floor())) });
+        self.set(Kind::Day, Tile { sub: tr("gün").into(), ..ring(passed, trf!("%{}", format_args!("{:.0}", (passed * 100.0).floor()))) });
         let year = almanac::year_progress(today);
-        self.set(Kind::Year, Tile { sub: today.year.to_string().into(), ..ring(year, format!("%{:.0}", (year * 100.0).floor())) });
-        self.set(Kind::NewYear, Tile { sub: "yılbaşına".into(), ..tile("\u{E7C1}", format!("{} gün", almanac::days_to_new_year(today))) });
+        self.set(Kind::Year, Tile { sub: today.year.to_string().into(), ..ring(year, trf!("%{}", format_args!("{:.0}", (year * 100.0).floor()))) });
+        self.set(Kind::NewYear, Tile { sub: tr("yılbaşına").into(), ..tile("\u{E7C1}", trf!("{} gün", almanac::days_to_new_year(today))) });
         let phase = almanac::moon(today);
         self.set(Kind::Moon, ring(phase, almanac::moon_name(phase).into()));
         self.set(Kind::Greeting, tile("", almanac::greeting(now.wHour as u32)));
@@ -413,13 +414,13 @@ impl Tiles {
             pomodoro = Some(next);
             self.pomodoro.set(pomodoro);
             chime(app);
-            let (name, detail) = if self.resting.get() { ("Mola zamanı", "Pomodoro bitti") } else { ("Çalışma zamanı", "Mola bitti") };
+            let (name, detail) = if self.resting.get() { (tr("Mola zamanı"), tr("Pomodoro bitti")) } else { (tr("Çalışma zamanı"), tr("Mola bitti")) };
             app.notice.show(app, crate::notice::News { glyph: "\u{E7BE}", name: name.into(), detail: detail.into(), hue: 25.0, ..Default::default() });
         }
         let shown = pomodoro.unwrap_or_else(|| Countdown::start(self.phase(), now));
         let running = pomodoro.is_some_and(|c| c.is_running());
         self.set(Kind::Pomodoro, Tile {
-            sub: if self.resting.get() { "mola" } else if running { "çalış" } else { "pomodoro" }.into(),
+            sub: if self.resting.get() { tr("mola") } else if running { tr("çalış") } else { "pomodoro" }.into(),
             chars: 5,
             ..ring(shown.progress(now), shown.text(now))
         });
@@ -483,32 +484,32 @@ impl Tiles {
         self.set(Kind::Gpu, Tile { sub: "GPU".into(), ..percent(now.load.gpu.unwrap_or(0)) });
         if app.board.shows(Kind::Bars) {
             let values = [now.cpu, Some(now.ram), now.load.gpu, now.load.disk].map(|v| v.unwrap_or(0) as f32 / 100.0);
-            self.set_row(Kind::Bars, Tile::default(), values.to_vec(), ["CPU", "RAM", "GPU", "DİSK"].map(Into::into).to_vec());
+            self.set_row(Kind::Bars, Tile::default(), values.to_vec(), ["CPU", "RAM", "GPU", tr("DİSK")].map(Into::into).to_vec());
         }
         let top = now.processes.first();
         self.set(Kind::TopApp, Tile {
             sub: top.map(|p| meters::size(p.bytes as f64)).unwrap_or_default().into(),
             ..tile("\u{E7B8}", top.map_or("…", |p| p.name.as_str()))
         });
-        self.set(Kind::Processes, Tile { sub: "işlem".into(), ..tile("\u{E9F5}", now.process_count.to_string()) });
+        self.set(Kind::Processes, Tile { sub: tr("işlem").into(), ..tile("\u{E9F5}", now.process_count.to_string()) });
         if let Some(system) = now.drives.iter().find(|d| d.root == "C:\\").or(now.drives.first()) {
             let used = 1.0 - system.free as f32 / system.total.max(1) as f32;
-            self.set(Kind::Disk, Tile { sub: "boş".into(), warn: used >= 0.9, ..ring(used, meters::size(system.free as f64)) });
+            self.set(Kind::Disk, Tile { sub: tr("boş").into(), warn: used >= 0.9, ..ring(used, meters::size(system.free as f64)) });
         }
         let free: u64 = now.drives.iter().map(|d| d.free).sum();
-        self.set(Kind::Drives, Tile { sub: format!("{} disk", now.drives.len()).into(), ..tile("\u{EDA2}", meters::size(free as f64)) });
+        self.set(Kind::Drives, Tile { sub: trf!("{} disk", now.drives.len()).into(), ..tile("\u{EDA2}", meters::size(free as f64)) });
         let (text, warn) = match now.ping {
             None => ("…".to_owned(), false),
-            Some(None) => ("Cevap yok".to_owned(), true),
+            Some(None) => (tr("Cevap yok").to_owned(), true),
             Some(Some(ms)) => (format!("{ms} ms"), ms >= 150),
         };
         self.set(Kind::Ping, Tile { warn, chars: 5, ..tile("\u{E701}", text) });
-        self.set(Kind::LocalIp, tile("\u{E968}", now.adapter.as_ref().map_or("Bağlı değil", |a| a.address.as_str())));
-        self.set(Kind::RecentFile, tile("\u{E81C}", now.opened.first().map_or("Dosya yok", |f| f.name.as_str())));
+        self.set(Kind::LocalIp, tile("\u{E968}", now.adapter.as_ref().map_or(tr("Bağlı değil"), |a| a.address.as_str())));
+        self.set(Kind::RecentFile, tile("\u{E81C}", now.opened.first().map_or(tr("Dosya yok"), |f| f.name.as_str())));
         let latest = now.downloads.first();
         self.set(Kind::LatestDownload, Tile {
             sub: latest.map(|f| recent::ago(f.changed)).unwrap_or_default().into(),
-            ..tile("\u{E896}", latest.map_or("Dosya yok", |f| f.name.as_str()))
+            ..tile("\u{E896}", latest.map_or(tr("Dosya yok"), |f| f.name.as_str()))
         });
     }
 
@@ -520,9 +521,9 @@ impl Tiles {
             Some(d) => Tile {
                 warn: d.battery.is_some_and(|b| b <= 20),
                 sub: d.name.as_str().into(),
-                ..tile(d.glyph(), d.battery.map_or("Bağlı".into(), |b| format!("%{b}")))
+                ..tile(d.glyph(), d.battery.map_or(tr("Bağlı").into(), |b| trf!("%{}", b)))
             },
-            None => Tile { sub: if devices.is_empty() { "Cihaz yok" } else { "Bağlı değil" }.into(), ..tile("\u{E7F6}", "") },
+            None => Tile { sub: if devices.is_empty() { tr("Cihaz yok") } else { tr("Bağlı değil") }.into(), ..tile("\u{E7F6}", "") },
         });
     }
 
@@ -546,7 +547,7 @@ impl Tiles {
         for kind in STORIES.into_iter().filter(|k| app.board.shows(*k)) {
             let Some(topic) = cards::topic_of(kind) else { continue };
             let items = app.feeds.news(topic);
-            let missing = if app.feeds.failed(topic) { "Habere ulaşılamadı" } else { "Yükleniyor…" };
+            let missing = if app.feeds.failed(topic) { tr("Habere ulaşılamadı") } else { tr("Yükleniyor…") };
             let at = self.stories.borrow().get(&(kind as usize)).copied().unwrap_or(0);
             let title = items.get(at % items.len().max(1)).map_or(missing, |item| item.title.as_str());
             self.set(kind, tile(kind.info().glyph, title));
@@ -554,7 +555,7 @@ impl Tiles {
         for service in Service::ALL.into_iter().filter(|s| app.board.shows(s.kind())) {
             let mark = service.kind().info().glyph;
             self.set(service.kind(), match (app.feeds.is_linked(service), app.feeds.report(service)) {
-                (false, _) => Tile { sub: "Bağla".into(), ..tile(mark, "") },
+                (false, _) => Tile { sub: tr("Bağla").into(), ..tile(mark, "") },
                 (_, Some(report)) => tile(mark, report.badge),
                 (_, None) if app.feeds.problem(service).is_some() => Tile { warn: true, ..tile(mark, "!") },
                 _ => tile(mark, "…"),
@@ -569,9 +570,9 @@ impl Tiles {
                     sub: limit.name.split(',').next().unwrap_or_default().into(),
                     warn: limit.used >= 0.9,
                     chars: 4,
-                    ..ring(limit.used, format!("%{:.0}", limit.used * 100.0))
+                    ..ring(limit.used, trf!("%{}", format_args!("{:.0}", limit.used * 100.0)))
                 },
-                None => ring(0.0, "Limitler".into()),
+                None => ring(0.0, tr("Limitler").into()),
             });
         }
     }
@@ -618,9 +619,9 @@ impl Tiles {
             let text = clipboard::text(4096).unwrap_or_default();
             let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect();
             let shown = if line.is_empty() {
-                "Yazı yok".into()
+                tr("Yazı yok").into()
             } else if clipboard::looks_secret(&text) {
-                "Gizli yazı".into()
+                tr("Gizli yazı").into()
             } else {
                 line
             };
@@ -658,8 +659,8 @@ impl Tiles {
             chime(app);
             app.notice.show(app, crate::notice::News {
                 glyph: "\u{EC32}",
-                name: "Biraz ara ver".into(),
-                detail: format!("{limit} dakikadır aralıksız çalışıyorsun"),
+                name: tr("Biraz ara ver").into(),
+                detail: trf!("{} dakikadır aralıksız çalışıyorsun", limit),
                 hue: 165.0,
                 ..Default::default()
             });
@@ -679,9 +680,9 @@ impl Tiles {
             app.notice.show(app, crate::notice::News {
                 glyph: "\u{EA8F}",
                 name: time,
-                detail: "Alarm".into(),
+                detail: tr("Alarm").into(),
                 hue: 25.0,
-                action: Some(("Kapat", |app| app.island.stop_ringing())),
+                action: Some((tr("Kapat"), |app| app.island.stop_ringing())),
                 stay: true,
                 ..Default::default()
             });
@@ -776,25 +777,25 @@ impl Tiles {
     }
 
     pub fn levels_changed(&self, app: &App) {
-        let show = |v: f32| format!("%{:.0}", v * 100.0);
+        let show = |v: f32| trf!("%{}", format_args!("{:.0}", v * 100.0));
         let speaker = app.quick.level(Device::Speaker);
-        let text = if !speaker.present { "Yok".into() } else if speaker.muted { "Sessiz".into() } else { show(speaker.volume) };
+        let text = if !speaker.present { tr("Yok").into() } else if speaker.muted { tr("Sessiz").into() } else { show(speaker.volume) };
         self.set(Kind::Volume, Tile { chars: 4, ..tile(quick::volume_glyph(speaker), text) });
         let mic = app.quick.level(Device::Microphone);
         let (glyph, text) = match mic {
-            m if !m.present => ("\u{F781}", "Yok".to_owned()),
-            m if m.muted => ("\u{F781}", "Kapalı".to_owned()),
+            m if !m.present => ("\u{F781}", tr("Yok").to_owned()),
+            m if m.muted => ("\u{F781}", tr("Kapalı").to_owned()),
             m => ("\u{E720}", show(m.volume)),
         };
         self.set(Kind::Mic, Tile { warn: mic.present && mic.muted, ..tile(glyph, text) });
         let screen = app.quick.screen();
-        self.set(Kind::Brightness, tile("\u{E706}", screen.map_or("Yok".into(), show)));
+        self.set(Kind::Brightness, tile("\u{E706}", screen.map_or(tr("Yok").into(), show)));
         self.set(Kind::DarkMode, Tile { on: quick::is_dark(), ..tile("\u{E708}", "") });
     }
 
     pub fn network_changed(&self, app: &App) {
         let status = app.quick.status();
-        let name = if status.name.is_empty() { "Bağlantı yok".to_owned() } else { status.name.clone() };
+        let name = if status.name.is_empty() { tr("Bağlantı yok").to_owned() } else { status.name.clone() };
         // Oturum açılırken ağ bardan sonra gelir; hava durumu dakikayı beklemesin.
         if status.online && self.shows(app, WEATHER) {
             app.island.refresh_weather();
@@ -810,23 +811,23 @@ impl Tiles {
         let (first, done, total) = app.island.todo_summary();
         self.set(Kind::Todo, match first {
             Some(text) => tile("\u{E739}", text),
-            None => Tile { on: true, ..tile("\u{E73A}", if total == 0 { "İş yok" } else { "Hepsi bitti" }) },
+            None => Tile { on: true, ..tile("\u{E73A}", if total == 0 { tr("İş yok") } else { tr("Hepsi bitti") }) },
         });
         self.set(Kind::TodoCount, ring(done as f32 / total.max(1) as f32, format!("{done}/{total}")));
         let (today, near) = app.island.todo_days();
-        self.set(Kind::Today, Tile { sub: "bugün".into(), ..tile("\u{E8BF}", today.to_string()) });
+        self.set(Kind::Today, Tile { sub: tr("bugün").into(), ..tile("\u{E8BF}", today.to_string()) });
         self.set(Kind::Deadline, match near {
             Some((text, days)) => Tile {
                 warn: days <= 0,
                 sub: match days {
-                    ..0 => "gecikti".into(),
-                    0 => "bugün".into(),
-                    1 => "yarın".into(),
-                    _ => format!("{days} gün").into(),
+                    ..0 => tr("gecikti").into(),
+                    0 => tr("bugün").into(),
+                    1 => tr("yarın").into(),
+                    _ => trf!("{} gün", days).into(),
                 },
                 ..tile("\u{E823}", text)
             },
-            None => tile("\u{E823}", "Tarihli iş yok"),
+            None => tile("\u{E823}", tr("Tarihli iş yok")),
         });
         self.update_agenda(app);
         app.cards.refresh_only(app, &[Card::Agenda]);
@@ -848,10 +849,10 @@ impl Tiles {
             (next.map(|t| (t.text.clone(), t.minute().filter(|_| t.date() == Some(today)))), marks)
         });
         let (text, when) = match next {
-            Some((text, Some(minute))) if minute >= now => (text, format!("{}, {} sonra", hm(minute), almanac::duration((minute - now) as u64))),
+            Some((text, Some(minute))) if minute >= now => (text, trf!("{}, {} sonra", hm(minute), almanac::duration((minute - now) as u64))),
             Some((text, Some(minute))) => (text, hm(minute)),
-            Some((text, None)) => (text, "bugün".into()),
-            None => ("Bugün boş".into(), today.format("d MMMM")),
+            Some((text, None)) => (text, tr("bugün").into()),
+            None => (tr("Bugün boş").into(), today.format("d MMMM")),
         };
         let leaf = Tile { sub: today.format("ddd").to_uppercase().into(), value: now as f32 / 1440.0, ..tile("", today.day.to_string()) };
         let old = self.model.row_data(Kind::Agenda as usize);
@@ -878,24 +879,24 @@ impl Tiles {
         };
         self.set(Kind::Weather, sky(f.sky as i32, format!("{}°", f.temperature), f.text));
         if let Some(day) = f.days.get(1) {
-            self.set(Kind::Tomorrow, sky(day.sky as i32, format!("{}° / {}°", day.high, day.low), "yarın"));
+            self.set(Kind::Tomorrow, sky(day.sky as i32, format!("{}° / {}°", day.high, day.low), tr("yarın")));
         }
         let rain = f.hours.iter().map(|h| h.rain).max().unwrap_or(0);
-        self.set(Kind::Rain, Tile { sub: "yağış".into(), ..ring(rain as f32 / 100.0, format!("%{rain}")) });
-        self.set(Kind::Wind, Tile { sub: format!("km/sa {}", f.wind_from).into(), ..tile("\u{EBE6}", f.wind.to_string()) });
-        self.set(Kind::Humidity, Tile { sub: "nem".into(), ..ring(f.humidity as f32 / 100.0, format!("%{}", f.humidity)) });
+        self.set(Kind::Rain, Tile { sub: tr("yağış").into(), ..ring(rain as f32 / 100.0, trf!("%{}", rain)) });
+        self.set(Kind::Wind, Tile { sub: trf!("km/sa {}", f.wind_from).into(), ..tile("\u{EBE6}", f.wind.to_string()) });
+        self.set(Kind::Humidity, Tile { sub: tr("nem").into(), ..ring(f.humidity as f32 / 100.0, trf!("%{}", f.humidity)) });
         self.set(Kind::Uv, Tile { sub: cards::uv_name(f.uv).into(), ..tile("\u{E706}", format!("UV {:.0}", f.uv)) });
         self.update_sun(f);
         self.set(Kind::Air, match &f.air {
-            Some(air) => Tile { warn: air.index > 60, sub: air.text().into(), ..tile("\u{E9CA}", format!("HKİ {}", air.index)) },
-            None => Tile { sub: "Ölçüm yok".into(), ..tile("\u{E9CA}", "") },
+            Some(air) => Tile { warn: air.index > 60, sub: air.text().into(), ..tile("\u{E9CA}", trf!("HKİ {}", air.index)) },
+            None => Tile { sub: tr("Ölçüm yok").into(), ..tile("\u{E9CA}", "") },
         });
     }
 
     fn update_sun(&self, f: &Forecast) {
         if !f.sun.is_empty() {
             let (rising, time) = cards::next_sun(&f.sun, almanac::minute_of_day());
-            let (glyph, sub) = if rising { ("\u{ED39}", "doğuş") } else { ("\u{ED3A}", "batış") };
+            let (glyph, sub) = if rising { ("\u{ED39}", tr("doğuş")) } else { ("\u{ED3A}", tr("batış")) };
             self.set(Kind::Sun, Tile { sub: sub.into(), ..tile(glyph, time) });
         }
     }
@@ -903,9 +904,9 @@ impl Tiles {
     /// Adanın sayacı değişti veya başka süre seçildi.
     pub fn timer_changed(&self, app: &App) {
         let tile = match app.island.countdown() {
-            Some((_, _, true)) => Tile { warn: true, ..ring(1.0, "Süre doldu".into()) },
+            Some((_, _, true)) => Tile { warn: true, ..ring(1.0, tr("Süre doldu").into()) },
             Some((progress, text, false)) => Tile { chars: text.len() as i32, ..ring(progress, text) },
-            None => Tile { sub: "sayaç".into(), ..ring(0.0, format!("{} dk", self.saved.borrow().timer)) },
+            None => Tile { sub: tr("zamanlayıcı").into(), ..ring(0.0, trf!("{} dk", self.saved.borrow().timer)) },
         };
         self.set(Kind::Timer, tile);
         app.cards.refresh_only(app, &[Card::Timer]);
@@ -913,7 +914,7 @@ impl Tiles {
 
     pub fn update_note(&self) {
         let text = fs::read_to_string(&self.note_file).unwrap_or_default();
-        let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("Not ekle").to_owned();
+        let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(tr("Not ekle")).to_owned();
         self.set(Kind::Note, tile("\u{E70B}", line));
     }
 
@@ -934,7 +935,7 @@ impl Tiles {
         }
         let (city, zone) = CITIES[self.saved.borrow().city % CITIES.len()];
         let time = almanac::time_in(zone).map_or("--:--".into(), |(h, m)| format!("{h:02}:{m:02}"));
-        self.set(Kind::World, Tile { sub: city.into(), ..tile("", time) });
+        self.set(Kind::World, Tile { sub: tr(city).into(), ..tile("", time) });
     }
 
     /// Günlük sayılar yeni günde sıfırdan başlar.
@@ -952,20 +953,20 @@ impl Tiles {
     fn update_saved(&self) {
         self.start_day();
         let saved = self.saved.borrow();
-        self.set(Kind::Water, Tile { on: saved.water >= saved.water_goal, sub: "bardak".into(), ..tile("\u{EB42}", saved.water.to_string()) });
+        self.set(Kind::Water, Tile { on: saved.water >= saved.water_goal, sub: tr("bardak").into(), ..tile("\u{EB42}", saved.water.to_string()) });
         self.set(Kind::Counter, tile("\u{E8EF}", saved.counter.to_string()));
-        self.set(Kind::Alarm, Tile { on: saved.alarm_at.is_some(), sub: if saved.alarm_at.is_some() { "kurulu" } else { "kapalı" }.into(), ..tile("\u{EA8F}", hm(saved.alarm)) });
+        self.set(Kind::Alarm, Tile { on: saved.alarm_at.is_some(), sub: if saved.alarm_at.is_some() { tr("kurulu") } else { tr("kapalı") }.into(), ..tile("\u{EA8F}", hm(saved.alarm)) });
         let left = saved.work_end as i64 - almanac::minute_of_day() as i64;
         self.set(Kind::WorkEnd, Tile {
-            sub: format!("{} çıkış", hm(saved.work_end)).into(),
-            ..tile("\u{E821}", if left > 0 { almanac::duration(left as u64) } else { "Mesai bitti".into() })
+            sub: trf!("{} çıkış", hm(saved.work_end)).into(),
+            ..tile("\u{E821}", if left > 0 { almanac::duration(left as u64) } else { tr("Mesai bitti").into() })
         });
         let (busy, limit) = (self.busy.get(), saved.break_after.max(1));
-        self.set(Kind::Break, Tile { sub: "mola".into(), warn: busy >= limit, ..ring(busy as f32 / limit as f32, format!("{busy}/{limit} dk")) });
-        self.set(Kind::ScreenTime, Tile { sub: "bugün".into(), ..tile("\u{E7F4}", almanac::duration(saved.screen_minutes as u64)) });
+        self.set(Kind::Break, Tile { sub: tr("mola").into(), warn: busy >= limit, ..ring(busy as f32 / limit as f32, trf!("{}/{} dk", busy, limit)) });
+        self.set(Kind::ScreenTime, Tile { sub: tr("bugün").into(), ..tile("\u{E7F4}", almanac::duration(saved.screen_minutes as u64)) });
         let day = Date::today();
         let done = saved.habits.iter().filter(|h| h.done(day)).count();
-        self.set(Kind::Habit, ring(done as f32 / saved.habits.len().max(1) as f32, if saved.habits.is_empty() { "Alışkanlık ekle".into() } else { format!("{done}/{}", saved.habits.len()) }));
+        self.set(Kind::Habit, ring(done as f32 / saved.habits.len().max(1) as f32, if saved.habits.is_empty() { tr("Alışkanlık ekle").into() } else { format!("{done}/{}", saved.habits.len()) }));
     }
 
     pub fn change_saved(&self, change: impl FnOnce(&mut Saved)) {
@@ -1201,6 +1202,9 @@ impl Tiles {
             }
             // İkisi de seçileni klavyenin olduğu pencereye yazar.
             Kind::Clipboard | Kind::Copied => {
+                if app.bar.config().replace_clipboard {
+                    return app.clips.toggle(app);
+                }
                 app.close_popups();
                 keys::shortcut(&[VK_LWIN, VK_V]);
             }
@@ -1222,14 +1226,14 @@ impl Tiles {
             Kind::Picker => app.lens.start(app, Job::Color),
             Kind::ReadText => app.lens.start(app, Job::Text),
             Kind::Password => match clipboard::set_secret(&password()) {
-                Ok(()) => self.done(kind, "Kopyalandı"),
+                Ok(()) => self.done(kind, tr("Kopyalandı")),
                 Err(e) => crate::log(&format!("şifre kopyalanamadı: {e}")),
             },
             Kind::Dice => {
                 self.set(kind, tile("\u{F158}", (random_below(6) + 1).to_string()));
             }
-            Kind::Coin => self.set(kind, tile("\u{E8C7}", ["Yazı", "Tura"][random_below(2)])),
-            Kind::Decide => self.set(kind, tile("\u{E897}", ["Evet", "Hayır"][random_below(2)])),
+            Kind::Coin => self.set(kind, tile("\u{E8C7}", [tr("Yazı"), tr("Tura")][random_below(2)])),
+            Kind::Decide => self.set(kind, tile("\u{E897}", [tr("Evet"), tr("Hayır")][random_below(2)])),
             Kind::Apps | Kind::Island => {}
             // Kendi işi olmayan her widget kendi kartını açar.
             _ => self.open_card(app, kind),
@@ -1239,15 +1243,15 @@ impl Tiles {
     /// Widget'ın kart açmadan yaptığı iş: orta tuşta ve sağ tık menüsünde.
     pub fn quick_action(&self, app: &App, kind: Kind) -> Option<&'static str> {
         Some(match kind {
-            Kind::Timer if app.island.countdown().is_some_and(|(_, _, over)| over) => "Kapat",
-            Kind::Timer if app.island.countdown_runs() => "Duraklat",
-            Kind::Pomodoro if self.pomodoro_state().2 => "Duraklat",
-            Kind::Stopwatch if self.stopwatch_state().1 => "Durdur",
-            Kind::Timer | Kind::Pomodoro | Kind::Stopwatch => "Başlat",
-            Kind::Alarm => if self.saved.borrow().alarm_at.is_some() { "Alarmı kapat" } else { "Alarmı kur" },
-            Kind::Break => "Ara verdim",
-            Kind::Water => "Bir bardak ekle",
-            Kind::Counter => "Artır",
+            Kind::Timer if app.island.countdown().is_some_and(|(_, _, over)| over) => tr("Kapat"),
+            Kind::Timer if app.island.countdown_runs() => tr("Duraklat"),
+            Kind::Pomodoro if self.pomodoro_state().2 => tr("Duraklat"),
+            Kind::Stopwatch if self.stopwatch_state().1 => tr("Durdur"),
+            Kind::Timer | Kind::Pomodoro | Kind::Stopwatch => tr("Başlat"),
+            Kind::Alarm => if self.saved.borrow().alarm_at.is_some() { tr("Alarmı kapat") } else { tr("Alarmı kur") },
+            Kind::Break => tr("Ara verdim"),
+            Kind::Water => tr("Bir bardak ekle"),
+            Kind::Counter => tr("Artır"),
             _ => return None,
         })
     }

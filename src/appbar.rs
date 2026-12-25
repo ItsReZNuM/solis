@@ -7,19 +7,19 @@ use std::ffi::c_void;
 
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::*;
-use windows::Win32::Graphics::Gdi::*;
+
 use windows::Win32::System::DataExchange::{AddClipboardFormatListener, RemoveClipboardFormatListener};
 use windows::Win32::System::Power::{POWERBROADCAST_SETTING, RegisterPowerSettingNotification};
 use windows::Win32::System::RemoteDesktop::{NOTIFY_FOR_THIS_SESSION, WTSRegisterSessionNotification};
 use windows::Win32::System::SystemServices::*;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
-use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
 use crate::config::{Config, Edge};
 use crate::geometry::{self, Rect};
+use crate::monitors::{self, Monitor, from_win};
 
 const CALLBACK: u32 = WM_APP + 1;
 
@@ -42,6 +42,8 @@ pub enum Event {
     Copied,
     /// Ekran kapandı, kilitlendi veya geri geldi.
     Sleep,
+    /// Bir ekran takıldı, çıkarıldı ya da ayarı değişti.
+    Screens,
     /// Sol tuşa barın üstünde basıldı.
     Pressed,
     /// Basılan sol tuş bırakıldı, tıklamanın işi bitti.
@@ -50,6 +52,8 @@ pub enum Event {
 
 pub struct AppBar {
     hwnd: HWND,
+    /// Durduğu ekranın adı; boşsa birincil ekran.
+    screen: Option<String>,
     config: Cell<Config>,
     /// Pencerenin durması gereken yer. Başka kim taşımak isterse istesin bu geçerli.
     rect: Cell<Option<Rect>>,
@@ -79,13 +83,28 @@ pub struct AppBar {
     pointer: Cell<bool>,
     locked: Cell<bool>,
     screen_off: Cell<bool>,
+    /// Pano dinleniyor.
+    copies: Cell<bool>,
 }
 
 impl AppBar {
     /// Pencere program boyunca yaşadığı için bar da bilerek sızdırılır.
     pub fn attach(hwnd: HWND, config: Config, on_event: Box<dyn Fn(Event)>) -> &'static Self {
+        let bar = Self::place(hwnd, None, config, on_event);
+        bar.listen();
+        bar
+    }
+
+    /// Birincil olmayan bir ekrana. Bütün bilgisayarı ilgilendiren haberleri
+    /// asıl bar dinler.
+    pub fn attach_beside(hwnd: HWND, config: Config, screen: &str, on_event: Box<dyn Fn(Event)>) -> &'static Self {
+        Self::place(hwnd, Some(screen.to_owned()), config, on_event)
+    }
+
+    fn place(hwnd: HWND, screen: Option<String>, config: Config, on_event: Box<dyn Fn(Event)>) -> &'static Self {
         let bar: &'static Self = Box::leak(Box::new(Self {
             hwnd,
+            screen,
             config: Cell::new(config),
             rect: Cell::new(None),
             taskbar_created: unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) },
@@ -104,6 +123,7 @@ impl AppBar {
             pointer: Cell::new(false),
             locked: Cell::new(false),
             screen_off: Cell::new(false),
+            copies: Cell::new(false),
         }));
         unsafe {
             if !SetWindowSubclass(hwnd, Some(subclass), 1, bar as *const Self as usize).as_bool() {
@@ -116,6 +136,12 @@ impl AppBar {
             let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, (&raw const corner).cast::<c_void>(), 4);
             let _ = DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, (&raw const border).cast::<c_void>(), 4);
         }
+        bar.register();
+        bar
+    }
+
+    fn listen(&self) {
+        let hwnd = self.hwnd;
         if !unsafe { RegisterShellHookWindow(hwnd) }.as_bool() {
             crate::log("açılan pencereler izlenemiyor");
         }
@@ -128,8 +154,13 @@ impl AppBar {
         if let Err(e) = unsafe { WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) } {
             crate::log(&format!("kilit ekranı izlenemiyor: {e}"));
         }
-        bar.register();
-        bar
+    }
+
+    pub fn monitor(&self) -> Option<Monitor> {
+        let Some(name) = &self.screen else { return monitors::primary() };
+        // Çıkarılan ekranın barı birazdan kapanır.
+        let name = name.trim_end_matches(crate::twins::PRETEND);
+        monitors::all().into_iter().find(|m| m.name == name)
     }
 
     pub fn apply(&self, config: Config) {
@@ -198,6 +229,9 @@ impl AppBar {
 
     /// Panodaki değişiklikler yalnızca onu gösteren widget varken dinlenir.
     pub fn watch_clipboard(&self, on: bool) {
+        if self.copies.replace(on) == on {
+            return;
+        }
         let result = unsafe { if on { AddClipboardFormatListener(self.hwnd) } else { RemoveClipboardFormatListener(self.hwnd) } };
         if let Err(e) = result {
             crate::log(&format!("pano dinlenemiyor: {e}"));
@@ -236,10 +270,7 @@ impl AppBar {
     }
 
     fn reposition(&self) {
-        let Some((screen, dpi)) = primary_monitor() else {
-            crate::log("birincil ekran okunamadı");
-            return;
-        };
+        let Some(Monitor { area: screen, dpi, .. }) = self.monitor() else { return };
         let Config { edge, height, hide_for_maximized, .. } = self.config.get();
         let height = geometry::scale(height, dpi);
 
@@ -256,6 +287,8 @@ impl AppBar {
         }
         // Çekilen bar yer ayırmaz: büyüyen pencere bütün ekranı kaplar. Kaydı
         // yine de durur, tam ekran haberleri onunla gelir.
+        // Öteki ekranların barı çekilmez, yerini hep ayırır.
+        let hide_for_maximized = hide_for_maximized && self.screen.is_none();
         let kept = if hide_for_maximized { 0 } else { height };
         let mut asked = APPBARDATA { rc: to_win(geometry::strip(from_win(data.rc), edge, kept)), ..data };
         unsafe { SHAppBarMessage(ABM_SETPOS, &mut asked) };
@@ -293,7 +326,7 @@ impl AppBar {
     /// Win+D'ye basınca bar kaybolmasın. Öndeki pencere değişince de çağrılır.
     pub fn update_fullscreen(&self) {
         // Yer ayrılmayınca büyütülmüş pencere de ekranı kaplar; onu `tuck` yönetir.
-        let maximized = || self.config.get().hide_for_maximized && primary_monitor().is_some_and(|(screen, _)| crate::apps::is_under_maximized(screen));
+        let maximized = || self.config.get().hide_for_maximized && self.monitor().is_some_and(|m| crate::apps::is_under_maximized(m.area));
         let fullscreen = self.covered.get() && !maximized() && !crate::apps::desktop_in_front();
         if fullscreen == self.fullscreen.replace(fullscreen) {
             return;
@@ -334,6 +367,8 @@ unsafe extern "system" fn subclass(
             style.styleNew = (style.styleNew | (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED).0) & !WS_EX_APPWINDOW.0;
             result
         }
+        // Çerçevemiz yok; Windows'un çizdiği başlık bir an görünebiliyordu.
+        WM_NCPAINT => LRESULT(0),
         WM_WINDOWPOSCHANGING => {
             if let Some(rect) = bar.rect.get() {
                 let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
@@ -364,6 +399,7 @@ unsafe extern "system" fn subclass(
             bar.reposition();
             // Yeni ekran veya çözünürlük kendi renkleriyle gelir.
             crate::screen::refresh_warm();
+            (bar.on_event)(Event::Screens);
             result
         }
         WM_WTSSESSION_CHANGE if matches!(wparam.0 as u32, WTS_SESSION_LOCK | WTS_SESSION_UNLOCK) => {
@@ -450,23 +486,6 @@ fn screen_state(wparam: WPARAM, lparam: LPARAM) -> Option<bool> {
     (setting.PowerSetting == GUID_CONSOLE_DISPLAY_STATE).then(|| setting.Data[0] != 0)
 }
 
-pub fn primary_monitor() -> Option<(Rect, u32)> {
-    unsafe {
-        let monitor = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
-            return None;
-        }
-        let (mut x, mut y) = (96, 96);
-        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y);
-        Some((from_win(info.rcMonitor), y))
-    }
-}
-
 fn to_win(r: Rect) -> RECT {
     RECT { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
-}
-
-fn from_win(r: RECT) -> Rect {
-    Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
 }

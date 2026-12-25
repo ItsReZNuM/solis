@@ -16,6 +16,7 @@ use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::core::{HSTRING, Ref, Result, implement};
 
+use crate::lang::tr;
 use crate::cards::{line, words};
 use crate::store::{Store, drop_row};
 use crate::widgets::{Card, Kind};
@@ -73,7 +74,7 @@ impl Shelf {
     fn dropped(&self, app: &App, paths: Vec<String>) {
         self.0.change(|shelf| shelf.add(paths));
         if !app.island.visible_cards(app).contains(&Card::Shelf) {
-            let pointer = app.bar.cursor().map_or(0.0, |(x, _)| x as f32 / app.scale());
+            let pointer = app.here().cursor().map_or(0.0, |(x, _)| x as f32 / app.scale());
             let center = app.board.center_of(Kind::Shelf).unwrap_or(pointer);
             app.island.toggle_card(app, Card::Shelf, center);
         }
@@ -101,10 +102,8 @@ impl Shelf {
         if files.is_empty() {
             return;
         }
-        // Pano, içeriği bizden sonra da versin.
-        let result = data_of(&files).and_then(|data| unsafe { OleSetClipboard(&data).and_then(|()| OleFlushClipboard()) });
-        match result {
-            Ok(()) => app.tiles.done(Kind::Shelf, "Kopyalandı"),
+        match copy(&files) {
+            Ok(()) => app.tiles.done(Kind::Shelf, tr("Kopyalandı")),
             Err(e) => crate::log(&format!("raftakiler kopyalanamadı: {e}")),
         }
     }
@@ -112,17 +111,9 @@ impl Shelf {
     /// Satırı tutup sürüklemek dosyayı sürüklemektir. Bırakılana kadar dönmez.
     pub fn drag(&self, app: &App, row: usize) {
         let Some(path) = self.path(row) else { return };
-        let window = app.island.panel().window();
-        // "Taşı" izni verilmez: aynı diskte Gezgin asıl dosyayı yerinden alırdı.
         app.island.hold_open(true);
-        let result = data_of(&[path])
-            .and_then(|data| unsafe { SHDoDragDrop(Some(app.island.hwnd()), &data, None, DROPEFFECT_COPY | DROPEFFECT_LINK) });
+        drag_out(app.island.hwnd(), app.island.panel().window(), &path);
         app.island.hold_open(false);
-        // Fare tuşunun bırakıldığını Windows bize söylemez.
-        window.dispatch_event(WindowEvent::PointerExited);
-        if let Err(e) = result {
-            crate::log(&format!("dosya sürüklenemedi: {e}"));
-        }
         self.tidy();
     }
 
@@ -160,12 +151,34 @@ impl Shelf {
             })
             .collect();
         let state = CardState {
-            note: "Dosyaları bara sürükleyip bırak, burada beklesinler. Sonra istediğin yere sürükle.".into(),
-            actions: if lines.is_empty() { words(&[]) } else { words(&["Kopyala", "Boşalt"]) },
+            note: tr("Dosyaları bara sürükleyip bırak, burada beklesinler. Sonra istediğin yere sürükle.").into(),
+            actions: if lines.is_empty() { words(&[]) } else { words(&[tr("Kopyala"), tr("Boşalt")]) },
             value: -1.0,
             ..Default::default()
         };
         (state, lines)
+    }
+}
+
+/// Dosyaları panoya koyar.
+pub fn copy(files: &[String]) -> Result<()> {
+    // Pano, içeriği bizden sonra da versin.
+    data_of(files).and_then(|data| unsafe { OleSetClipboard(&data).and_then(|()| OleFlushClipboard()) })
+}
+
+/// Dosyayı pencereden dışarı sürükletir, bırakılana kadar dönmez. Bir yere
+/// bırakıldıysa doğru döner.
+pub fn drag_out(from: HWND, window: &slint::Window, path: &str) -> bool {
+    // "Taşı" izni verilmez: aynı diskte Gezgin asıl dosyayı yerinden alırdı.
+    let result = data_of(&[path.to_owned()]).and_then(|data| unsafe { SHDoDragDrop(Some(from), &data, None, DROPEFFECT_COPY | DROPEFFECT_LINK) });
+    // Fare tuşunun bırakıldığını Windows bize söylemez.
+    window.dispatch_event(WindowEvent::PointerExited);
+    match result {
+        Ok(effect) => effect != DROPEFFECT_NONE,
+        Err(e) => {
+            crate::log(&format!("dosya sürüklenemedi: {e}"));
+            false
+        }
     }
 }
 
@@ -216,22 +229,24 @@ fn harmless(allowed: DROPEFFECT, files: bool) -> DROPEFFECT {
 }
 
 fn show_ready(on: bool) {
-    on_app(move |app| Data::get(&app.ui).set_files_over(on));
+    on_app(move |app| app.each_bar(|ui| Data::get(ui).set_files_over(on)));
+}
+
+/// Windows'un dosya listesindeki yollar.
+pub fn paths(list: HDROP) -> Vec<String> {
+    let name = |i: u32| unsafe {
+        let mut name = vec![0u16; DragQueryFileW(list, i, None) as usize + 1];
+        let len = DragQueryFileW(list, i, Some(&mut name)) as usize;
+        String::from_utf16_lossy(&name[..len])
+    };
+    let count = unsafe { DragQueryFileW(list, u32::MAX, None) };
+    (0..count).map(name).filter(|path| !path.is_empty()).collect()
 }
 
 fn read(data: &IDataObject) -> Result<Vec<String>> {
     unsafe {
         let mut medium = data.GetData(&FILES)?;
-        let drop = HDROP(medium.u.hGlobal.0);
-        let count = DragQueryFileW(drop, u32::MAX, None);
-        let paths = (0..count)
-            .map(|i| {
-                let mut name = vec![0u16; DragQueryFileW(drop, i, None) as usize + 1];
-                let len = DragQueryFileW(drop, i, Some(&mut name)) as usize;
-                String::from_utf16_lossy(&name[..len])
-            })
-            .filter(|path| !path.is_empty())
-            .collect();
+        let paths = paths(HDROP(medium.u.hGlobal.0));
         ReleaseStgMedium(&mut medium);
         Ok(paths)
     }

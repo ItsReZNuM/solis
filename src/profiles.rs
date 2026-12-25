@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::lang::tr;
 use crate::cards::line;
 use crate::config::Config;
 use crate::layout::Layout;
@@ -113,7 +114,7 @@ impl Profiles {
         }
         let (layout, config) = now(app);
         if !self.0.change(|book| book.add(name, layout, config)) && !name.is_empty() {
-            crate::cards::tell(app, "Profil eklenemedi", format!("En çok {MOST} profil olabilir"));
+            crate::cards::tell(app, tr("Profil eklenemedi"), trf!("En çok {} profil olabilir", MOST));
         }
         self.changed(app);
     }
@@ -151,10 +152,10 @@ impl Profiles {
     }
 
     pub fn card(&self) -> (CardState, Vec<Line>) {
-        let lines = self.names().into_iter().map(|(name, on)| Line { on, detail: if on { "Açık" } else { "" }.into(), ..line("\u{E748}", name) }).collect();
+        let lines = self.names().into_iter().map(|(name, on)| Line { on, detail: if on { tr("Açık") } else { "" }.into(), ..line("\u{E748}", name) }).collect();
         let state = CardState {
-            ask: "Barı yeni adla kaydet, Enter".into(),
-            note: "Barın şu anki hali ilk profilin olur. Sonra ikinciyi ekle, barı değiştir; her profil kendi halini hatırlar.".into(),
+            ask: tr("Barı yeni adla kaydet, Enter").into(),
+            note: tr("Barın şu anki hali ilk profilin olur. Sonra ikinciyi ekle, barı değiştir; her profil kendi halini hatırlar.").into(),
             value: -1.0,
             ..Default::default()
         };

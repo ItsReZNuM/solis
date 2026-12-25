@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use slint::{Global, Image, Model, ModelRc, VecModel};
 
+use crate::lang::tr;
 use crate::almanac::{self, CITIES};
 use crate::calendar::Date;
 use crate::catalog::{self, Pixels};
@@ -256,7 +257,7 @@ impl Cards {
                             detail: time.map(|(h, m)| difference(h as i32 * 60 + m as i32 - here)).unwrap_or_default().into(),
                             value: time.map_or("--:--".into(), |(h, m)| format!("{h:02}:{m:02}")).into(),
                             on: i == chosen,
-                            ..line(if night { "\u{E708}" } else { "\u{E706}" }, *city)
+                            ..line(if night { "\u{E708}" } else { "\u{E706}" }, tr(city))
                         }
                     })
                     .collect();
@@ -268,11 +269,11 @@ impl Cards {
                     let now = almanac::minute_of_day();
                     let length = down.saturating_sub(up);
                     let mut lines = vec![
-                        Line { value: clock(up).into(), ..line("\u{ED39}", "Gün doğumu") },
-                        Line { value: clock(down).into(), ..line("\u{ED3A}", "Gün batımı") },
-                        Line { value: format!("{} sa {} dk", length / 60, length % 60).into(), ..line("\u{E706}", "Gün uzunluğu") },
+                        Line { value: clock(up).into(), ..line("\u{ED39}", tr("Gün doğumu")) },
+                        Line { value: clock(down).into(), ..line("\u{ED3A}", tr("Gün batımı")) },
+                        Line { value: trf!("{} sa {} dk", length / 60, length % 60).into(), ..line("\u{E706}", tr("Gün uzunluğu")) },
                     ];
-                    lines.push(Line { value: format!("{} {}", finance::number(f.uv as f64, 1), uv_name(f.uv)).into(), ..line("\u{E7B3}", "En yüksek UV") });
+                    lines.push(Line { value: format!("{} {}", finance::number(f.uv as f64, 1), uv_name(f.uv)).into(), ..line("\u{E7B3}", tr("En yüksek UV")) });
                     (CardState { big: next_sun(&f.sun, now).1.into(), ..none }, lines)
                 }
                 None => (CardState { note: no_weather(app).into(), ..none }, vec![]),
@@ -282,13 +283,13 @@ impl Cards {
                 let until = |target: f32| {
                     let days = ((target - phase).rem_euclid(1.0) * 29.53).round() as i64;
                     let day = today.add_days(days);
-                    if days == 0 { "Bugün".to_owned() } else { format!("{}, {days} gün", day.format("d MMM")) }
+                    if days == 0 { tr("Bugün").to_owned() } else { trf!("{}, {} gün", day.format("d MMM"), days) }
                 };
                 let lit = (1.0 - (phase * std::f32::consts::TAU).cos()) / 2.0;
                 (CardState { value: phase, big: almanac::moon_name(phase).into(), ..none }, vec![
-                    Line { value: format!("%{:.0}", lit * 100.0).into(), ..line("\u{E706}", "Aydınlık") },
-                    Line { value: until(0.5).into(), ..line("\u{E91F}", "Dolunay") },
-                    Line { value: until(0.0).into(), ..line("\u{EA3A}", "Yeni ay") },
+                    Line { value: trf!("%{}", format_args!("{:.0}", lit * 100.0)).into(), ..line("\u{E706}", tr("Aydınlık")) },
+                    Line { value: until(0.5).into(), ..line("\u{E91F}", tr("Dolunay")) },
+                    Line { value: until(0.0).into(), ..line("\u{EA3A}", tr("Yeni ay")) },
                 ])
             }
             Card::Agenda => self.agenda(app, today),
@@ -296,15 +297,15 @@ impl Cards {
                 let day = today.to_days() - Date::new(today.year, 1, 1).to_days() + 1;
                 let left = almanac::days_to_new_year(today);
                 let leap = Date::new(today.year, 12, 31).to_days() - Date::new(today.year, 1, 1).to_days() == 365;
-                (CardState { title: today.year.to_string().into(), sub: format!("{left} gün kaldı").into(), value: day as f32, warn: leap, ..none }, vec![])
+                (CardState { title: today.year.to_string().into(), sub: trf!("{} gün kaldı", left).into(), value: day as f32, warn: leap, ..none }, vec![])
             }
             Card::Hourly => app.island.with_forecast(|forecast| {
                 let greeting = almanac::greeting(almanac::minute_of_day() / 60);
                 let lines = forecast.map_or(vec![], |f| {
                     vec![
-                        line("\u{E9CA}", format!("Hissedilen {}°", f.feels_like)),
-                        line("\u{EB42}", format!("Nem %{}", f.humidity)),
-                        line("\u{EBE6}", format!("{} km/sa {}", f.wind, f.wind_from)),
+                        line("\u{E9CA}", trf!("Hissedilen {}°", f.feels_like)),
+                        line("\u{EB42}", trf!("Nem %{}", f.humidity)),
+                        line("\u{EBE6}", trf!("{} km/sa {}", f.wind, f.wind_from)),
                         line("\u{E706}", format!("UV {}", finance::number(f.uv as f64, 1))),
                     ]
                 });
@@ -315,7 +316,7 @@ impl Cards {
                     let row = |name: &str, value: f32| Line { value: format!("{value:.0}").into(), detail: "µg/m³".into(), ..line("", name) };
                     (
                         CardState { value: (air.index as f32 / 100.0).min(1.0), warn: air.index > 60, big: air.index.to_string().into(), sub: air.text().into(), ..none },
-                        vec![row("İnce toz (PM2,5)", air.fine), row("Toz (PM10)", air.coarse), row("Ozon", air.ozone)],
+                        vec![row(tr("İnce toz (PM2,5)"), air.fine), row(tr("Toz (PM10)"), air.coarse), row(tr("Ozon"), air.ozone)],
                     )
                 }
                 None => (CardState { value: 0.0, big: "--".into(), note: no_weather(app).into(), ..none }, vec![]),
@@ -323,15 +324,15 @@ impl Cards {
             Card::Timer => {
                 let countdown = app.island.countdown();
                 let minutes = app.tiles.saved().timer;
-                let set = vec![number("Süre", format!("{minutes} dk"))];
+                let set = vec![number(tr("Süre"), trf!("{} dk", minutes))];
                 match countdown {
-                    Some((_, _, true)) => (CardState { value: 1.0, big: "Bitti".into(), actions: words(&["Tamam"]), ..none }, vec![]),
+                    Some((_, _, true)) => (CardState { value: 1.0, big: tr("Bitti").into(), actions: words(&[tr("Tamam")]), ..none }, vec![]),
                     Some((progress, text, false)) => {
-                        let toggle = if app.island.countdown_runs() { "Duraklat" } else { "Sürdür" };
-                        (CardState { value: progress, big: text.into(), actions: words(&[toggle, "+1 dk", "Bitir"]), ..none }, vec![])
+                        let toggle = if app.island.countdown_runs() { tr("Duraklat") } else { tr("Sürdür") };
+                        (CardState { value: progress, big: text.into(), actions: words(&[toggle, tr("+1 dk"), tr("Bitir")]), ..none }, vec![])
                     }
                     None => (
-                        CardState { value: 0.0, big: format!("{minutes:02}:00").into(), settings: list(set), actions: words(&["Başlat"]), ..none },
+                        CardState { value: 0.0, big: format!("{minutes:02}:00").into(), settings: list(set), actions: words(&[tr("Başlat")]), ..none },
                         READY.iter().map(|m| line("", m.to_string())).collect(),
                     ),
                 }
@@ -343,13 +344,13 @@ impl Cards {
                     CardState {
                         value: progress,
                         big: text.into(),
-                        sub: if resting { "Mola" } else { "Çalışma" }.into(),
+                        sub: if resting { tr("Mola") } else { tr("Çalışma") }.into(),
                         settings: list(vec![
-                            number("Çalışma", format!("{} dk", saved.work)),
-                            number("Mola", format!("{} dk", saved.rest)),
-                            switch("Kendiliğinden sürsün", saved.flow),
+                            number(tr("Çalışma"), trf!("{} dk", saved.work)),
+                            number(tr("Mola"), trf!("{} dk", saved.rest)),
+                            switch(tr("Kendiliğinden sürsün"), saved.flow),
                         ]),
-                        actions: words(&[if running { "Duraklat" } else { "Başlat" }, "Sıfırla"]),
+                        actions: words(&[if running { tr("Duraklat") } else { tr("Başlat") }, tr("Sıfırla")]),
                         ..none
                     },
                     vec![],
@@ -357,8 +358,8 @@ impl Cards {
             }
             Card::Stopwatch => {
                 let (text, running) = app.tiles.stopwatch_state();
-                let toggle = if running { "Durdur" } else if text == "00:00" { "Başlat" } else { "Sürdür" };
-                (CardState { big: text.into(), actions: words(&[toggle, "Sıfırla"]), ..none }, vec![])
+                let toggle = if running { tr("Durdur") } else if text == "00:00" { tr("Başlat") } else { tr("Sürdür") };
+                (CardState { big: text.into(), actions: words(&[toggle, tr("Sıfırla")]), ..none }, vec![])
             }
             Card::Alarm => {
                 let saved = app.tiles.saved();
@@ -366,14 +367,14 @@ impl Cards {
                 (
                     CardState {
                         big: clock(saved.alarm).into(),
-                        sub: if left.is_some() { "Kurulu" } else { "Kapalı" }.into(),
-                        note: left.map(|m| format!("{} sonra çalacak", almanac::duration(m))).unwrap_or_default().into(),
+                        sub: if left.is_some() { tr("Kurulu") } else { tr("Kapalı") }.into(),
+                        note: left.map(|m| trf!("{} sonra çalacak", almanac::duration(m))).unwrap_or_default().into(),
                         settings: list(vec![
-                            number("Saat", format!("{:02}", saved.alarm / 60)),
-                            number("Dakika", format!("{:02}", saved.alarm % 60)),
-                            switch("Her gün çalsın", saved.alarm_daily),
+                            number(tr("Saat"), format!("{:02}", saved.alarm / 60)),
+                            number(tr("Dakika"), format!("{:02}", saved.alarm % 60)),
+                            switch(tr("Her gün çalsın"), saved.alarm_daily),
                         ]),
-                        actions: words(&[if left.is_some() { "Alarmı kapat" } else { "Alarmı kur" }]),
+                        actions: words(&[if left.is_some() { tr("Alarmı kapat") } else { tr("Alarmı kur") }]),
                         ..none
                     },
                     vec![],
@@ -384,9 +385,9 @@ impl Cards {
                 let left = end as i64 - almanac::minute_of_day() as i64;
                 (
                     CardState {
-                        big: if left > 0 { almanac::duration(left as u64) } else { "Bitti".into() }.into(),
-                        note: if left > 0 { "sonra mesai bitiyor" } else { "Bugünkü mesai" }.into(),
-                        settings: list(vec![number("Çıkış saati", clock(end))]),
+                        big: if left > 0 { almanac::duration(left as u64) } else { tr("Bitti").into() }.into(),
+                        note: if left > 0 { tr("sonra mesai bitiyor") } else { tr("Bugünkü mesai") }.into(),
+                        settings: list(vec![number(tr("Çıkış saati"), clock(end))]),
                         ..none
                     },
                     vec![],
@@ -399,10 +400,10 @@ impl Cards {
                     CardState {
                         value: busy as f32 / limit as f32,
                         warn: busy >= limit,
-                        big: format!("{busy} dk").into(),
-                        sub: format!("Bugün {}", almanac::duration(saved.screen_minutes as u64)).into(),
-                        settings: list(vec![number("Haber ver", format!("{limit} dk"))]),
-                        actions: words(&["Ara verdim"]),
+                        big: trf!("{} dk", busy).into(),
+                        sub: trf!("Bugün {}", almanac::duration(saved.screen_minutes as u64)).into(),
+                        settings: list(vec![number(tr("Haber ver"), trf!("{} dk", limit))]),
+                        actions: words(&[tr("Ara verdim")]),
                         ..none
                     },
                     vec![],
@@ -413,8 +414,8 @@ impl Cards {
                 (
                     CardState {
                         big: saved.counter.to_string().into(),
-                        settings: list(vec![number("Adım", saved.counter_step.to_string())]),
-                        actions: words(&["Artır", "Azalt", "Sıfırla"]),
+                        settings: list(vec![number(tr("Adım"), saved.counter_step.to_string())]),
+                        actions: words(&[tr("Artır"), tr("Azalt"), tr("Sıfırla")]),
                         ..none
                     },
                     vec![],
@@ -429,7 +430,7 @@ impl Cards {
                         let streak = h.streak(today);
                         Line {
                             on: h.done(today),
-                            detail: if streak == 0 { "Bugün başla".into() } else { format!("{streak} günlük seri") }.into(),
+                            detail: if streak == 0 { tr("Bugün başla").into() } else { trf!("{} günlük seri", streak) }.into(),
                             ..line("", h.name.as_str())
                         }
                     })
@@ -437,8 +438,8 @@ impl Cards {
                 let done = lines.iter().filter(|l| l.on).count();
                 let state = CardState {
                     sub: if lines.is_empty() { String::new() } else { format!("{done}/{}", lines.len()) }.into(),
-                    ask: "Yeni alışkanlık, Enter'a bas".into(),
-                    note: "Kitap oku, spor yap… Her gün işaretle, seri uzasın.".into(),
+                    ask: tr("Yeni alışkanlık, Enter'a bas").into(),
+                    note: tr("Kitap oku, spor yap… Her gün işaretle, seri uzasın.").into(),
                     ..none
                 };
                 (state, lines)
@@ -451,8 +452,8 @@ impl Cards {
                     CardState {
                         value: saved.water as f32 / goal as f32,
                         big: saved.water.to_string().into(),
-                        sub: format!("/ {goal} bardak").into(),
-                        settings: list(vec![number("Günlük hedef", goal.to_string())]),
+                        sub: trf!("/ {} bardak", goal).into(),
+                        settings: list(vec![number(tr("Günlük hedef"), goal.to_string())]),
                         ..none
                     },
                     vec![],
@@ -461,18 +462,18 @@ impl Cards {
             Card::System => {
                 let ring = |title: &str, value: Option<i32>, detail: String| Line {
                     share: value.unwrap_or(0) as f32 / 100.0,
-                    value: value.map_or("--".into(), |v| format!("%{v}")).into(),
+                    value: value.map_or("--".into(), |v| trf!("%{}", v)).into(),
                     warn: value.is_some_and(|v| v >= 90),
                     detail: detail.into(),
                     ..line("", title)
                 };
                 let (used, total) = crate::system::memory();
                 let up = almanac::duration(crate::meters::uptime_minutes());
-                (CardState { sub: format!("{up} açık").into(), ..none }, vec![
-                    ring("İşlemci", facts.cpu, String::new()),
-                    ring("Bellek", Some(facts.ram), format!("{} / {}", size(used as f64), size(total as f64))),
-                    ring("Ekran kartı", facts.load.gpu, String::new()),
-                    ring("Disk", facts.load.disk, String::new()),
+                (CardState { sub: trf!("{} açık", up).into(), ..none }, vec![
+                    ring(tr("İşlemci"), facts.cpu, String::new()),
+                    ring(tr("Bellek"), Some(facts.ram), format!("{} / {}", size(used as f64), size(total as f64))),
+                    ring(tr("Ekran kartı"), facts.load.gpu, String::new()),
+                    ring(tr("Disk"), facts.load.disk, String::new()),
                 ])
             }
             Card::Processes => {
@@ -488,7 +489,7 @@ impl Cards {
                         ..line("\u{E7B8}", p.name.as_str())
                     })
                     .collect();
-                (CardState { sub: format!("{} işlem", facts.process_count).into(), note: "Okunuyor…".into(), ..none }, lines)
+                (CardState { sub: trf!("{} işlem", facts.process_count).into(), note: tr("Okunuyor…").into(), ..none }, lines)
             }
             Card::Disks => {
                 let lines = facts
@@ -496,27 +497,27 @@ impl Cards {
                     .iter()
                     .map(|d| {
                         let used = 1.0 - d.free as f32 / d.total.max(1) as f32;
-                        let name = if d.label.is_empty() { "Yerel disk" } else { &d.label };
+                        let name = if d.label.is_empty() { tr("Yerel disk") } else { &d.label };
                         Line {
-                            detail: format!("{} toplam", size(d.total as f64)).into(),
-                            value: format!("{} boş", size(d.free as f64)).into(),
+                            detail: trf!("{} toplam", size(d.total as f64)).into(),
+                            value: trf!("{} boş", size(d.free as f64)).into(),
                             share: used,
                             warn: used >= 0.9,
                             ..line(if d.removable { "\u{E88E}" } else { "\u{EDA2}" }, format!("{name} ({})", d.root.trim_end_matches('\\')))
                         }
                     })
                     .collect();
-                (CardState { note: "Okunuyor…".into(), ..none }, lines)
+                (CardState { note: tr("Okunuyor…").into(), ..none }, lines)
             }
-            Card::Network => (CardState { title: app.quick.status().name.into(), note: "Bağlantı yok".into(), ..none }, network_lines(app)),
+            Card::Network => (CardState { title: app.quick.status().name.into(), note: tr("Bağlantı yok").into(), ..none }, network_lines(app)),
             Card::Devices => {
                 let devices = app.bluetooth.devices();
                 let first = devices.iter().find(|d| d.connected && d.battery.is_some()).or(devices.iter().find(|d| d.connected));
                 let lines = devices
                     .iter()
                     .map(|d| Line {
-                        detail: if d.connected { "Bağlı" } else { "Bağlı değil" }.into(),
-                        value: d.battery.map_or(String::new(), |b| format!("%{b}")).into(),
+                        detail: if d.connected { tr("Bağlı") } else { tr("Bağlı değil") }.into(),
+                        value: d.battery.map_or(String::new(), |b| trf!("%{}", b)).into(),
                         warn: d.battery.is_some_and(|b| b <= 20),
                         on: d.connected,
                         ..line(d.glyph(), d.name.as_str())
@@ -525,14 +526,14 @@ impl Cards {
                 let state = match first {
                     Some(d) => CardState {
                         title: d.name.as_str().into(),
-                        sub: d.battery.map_or("Bağlı, şarjını bildirmiyor".into(), |b| format!("%{b} şarj")).into(),
+                        sub: d.battery.map_or(tr("Bağlı, şarjını bildirmiyor").into(), |b| trf!("%{} şarj", b)).into(),
                         note: d.glyph().into(),
                         value: d.battery.unwrap_or(0) as f32 / 100.0,
                         warn: d.battery.is_some_and(|b| b <= 20),
                         ..none
                     },
-                    None if app.quick.status().bluetooth.is_none() => CardState { big: "Bu bilgisayarda Bluetooth yok.".into(), ..none },
-                    None => CardState { big: "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin.".into(), ..none },
+                    None if app.quick.status().bluetooth.is_none() => CardState { big: tr("Bu bilgisayarda Bluetooth yok.").into(), ..none },
+                    None => CardState { big: tr("Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin.").into(), ..none },
                 };
                 (state, lines)
             }
@@ -549,7 +550,7 @@ impl Cards {
                         }
                     })
                     .collect();
-                (CardState { sub: "Gecikmeli".into(), ..none }, lines)
+                (CardState { sub: tr("Gecikmeli").into(), ..none }, lines)
             }
             Card::Asset => {
                 let (asset, range) = (self.asset.borrow().clone(), self.range.get());
@@ -560,7 +561,7 @@ impl Cards {
                         let (path, fill) = finance::chart(&quote.points, CHART.0, CHART.1);
                         CardState {
                             big: asset.format(quote.price).into(),
-                            note: "Fiyat gecikmeli olabilir".into(),
+                            note: tr("Fiyat gecikmeli olabilir").into(),
                             sub: finance::percent(quote.change).into(),
                             warn: quote.change < 0.0,
                             path: path.into(),
@@ -568,8 +569,8 @@ impl Cards {
                             ..none
                         }
                     }
-                    None if app.feeds.quote_failed(&asset, range) => CardState { note: "Fiyata ulaşılamadı, birazdan yeniden denenecek.".into(), ..none },
-                    None => CardState { note: "Yükleniyor…".into(), ..none },
+                    None if app.feeds.quote_failed(&asset, range) => CardState { note: tr("Fiyata ulaşılamadı, birazdan yeniden denenecek.").into(), ..none },
+                    None => CardState { note: tr("Yükleniyor…").into(), ..none },
                 };
                 (CardState { title: asset.name().into(), ..state }, lines)
             }
@@ -585,12 +586,12 @@ impl Cards {
                         .map(|(i, name)| Line { value: finance::number(lira / rates[i], 2).into(), ..line("\u{E8C8}", *name) })
                         .collect();
                     if let Some(gold) = app.feeds.quote(&Asset::Gold, Range::Day) {
-                        rows.push(Line { value: format!("{} gr", finance::number(lira / gold.price, 2)).into(), ..line("\u{E8C8}", "Altın") });
+                        rows.push(Line { value: trf!("{} gr", finance::number(lira / gold.price, 2)).into(), ..line("\u{E8C8}", tr("Altın")) });
                     }
                     rows
                 });
                 app.feeds.want_quote(&Asset::Gold, Range::Day);
-                (CardState { title: self.amount.borrow().as_str().into(), big: MONEY[from].into(), note: "Satıra tıklayınca sonuç kopyalanır.".into(), ..none }, rows.unwrap_or_default())
+                (CardState { title: self.amount.borrow().as_str().into(), big: MONEY[from].into(), note: tr("Satıra tıklayınca sonuç kopyalanır.").into(), ..none }, rows.unwrap_or_default())
             }
             Card::News => {
                 let topic = self.topic.get();
@@ -602,7 +603,7 @@ impl Cards {
                     .take(12)
                     .map(|item| Line { detail: item.time.as_str().into(), ..line("", item.title.as_str()) })
                     .collect();
-                let note = if app.feeds.failed(topic) { "Haberlere ulaşılamadı, birazdan yeniden denenecek." } else { "Yükleniyor…" };
+                let note = if app.feeds.failed(topic) { tr("Haberlere ulaşılamadı, birazdan yeniden denenecek.") } else { tr("Yükleniyor…") };
                 (CardState { title: topic.name().into(), sub: "TRT Haber".into(), note: note.into(), ..none }, lines)
             }
             Card::Favorites => {
@@ -621,8 +622,8 @@ impl Cards {
                     .take(7)
                     .map(|f| Line { icon: self.icon(&f.path), detail: recent::ago(f.changed).into(), ..line("\u{E8A5}", f.name.as_str()) })
                     .collect();
-                let title = if self.downloads.get() { "Son indirilenler" } else { "Son dosyalar" };
-                (CardState { title: title.into(), note: "Henüz dosya yok".into(), ..none }, lines)
+                let title = if self.downloads.get() { tr("Son indirilenler") } else { tr("Son dosyalar") };
+                (CardState { title: title.into(), note: tr("Henüz dosya yok").into(), ..none }, lines)
             }
             Card::Chat => self.chat.state(app),
             Card::Profiles => app.profiles.card(),
@@ -633,14 +634,14 @@ impl Cards {
             Card::Cursor => match app.feeds.projects() {
                 Some(Ok(projects)) => {
                     let lines = projects.iter().map(|p| Line { detail: recent::ago(p.used).into(), ..line("\u{E8B7}", p.name.as_str()) }).collect();
-                    (CardState { note: "Henüz açılmış proje yok".into(), ..none }, lines)
+                    (CardState { note: tr("Henüz açılmış proje yok").into(), ..none }, lines)
                 }
-                Some(Err(())) => (CardState { note: "Cursor bu bilgisayarda kurulu değil.".into(), actions: words(&["Cursor'ın sayfasını aç"]), ..none }, vec![]),
-                None => (CardState { note: "Okunuyor…".into(), ..none }, vec![]),
+                Some(Err(())) => (CardState { note: tr("Cursor bu bilgisayarda kurulu değil.").into(), actions: words(&[tr("Cursor'ın sayfasını aç")]), ..none }, vec![]),
+                None => (CardState { note: tr("Okunuyor…").into(), ..none }, vec![]),
             },
             _ if let Some(service) = Service::of(card) => self.service(app, service),
             _ => match shortcuts::page(card) {
-                Some(page) => (CardState { ask: page.ask.into(), mode: 2, ..none }, page.rows.iter().map(|(glyph, name, _)| line(glyph, *name)).collect()),
+                Some(page) => (CardState { ask: page.ask.into(), mode: 2, ..none }, page.rows.iter().map(|(glyph, name, _)| line(glyph, tr(name))).collect()),
                 None => (none, vec![]),
             },
         }
@@ -842,8 +843,8 @@ impl Cards {
             .iter()
             .flat_map(|f| &f.0)
             .map(|l| Line {
-                value: format!("%{:.0}", l.used * 100.0).into(),
-                detail: if l.resets > now { format!("{} sonra sıfırlanır", almanac::duration((l.resets - now) as u64 / 60)) } else { "Yeni sıfırlandı".into() }.into(),
+                value: trf!("%{}", format_args!("{:.0}", l.used * 100.0)).into(),
+                detail: if l.resets > now { trf!("{} sonra sıfırlanır", almanac::duration((l.resets - now) as u64 / 60)) } else { tr("Yeni sıfırlandı").into() }.into(),
                 share: l.used,
                 warn: l.used >= 0.9,
                 ..line("", l.name.as_str())
@@ -851,16 +852,16 @@ impl Cards {
             .collect();
         let problem = self.problem.borrow();
         let note = match linked {
-            _ if found.is_none() => "Okunuyor…",
+            _ if found.is_none() => tr("Okunuyor…"),
             _ if !problem.is_empty() => &problem,
-            Some(false) => "Claude limitini görmek için Claude Code'un ayar dosyasına tek satır eklenir. Bilgi bu bilgisayardan çıkmaz.",
-            Some(true) if lines.iter().all(|l| !l.title.starts_with("Claude")) => "Claude Code'da bir sonraki cevaptan sonra limitin burada görünür.",
-            _ if lines.is_empty() => "Bu bilgisayarda Claude Code veya Codex kullanılınca limitleri burada görünür.",
+            Some(false) => tr("Claude limitini görmek için Claude Code'un ayar dosyasına tek satır eklenir. Bilgi bu bilgisayardan çıkmaz."),
+            Some(true) if lines.iter().all(|l| !l.title.starts_with("Claude")) => tr("Claude Code'da bir sonraki cevaptan sonra limitin burada görünür."),
+            _ if lines.is_empty() => tr("Bu bilgisayarda Claude Code veya Codex kullanılınca limitleri burada görünür."),
             _ => "",
         };
         let actions: &[&str] = match linked {
-            Some(false) => &["Claude Code'u bağla"],
-            Some(true) => &["Claude bağlantısını kes"],
+            Some(false) => &[tr("Claude Code'u bağla")],
+            Some(true) => &[tr("Claude bağlantısını kes")],
             None => &[],
         };
         (CardState { value: -1.0, note: note.into(), actions: words(actions), ..Default::default() }, lines)
@@ -875,20 +876,20 @@ impl Cards {
             let step = &steps[done];
             let state = CardState {
                 sub: if steps.len() > 1 { format!("{}/{}", done + 1, steps.len()) } else { String::new() }.into(),
-                note: step.help.into(),
-                ask: step.hint.into(),
+                note: tr(step.help).into(),
+                ask: tr(step.hint).into(),
                 secret: step.secret,
-                actions: words(&["Sayfasını aç"]),
+                actions: words(&[tr("Sayfasını aç")]),
                 mode: 1,
                 ..none
             };
             return (state, vec![]);
         }
         app.feeds.want_report(service);
-        let leave = ["Aç", if self.sure.get() == Some(service) { "Kesilsin mi?" } else { "Bağlantıyı kes" }];
+        let leave = [tr("Aç"), if self.sure.get() == Some(service) { tr("Kesilsin mi?") } else { tr("Bağlantıyı kes") }];
         let problem = app.feeds.problem(service);
         let Some(report) = app.feeds.report(service) else {
-            let note = problem.map_or("Yükleniyor…".into(), |e| format!("{e}. Birazdan yeniden denenecek."));
+            let note = problem.map_or(tr("Yükleniyor…").into(), |e| trf!("{}. Birazdan yeniden denenecek.", e));
             return (CardState { note: note.into(), actions: words(&leave), ..none }, vec![]);
         };
         let lines = report
@@ -900,7 +901,7 @@ impl Cards {
             CardState {
                 big: report.big.into(),
                 sub: report.sub.into(),
-                note: problem.map_or(report.empty.to_owned(), |e| format!("Yenilenemedi: {e}")).into(),
+                note: problem.map_or(report.empty.to_owned(), |e| trf!("Yenilenemedi: {}", e)).into(),
                 actions: words(&leave),
                 ..none
             },
@@ -917,7 +918,7 @@ impl Cards {
             (true, _) if service != Service::Youtube && !sure => return self.sure.set(Some(service)),
             (true, _) => match service.forget() {
                 Ok(()) => app.feeds.relink(service),
-                Err(e) => tell(app, "Bağlantı kesilemedi", e),
+                Err(e) => tell(app, tr("Bağlantı kesilemedi"), e),
             },
         }
         app.tiles.feeds_changed(app);
@@ -937,7 +938,7 @@ impl Cards {
         let answers = all.remove(&service).unwrap_or_default();
         drop(all);
         if let Err(e) = service.save(&answers) {
-            tell(app, "Hesap bağlanamadı", e);
+            tell(app, tr("Hesap bağlanamadı"), e);
         }
         app.feeds.relink(service);
         app.tiles.feeds_changed(app);
@@ -986,11 +987,11 @@ impl Cards {
         let left = lines.iter().filter(|l| !l.on).count();
         let state = CardState {
             title: day.format("d MMMM dddd").into(),
-            sub: if day == today { "Bugün".into() } else { crate::island::day_name(day, today).into() },
+            sub: if day == today { tr("Bugün").into() } else { crate::island::day_name(day, today).into() },
             note: match (lines.len(), left) {
                 (0, _) => String::new(),
-                (_, 0) => "Hepsi bitti".into(),
-                (_, left) => format!("{left} iş kaldı"),
+                (_, 0) => tr("Hepsi bitti").into(),
+                (_, left) => trf!("{} iş kaldı", left),
             }
             .into(),
             value: if day == today { almanac::minute_of_day() as f32 / 1440.0 } else { -1.0 },
@@ -1035,14 +1036,14 @@ pub fn network_lines(app: &App) -> Vec<Line> {
     let facts = app.facts.now();
     let Some(a) = &facts.adapter else { return vec![] };
     let mut rows = vec![
-        ("\u{E968}", "Yerel IP", a.address.clone()),
-        ("\u{E839}", "Ağ geçidi", a.gateway.clone()),
+        ("\u{E968}", tr("Yerel IP"), a.address.clone()),
+        ("\u{E839}", tr("Ağ geçidi"), a.gateway.clone()),
         ("\u{E774}", "DNS", a.dns.clone()),
-        ("\u{EC05}", "Bağlantı hızı", link_speed(a.speed)),
+        ("\u{EC05}", tr("Bağlantı hızı"), link_speed(a.speed)),
         ("\u{E950}", "MAC", a.hardware.clone()),
     ];
     if let Some(ping) = facts.ping {
-        rows.push(("\u{E701}", "Gecikme", ping.map_or("Cevap yok".into(), |ms| format!("{ms} ms"))));
+        rows.push(("\u{E701}", tr("Gecikme"), ping.map_or(tr("Cevap yok").into(), |ms| format!("{ms} ms"))));
     }
     rows.into_iter().filter(|(_, _, value)| !value.is_empty()).map(|(glyph, name, value)| Line { value: value.into(), ..line(glyph, name) }).collect()
 }
@@ -1056,7 +1057,7 @@ pub fn copy(text: Option<String>) {
 }
 
 fn no_weather(app: &App) -> &'static str {
-    if app.island.has_place() { "Hava bilgisi bekleniyor…" } else { "Önce \"Beş günlük hava\" kartından şehrini yaz." }
+    if app.island.has_place() { tr("Hava bilgisi bekleniyor…") } else { tr("Önce \"Beş günlük hava\" kartından şehrini yaz.") }
 }
 
 pub fn arrow(change: f64) -> &'static str {
@@ -1081,11 +1082,11 @@ pub fn next_sun(sun: &[(u32, u32)], now: u32) -> (bool, String) {
 
 pub fn uv_name(uv: f32) -> &'static str {
     match uv {
-        ..3.0 => "düşük",
-        ..6.0 => "orta",
-        ..8.0 => "yüksek",
-        ..11.0 => "çok yüksek",
-        _ => "aşırı",
+        ..3.0 => tr("düşük"),
+        ..6.0 => tr("orta"),
+        ..8.0 => tr("yüksek"),
+        ..11.0 => tr("çok yüksek"),
+        _ => tr("aşırı"),
     }
 }
 
@@ -1094,10 +1095,10 @@ fn difference(minutes: i32) -> String {
     // Gece yarısını geçen farklar en yakın yöne çevrilir.
     let minutes = (minutes + 720).rem_euclid(1440) - 720;
     if minutes == 0 {
-        return "Aynı saat".into();
+        return tr("Aynı saat").into();
     }
-    let part = if minutes % 60 == 0 { String::new() } else { format!(" {} dk", minutes.abs() % 60) };
-    format!("{} sa{part} {}", minutes.abs() / 60, if minutes > 0 { "ileri" } else { "geri" })
+    let part = if minutes % 60 == 0 { String::new() } else { trf!(" {} dk", minutes.abs() % 60) };
+    trf!("{} sa{} {}", minutes.abs() / 60, part, if minutes > 0 { tr("ileri") } else { tr("geri") })
 }
 
 /// Bir widget kendi kartını açmadan önce kartın neyi göstereceğini seçer.

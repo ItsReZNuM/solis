@@ -24,6 +24,28 @@ pub enum Edge {
     Bottom,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    /// Windows'un dili Türkçeyse Türkçe, değilse İngilizce.
+    #[default]
+    System,
+    Turkish,
+    English,
+}
+
+impl Language {
+    pub const ALL: &[Self] = &[Self::System, Self::Turkish, Self::English];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Turkish => "turkish",
+            Self::English => "english",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Config {
@@ -52,6 +74,13 @@ pub struct Config {
     /// Ölçü widget'ları fare barın üstünde değilken de birkaç saniyede bir yenilensin mi?
     pub live_gauges: bool,
     pub start_with_windows: bool,
+    /// Bar bağlı bütün ekranlarda dursun.
+    pub every_screen: bool,
+    /// Win+V'yi Solis'in kopyalama geçmişi açsın.
+    pub replace_clipboard: bool,
+    /// Alınan ekran görüntüsü adanın yanında belirsin.
+    pub show_captures: bool,
+    pub language: Language,
 }
 
 impl Default for Config {
@@ -73,6 +102,10 @@ impl Default for Config {
             hide_for_maximized: false,
             live_gauges: false,
             start_with_windows: true,
+            every_screen: true,
+            replace_clipboard: true,
+            show_captures: true,
+            language: Language::System,
         }
     }
 }
@@ -131,7 +164,16 @@ impl Config {
              # üstündeyken canlıdır, diğer zamanlarda dakikada bir yenilenir\n\
              live_gauges = {}\n\n\
              # Bilgisayar açılınca Solis de açılsın mı\n\
-             start_with_windows = {}\n",
+             start_with_windows = {}\n\n\
+             # Bar bağlı bütün ekranlarda dursun mu\n\
+             every_screen = {}\n\n\
+             # Win+V Solis'in resimli kopyalama geçmişini açsın mı. Geçmiş yalnızca bellekte\n\
+             # durur, diske yazılmaz\n\
+             replace_clipboard = {}\n\n\
+             # Ekran görüntüsü alınca adanın yanında belirsin mi\n\
+             show_captures = {}\n\n\
+             # Dil: {}\n\
+             language = \"{}\"\n",
             self.height,
             self.hide_windows_taskbar,
             self.replace_start,
@@ -149,7 +191,12 @@ impl Config {
             self.show_desktop,
             self.hide_for_maximized,
             self.live_gauges,
-            self.start_with_windows
+            self.start_with_windows,
+            self.every_screen,
+            self.replace_clipboard,
+            self.show_captures,
+            names(Language::ALL, Language::id),
+            self.language.id()
         )
     }
 
@@ -343,6 +390,10 @@ mod tests {
                 hide_for_maximized: !top,
                 live_gauges: !top,
                 start_with_windows: !top,
+                every_screen: top,
+                replace_clipboard: !top,
+                show_captures: top,
+                language: if top { Language::English } else { Language::Turkish },
             };
             assert_eq!(Config::parse(&config.to_toml()).unwrap(), config);
         }

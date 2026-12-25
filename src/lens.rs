@@ -15,10 +15,11 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::w;
 
+use crate::lang::tr;
 use crate::geometry::Rect;
 use crate::notice::News;
 use crate::widgets::Kind;
-use crate::{App, Lens, catalog, clipboard, on_app, popup, with_app};
+use crate::{App, Lens, catalog, clipboard, monitors, on_app, popup, with_app};
 
 /// Açık kutular görüntüye girmesin diye solmaları beklenir.
 const SETTLE: Duration = Duration::from_millis(300);
@@ -80,7 +81,7 @@ impl LensBox {
         self.ui.set_shot(Image::from_rgb8(shot.clone()));
         let mut pointer = POINT::default();
         let _ = unsafe { GetCursorPos(&mut pointer) };
-        let monitor = monitor_at(pointer);
+        let monitor = monitors::at(pointer).area;
         self.ui.set_hint_x(((monitor.left + monitor.right) / 2 - screen.left) as f32 / scale);
         self.ui.set_hint_y((monitor.top - screen.top) as f32 / scale + 24.0);
         self.shot.replace(Some(shot));
@@ -153,10 +154,10 @@ impl LensBox {
         let Some(color) = color else { return };
         let code = code(color);
         if let Err(e) = clipboard::set(&code) {
-            return crate::cards::tell(app, "Renk kopyalanamadı", e.message());
+            return crate::cards::tell(app, tr("Renk kopyalanamadı"), e.message());
         }
         app.tiles.show_color(&code);
-        app.notice.show(app, News { glyph: "\u{EF3C}", name: code, detail: "Renk kopyalandı".into(), hue: hue(color), ..Default::default() });
+        app.notice.show(app, News { glyph: "\u{EF3C}", name: code, detail: tr("Renk kopyalandı").into(), hue: hue(color), ..Default::default() });
     }
 
     fn grabbed(&self, [x, y, width, height]: [f32; 4]) {
@@ -180,18 +181,18 @@ impl LensBox {
 fn show_text(app: &App, result: Result<String, String>) {
     let news = |name: &str, detail: String| News { glyph: "\u{E8D2}", name: name.into(), detail, hue: Kind::ReadText.info().hue, ..Default::default() };
     let shown = match result {
-        Ok(text) if text.is_empty() => news("Yazı bulunamadı", "Biraz daha geniş bir alan seçmeyi dene".into()),
+        Ok(text) if text.is_empty() => news(tr("Yazı bulunamadı"), tr("Biraz daha geniş bir alan seçmeyi dene").into()),
         Ok(text) => match clipboard::set(&text) {
             Ok(()) => {
                 let first: String = text.lines().next().unwrap_or_default().chars().take(60).collect();
                 // Ekranda parola okunduysa haberde yeniden gösterilmez.
-                news("Yazı kopyalandı", if clipboard::looks_secret(&first) { String::new() } else { first })
+                news(tr("Yazı kopyalandı"), if clipboard::looks_secret(&first) { String::new() } else { first })
             }
-            Err(e) => news("Yazı kopyalanamadı", e.message()),
+            Err(e) => news(tr("Yazı kopyalanamadı"), e.message()),
         },
         Err(e) => {
             crate::log(&format!("yazı okunamadı: {e}"));
-            news("Yazı okunamadı", e)
+            news(tr("Yazı okunamadı"), e)
         }
     };
     app.notice.show(app, shown);
@@ -202,13 +203,6 @@ fn all_screens() -> Rect {
         let (left, top) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
         Rect { left, top, right: left + GetSystemMetrics(SM_CXVIRTUALSCREEN), bottom: top + GetSystemMetrics(SM_CYVIRTUALSCREEN) }
     }
-}
-
-pub fn monitor_at(point: POINT) -> Rect {
-    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
-    let _ = unsafe { GetMonitorInfoW(MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST), &mut info) };
-    let r = info.rcMonitor;
-    Rect { left: r.left, top: r.top, right: r.right, bottom: r.bottom }
 }
 
 fn capture(area: Rect) -> Option<Pixels> {
@@ -280,7 +274,7 @@ fn part(shot: &Pixels, x: usize, y: usize, width: usize, height: usize, limit: u
 }
 
 fn read(bgra: &[u8], width: usize, height: usize) -> Result<String, String> {
-    let engine = OcrEngine::TryCreateFromUserProfileLanguages().map_err(|_| "Windows'ta yazı tanıma dili kurulu değil".to_owned())?;
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages().map_err(|_| tr("Windows'ta yazı tanıma dili kurulu değil").to_owned())?;
     let text = || -> windows::core::Result<String> {
         let writer = DataWriter::new()?;
         writer.WriteBytes(bgra)?;
@@ -290,7 +284,7 @@ fn read(bgra: &[u8], width: usize, height: usize) -> Result<String, String> {
         Ok(lines.join("\r\n"))
     };
     if width.max(height) > OcrEngine::MaxImageDimension().unwrap_or(u32::MAX) as usize {
-        return Err("Seçilen alan çok büyük".into());
+        return Err(tr("Seçilen alan çok büyük").into());
     }
     text().map_err(|e| e.message())
 }

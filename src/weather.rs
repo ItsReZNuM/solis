@@ -4,6 +4,7 @@
 use std::thread;
 
 use serde::{Deserialize, Serialize};
+use crate::lang::tr;
 use crate::calendar::Date;
 use crate::http;
 
@@ -60,12 +61,12 @@ pub struct Air {
 impl Air {
     pub fn text(&self) -> &'static str {
         match self.index {
-            ..=20 => "İyi",
-            21..=40 => "Makul",
-            41..=60 => "Orta",
-            61..=80 => "Kötü",
-            81..=100 => "Çok kötü",
-            _ => "Tehlikeli",
+            ..=20 => tr("İyi"),
+            21..=40 => tr("Makul"),
+            41..=60 => tr("Orta"),
+            61..=80 => tr("Kötü"),
+            81..=100 => tr("Çok kötü"),
+            _ => tr("Tehlikeli"),
         }
     }
 }
@@ -93,7 +94,7 @@ type Done<T> = Box<dyn FnOnce(Result<T, String>) + Send>;
 
 /// `done` ayrı iş parçacığında çağrılır.
 pub fn find_places(name: &str, done: Done<Vec<Place>>) {
-    let path = format!("/v1/search?name={}&count=4&language=tr", http::encode(name.trim()));
+    let path = format!("/v1/search?name={}&count=4&language={}", http::encode(name.trim()), if crate::lang::english() { "en" } else { "tr" });
     thread::spawn(move || done(http::get("geocoding-api.open-meteo.com", &path).and_then(|body| parse_places(&body))));
 }
 
@@ -177,7 +178,8 @@ fn minutes(time: &str) -> Option<u32> {
 
 /// Rüzgarın estiği yön.
 fn compass(degrees: f32) -> &'static str {
-    ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][((degrees / 45.0).round() as i32).rem_euclid(8) as usize]
+    let names = if crate::lang::english() { ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] } else { ["K", "KD", "D", "GD", "G", "GB", "B", "KB"] };
+    names[((degrees / 45.0).round() as i32).rem_euclid(8) as usize]
 }
 
 fn parse_forecast(body: &str) -> Result<Forecast, String> {
@@ -265,18 +267,18 @@ fn parse_forecast(body: &str) -> Result<Forecast, String> {
 /// WMO hava durumu kodları.
 fn sky(code: u32, day: bool) -> (Sky, &'static str) {
     match code {
-        0 if day => (Sky::Clear, "Güneşli"),
-        0 => (Sky::Night, "Açık"),
-        1 | 2 if day => (Sky::Partly, "Parçalı bulutlu"),
-        1 | 2 => (Sky::Night, "Az bulutlu"),
-        3 => (Sky::Cloudy, "Bulutlu"),
-        45 | 48 => (Sky::Fog, "Sisli"),
-        51..=57 => (Sky::Rain, "Çisenti"),
-        61..=67 => (Sky::Rain, "Yağmurlu"),
-        71..=77 | 85 | 86 => (Sky::Snow, "Karlı"),
-        80..=82 => (Sky::Rain, "Sağanak yağışlı"),
-        95..=99 => (Sky::Storm, "Fırtınalı"),
-        _ => (Sky::Cloudy, "Bulutlu"),
+        0 if day => (Sky::Clear, tr("Güneşli")),
+        0 => (Sky::Night, tr("Açık")),
+        1 | 2 if day => (Sky::Partly, tr("Parçalı bulutlu")),
+        1 | 2 => (Sky::Night, tr("Az bulutlu")),
+        3 => (Sky::Cloudy, tr("Bulutlu")),
+        45 | 48 => (Sky::Fog, tr("Sisli")),
+        51..=57 => (Sky::Rain, tr("Çisenti")),
+        61..=67 => (Sky::Rain, tr("Yağmurlu")),
+        71..=77 | 85 | 86 => (Sky::Snow, tr("Karlı")),
+        80..=82 => (Sky::Rain, tr("Sağanak yağışlı")),
+        95..=99 => (Sky::Storm, tr("Fırtınalı")),
+        _ => (Sky::Cloudy, tr("Bulutlu")),
     }
 }
 

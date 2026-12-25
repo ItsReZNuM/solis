@@ -14,6 +14,7 @@ use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize};
 use windows::core::{BOOL, GUID, Interface, PCWSTR, Ref, Result, implement};
 
+use crate::lang::tr;
 use crate::audio::Level;
 use crate::{App, MixerRow, apps, catalog, gauges, icon, matching, quick, with_app};
 
@@ -331,7 +332,7 @@ fn listen(control: &IAudioSessionControl, send: &Sender<Message>, processes: &Ha
     let pid = if system { 0 } else { unsafe { control.GetProcessId() }? };
     let (owner, path) = if system { (0, String::new()) } else { program(pid, processes) };
     let name = if system {
-        "Sistem sesleri".to_owned()
+        tr("Sistem sesleri").to_owned()
     } else {
         names.entry(path.clone()).or_insert_with(|| store_name(owner).unwrap_or_else(|| gauges::program_name(&path))).clone()
     };

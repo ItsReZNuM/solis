@@ -51,6 +51,9 @@ fn tokens(text: &str) -> Option<Vec<Token>> {
 
 /// Türkçe yazım: ondalık virgül, binlik nokta. "1250.5" gibi noktalı ondalık da okunur.
 pub fn number(text: &str) -> Option<f64> {
+    if crate::lang::english() {
+        return text.replace(',', "").parse().ok();
+    }
     if text.contains(',') {
         return text.replace('.', "").replacen(',', ".", 1).parse().ok();
     }
@@ -137,7 +140,7 @@ impl Parser<'_> {
 fn show(value: f64) -> String {
     let text = format!("{:.8}", value);
     let text = text.trim_end_matches('0').trim_end_matches('.');
-    if text == "-0" { "0".into() } else { text.replace('.', ",") }
+    if text == "-0" { "0".into() } else { crate::lang::decimal(text.to_owned()) }
 }
 
 /// "10 dk", "1 saat 30 dk", "45 sn", "5 dakika çay" gibi süreler.
@@ -159,9 +162,9 @@ pub fn duration(text: &str) -> Option<Duration> {
     while let Some(word) = words.next() {
         let amount: u64 = word.parse().ok()?;
         let unit = match words.next()? {
-            "sn" | "saniye" => 1,
-            "dk" | "dakika" => 60,
-            "sa" | "saat" => 3600,
+            "sn" | "saniye" | "s" | "sec" | "second" | "seconds" => 1,
+            "dk" | "dakika" | "m" | "min" | "minute" | "minutes" => 60,
+            "sa" | "saat" | "h" | "hour" | "hours" => 3600,
             _ => return None,
         };
         seconds += amount.checked_mul(unit)?;
