@@ -12,10 +12,12 @@ export global Theme {
     in-out property <float> solid: 1;
     in-out property <bool> strip;
     in-out property <bool> bare;
-    // Cam tema: zeminin arkasında ekranın bulanık görüntüsü durur. Üstüne
-    // `veil` kadar tema rengi biner. Görüntünün yeri pencereye göredir.
+    // Cam tema: zeminin arkasında ekranın hafif yumuşatılmış görüntüsü durur,
+    // üstüne `veil` kadar tema rengi biner. Görüntünün yeri pencereye göredir.
+    // Barın arkasında masaüstünün kendisi görünür, ona `haze` kadar renk biner.
     in-out property <bool> glass;
-    in-out property <float> veil: 0.5;
+    in-out property <float> veil: 0.1;
+    in-out property <float> haze: 0.5;
     in-out property <image> behind;
     in-out property <length> behind-x;
     in-out property <length> behind-y;
@@ -29,7 +31,7 @@ export global Theme {
     out property <color> track: root.text.with-alpha(23%);
     out property <color> line: root.glass && !root.light ? #ffffff2e : root.light ? #0b0d1418 : #ffffff17;
     out property <color> text: root.light ? #1a1b20 : #f2f3f7;
-    out property <color> muted: root.glass ? (root.light ? #1a1b20c4 : #ffffffb8) : root.light ? #1a1b20a6 : #ffffff94;
+    out property <color> muted: root.glass ? (root.light ? #1a1b20d6 : #ffffffd0) : root.light ? #1a1b20a6 : #ffffff94;
     out property <color> warning: root.light ? #b8451a : #ff9d7a;
     out property <color> good: root.light ? #1b7a45 : #7fe0a3;
     out property <color> bad: root.light ? #c0332f : #ff8f8f;
@@ -81,6 +83,8 @@ export global Motion {
 // Cam temada pencerenin arkasındaki görüntü. Köşeleri yuvarlak ve kırpan bir
 // kutunun ilk çocuğu olur. Pencere kayarak açılsa da görüntü yerinde durur.
 export component Glass inherits Rectangle {
+    // Görüntü yokken tema renginin payı.
+    in property <float> bare: 0.75;
     width: 100%;
     height: 100%;
     if Theme.glass: Image {
@@ -91,7 +95,7 @@ export component Glass inherits Rectangle {
         source: Theme.behind;
         image-fit: fill;
     }
-    if Theme.glass: Rectangle { background: Theme.panel.with-alpha(Theme.behind.width > 0 ? Theme.veil : 0.88); }
+    if Theme.glass: Rectangle { background: Theme.panel.with-alpha(Theme.behind.width > 0 ? Theme.veil : root.bare); }
 }
 
 // Solis'in pencere işareti: dört yumuşak karo, turkuazdan mora ve pembeye.

@@ -413,6 +413,8 @@ fn gallery() {
         let editing = name == "edit";
         let bar = Bar::new().unwrap();
         tint(Theme::get(&bar));
+        // Barın arkasına resim konmaz, duvar kağıdının kendisi görünür.
+        Theme::get(&bar).set_behind(Image::default());
         bar.set_editing(editing);
         data(Data::get(&bar));
         Data::get(&bar).set_tiles(list(kinds.iter().map(|(k, _)| tile(*k)).collect()));

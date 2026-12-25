@@ -197,7 +197,7 @@ fn show_text(app: &App, result: Result<String, String>) {
     app.notice.show(app, shown);
 }
 
-pub fn all_screens() -> Rect {
+fn all_screens() -> Rect {
     unsafe {
         let (left, top) = (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN));
         Rect { left, top, right: left + GetSystemMetrics(SM_CXVIRTUALSCREEN), bottom: top + GetSystemMetrics(SM_CYVIRTUALSCREEN) }

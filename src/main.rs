@@ -593,15 +593,10 @@ impl App {
         // Seçilen tema hemen görünsün, duvar kağıdının tonu arkadan gelir.
         self.apply_colors();
         if self.bar.config().theme.follows_wallpaper() {
-            let glass = self.bar.config().theme.is_glass();
             catalog::worker(move || {
-                let (tone, soft) = appearance::from_wallpaper(glass);
+                let tone = appearance::from_wallpaper();
                 on_app(move |app| {
                     app.tone.set(tone.unwrap_or_default());
-                    // Tema bu arada değiştiyse eski okumanın sonucu yenisini silmesin.
-                    if glass {
-                        glass::set_wallpaper(soft);
-                    }
                     app.apply_colors();
                 });
             });
@@ -627,12 +622,7 @@ impl App {
             paint(theme, &config, colors);
         }
         glass::set(config.theme.is_glass().then_some(colors.light));
-        self.dress_bar();
         self.studio.sync(self);
-    }
-
-    fn dress_bar(&self) {
-        glass::under_bar(Theme::get(&self.ui), self.bar.rect(), self.scale());
     }
 
     /// Windows'un görev çubuğunu, dolayısıyla asıl tepsiyi kısa süre gösterir.
@@ -812,10 +802,6 @@ impl App {
         }
         self.sync_sleep();
         self.close_popups();
-        self.dress_bar();
-        if glass::outgrown() {
-            self.appearance_changed();
-        }
         self.tiles.sync(self);
         if self.bar.editing.get() {
             if self.bar.is_fullscreen() {
@@ -842,6 +828,7 @@ fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
     theme.set_strip(config.surface == themes::Surface::Strip);
     theme.set_glass(config.theme.is_glass());
     theme.set_veil(glass::veil(config.solid));
+    theme.set_haze(glass::haze(config.solid));
     theme.set_bare(config.surface == themes::Surface::Bare);
 }
 

@@ -103,7 +103,7 @@ impl Theme {
         matches!(self, Self::Wallpaper | Self::WallpaperLight | Self::System) || self.is_glass()
     }
 
-    /// Zemin yerine arkasındaki görüntünün bulanığı mı görünür?
+    /// Zemin yerine arkasındaki görüntü mü görünür?
     pub fn is_glass(self) -> bool {
         matches!(self, Self::Glass | Self::GlassLight)
     }

@@ -71,7 +71,7 @@ export component Bar inherits Window {
 
     if Theme.strip: Rectangle {
         background: Theme.glass ? transparent : Theme.panel.with-alpha(Theme.solid);
-        Glass { }
+        Glass { bare: Theme.haze; }
         Rectangle { y: root.at-top ? parent.height - 1px : 0px; height: 1px; background: Theme.line; }
     }
     for pill in Theme.strip || Theme.bare ? [] : root.pills: Rectangle {
@@ -85,7 +85,7 @@ export component Bar inherits Window {
         border-width: 1px;
         border-color: Theme.line;
         animate x, width { duration: 280ms; easing: Motion.ease; }
-        Glass { }
+        Glass { bare: Theme.haze; }
     }
 
     // Düzenlerken sol, orta ve sağ bölgenin sınırları.

@@ -1,9 +1,10 @@
-//! Cam tema: açılan pencerenin arkasındaki ekran bulanıklaştırılıp zemin olur.
+//! Cam tema: açılan pencerenin arkası görünür, yalnızca hafifçe yumuşar.
 //!
 //! Pencerelerimiz saydamlığını kendisi çizdiği için Windows'un hazır bulanıklığı
-//! yuvarlak köşelere ve açılış hareketine uymuyor. Onun yerine pencere açılırken
-//! ekrana bir kez bakılır; açık durdukça iş yapmaz, kapanınca görüntü bırakılır.
-//! Görüntü yalnızca bellekte durur.
+//! yuvarlak köşelere ve açılış hareketine uymuyor, miktarı da ayarlanamıyor.
+//! Onun yerine pencere açılırken ekrana bir kez bakılır; açık durdukça iş
+//! yapmaz, kapanınca görüntü bırakılır. Görüntü yalnızca bellekte durur.
+//! Barın arkasında ise bulanıklık yoktur, duvar kağıdı canlı görünür.
 
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
@@ -16,21 +17,20 @@ use crate::Theme;
 use crate::geometry::Rect;
 use crate::lens;
 
-/// Bulanık görüntünün bir hücresi ekranda bu kadar nokta tutar.
-const CELL: usize = 8;
-/// Hücre cinsinden; üç geçişte yaklaşık 28 noktalık yumuşaklık verir.
-const RADIUS: usize = 3;
-/// Ekrana verilen görüntü yarı boydadır. Bulanık olduğu için fark edilmez.
-const HALF: usize = 2;
+/// Yumuşatma yarı boyda yapılır: sonuç aynı görünür, iş dörtte bire iner.
+const CELL: usize = 2;
+/// Ortadan iki yana ağırlıklar, toplamı `WHOLE`. Yaklaşık 3 noktalık yumuşaklık:
+/// arkadaki yazı okunmaz ama pencereler ve resimler seçilir.
+const WEIGHTS: [u16; 7] = [1, 3, 6, 7, 6, 3, 1];
+const WHOLE: u16 = 27;
+const REACH: usize = WEIGHTS.len() / 2;
 /// Arka arkaya açılan pencereler aynı görüntüyü kullanır, ama sonsuza kadar değil.
 const FRESH: Duration = Duration::from_secs(60);
 
-/// Küçültülüp bulanıklaştırılmış ekran, renk başına 0 ile 255 arası.
-#[derive(Clone)]
-pub struct Soft {
-    cells: Vec<[f32; 3]>,
+/// Yarı boya inip yumuşatılmış ekran.
+struct Soft {
+    cells: Vec<[u8; 3]>,
     columns: usize,
-    rows: usize,
     /// Ekrandaki yeri, fiziksel piksel.
     area: Rect,
 }
@@ -64,7 +64,6 @@ struct State {
     light: Cell<Option<bool>>,
     panes: RefCell<Vec<Pane>>,
     taken: RefCell<Option<Taken>>,
-    wallpaper: RefCell<Option<Soft>>,
 }
 
 thread_local! {
@@ -79,19 +78,16 @@ where
     let (weak, own) = (ui.as_weak(), ui.as_weak());
     let show = move |view: View| {
         if let Some(ui) = weak.upgrade() {
-            give(ui.global::<Theme>(), view);
+            let theme = ui.global::<Theme>();
+            theme.set_behind(view.image);
+            theme.set_behind_x(view.x);
+            theme.set_behind_y(view.y);
+            theme.set_behind_width(view.width);
+            theme.set_behind_height(view.height);
         }
     };
     let scale = move || own.upgrade().map_or(1.0, |ui| ui.window().scale_factor());
     STATE.with(|s| s.panes.borrow_mut().push(Pane { hwnd, corner: Cell::default(), show: Box::new(show), scale: Box::new(scale) }));
-}
-
-fn give(theme: Theme<'_>, view: View) {
-    theme.set_behind(view.image);
-    theme.set_behind_x(view.x);
-    theme.set_behind_y(view.y);
-    theme.set_behind_width(view.width);
-    theme.set_behind_height(view.height);
 }
 
 /// Pencere birazdan (`x`, `y`) noktasında görünecek ya da oraya taşınıyor.
@@ -107,9 +103,10 @@ pub fn placed(hwnd: HWND, x: i32, y: i32) {
         let others = panes.iter().any(|p| visible(p.hwnd));
         // Yalnızca yeri değişen açık pencere kendi resmini zemini yapmasın.
         if !(usable && others) && !visible(hwnd) {
-            let taken = lens::grab(screen).map(|bgra| {
+            let whole = screen.right > screen.left && screen.bottom > screen.top;
+            let taken = whole.then(|| lens::grab(screen)).flatten().map(|bgra| {
                 let soft = Soft::of(bgra.as_chunks::<4>().0, screen);
-                Taken { image: soft.picture(screen, light), soft, at: Instant::now() }
+                Taken { image: soft.picture(light), soft, at: Instant::now() }
             });
             s.taken.replace(taken);
         }
@@ -146,46 +143,13 @@ pub fn set(light: Option<bool>) {
         }
         let Some(light) = light else {
             s.taken.take();
-            s.wallpaper.take();
             return s.panes.borrow().iter().for_each(|p| (p.show)(View::default()));
         };
         if let Some(taken) = &mut *s.taken.borrow_mut() {
-            taken.image = taken.soft.picture(taken.soft.area, light);
+            taken.image = taken.soft.picture(light);
         }
         s.panes.borrow().iter().filter(|p| visible(p.hwnd)).for_each(|p| s.dress(p));
     });
-}
-
-pub fn set_wallpaper(soft: Option<Soft>) {
-    STATE.with(|s| {
-        if s.light.get().is_none() {
-            return;
-        }
-        s.wallpaper.replace(soft);
-        if s.taken.borrow().is_none() {
-            s.panes.borrow().iter().filter(|p| visible(p.hwnd)).for_each(|p| s.dress(p));
-        }
-    });
-}
-
-/// Ekran düzeni duvar kağıdına bakıldıktan sonra değişti mi?
-pub fn outgrown() -> bool {
-    STATE.with(|s| s.wallpaper.borrow().as_ref().is_some_and(|w| w.area != lens::all_screens()))
-}
-
-/// Barın arkasında hep duvar kağıdı vardır, pencereler onun yerine giremez.
-pub fn under_bar(theme: Theme<'_>, rect: Rect, scale: f32) {
-    let view = STATE.with(|s| {
-        let light = s.light.get()?;
-        let wallpaper = s.wallpaper.borrow();
-        Some(View {
-            image: wallpaper.as_ref()?.picture(rect, light),
-            width: (rect.right - rect.left) as f32 / scale,
-            height: (rect.bottom - rect.top) as f32 / scale,
-            ..Default::default()
-        })
-    });
-    give(theme, view.unwrap_or_default());
 }
 
 fn visible(hwnd: HWND) -> bool {
@@ -197,17 +161,14 @@ impl State {
         let (x, y) = pane.corner.get();
         let screen = lens::monitor_at(POINT { x, y });
         let taken = self.taken.borrow();
-        let taken = taken.as_ref().filter(|t| t.soft.area == screen);
-        let wallpaper = self.wallpaper.borrow();
-        // Pencere açıkken cam temaya geçildiyse ekrana bakmak pencerenin kendisini de çekerdi.
-        let (image, area) = match (taken, &*wallpaper, self.light.get()) {
-            (Some(taken), ..) => (taken.image.clone(), taken.soft.area),
-            (None, Some(soft), Some(light)) => (soft.picture(soft.area, light), soft.area),
-            _ => return (pane.show)(View::default()),
+        // Pencere açıkken cam temaya geçildiyse ekrana bakmak pencerenin kendisini
+        // de çekerdi; o zaman zemini daha dolu ve bulanıksız olur.
+        let Some(Taken { image, soft: Soft { area, .. }, .. }) = taken.as_ref().filter(|t| t.soft.area == screen) else {
+            return (pane.show)(View::default());
         };
         let scale = (pane.scale)();
         (pane.show)(View {
-            image,
+            image: image.clone(),
             x: (area.left - x) as f32 / scale,
             y: (area.top - y) as f32 / scale,
             width: (area.right - area.left) as f32 / scale,
@@ -218,77 +179,63 @@ impl State {
 
 impl Soft {
     /// `pixels` mavi, yeşil, kırmızı sırasıyla `area` boyunda.
-    pub fn of(pixels: &[[u8; 4]], area: Rect) -> Self {
+    fn of(pixels: &[[u8; 4]], area: Rect) -> Self {
         let width = (area.right - area.left).max(1) as usize;
-        let height = pixels.len() / width;
-        let (columns, rows) = (width.div_ceil(CELL), height.div_ceil(CELL));
-        let mut cells = Vec::with_capacity(columns * rows);
+        let columns = width.div_ceil(CELL);
+        let mut small = Vec::with_capacity(columns * (pixels.len() / width).div_ceil(CELL));
         for band in pixels.chunks(width * CELL) {
-            let mut sums = vec![[0u32; 4]; columns];
-            for row in band.chunks(width) {
-                for (sum, block) in sums.iter_mut().zip(row.chunks(CELL)) {
-                    for &[b, g, r, _] in block {
-                        sum[0] += r as u32;
-                        sum[1] += g as u32;
-                        sum[2] += b as u32;
-                    }
-                    sum[3] += block.len() as u32;
+            let (top, bottom) = band.split_at(width.min(band.len()));
+            let bottom = if bottom.is_empty() { top } else { bottom };
+            small.extend(top.chunks(CELL).zip(bottom.chunks(CELL)).map(|(a, b)| {
+                let sum = |c: usize| [a[0], a[a.len() - 1], b[0], b[b.len() - 1]].iter().map(|p| p[c] as u16).sum::<u16>();
+                [2, 1, 0].map(|c| (sum(c) / 4) as u8)
+            }));
+        }
+        let rows = small.len() / columns;
+        let mut cells = Vec::with_capacity(small.len());
+        let mut line = vec![[0u8; 3]; columns + 2 * REACH];
+        let mut sums = vec![[0u16; 3]; columns];
+        for y in 0..rows {
+            sums.fill([0; 3]);
+            // Kenarda son satır ve sütun sürer.
+            for (i, weight) in WEIGHTS.iter().enumerate() {
+                let from = (y + i).saturating_sub(REACH).min(rows - 1) * columns;
+                for (sum, cell) in sums.iter_mut().zip(&small[from..from + columns]) {
+                    (0..3).for_each(|c| sum[c] += weight * cell[c] as u16);
                 }
             }
-            cells.extend(sums.iter().map(|&[r, g, b, count]| [r, g, b].map(|v| v as f32 / count.max(1) as f32)));
+            for (to, sum) in line[REACH..].iter_mut().zip(&sums) {
+                *to = sum.map(|v| (v / WHOLE) as u8);
+            }
+            let (first, last) = (line[REACH], line[REACH + columns - 1]);
+            line[..REACH].fill(first);
+            line[REACH + columns..].fill(last);
+            cells.extend(line.windows(WEIGHTS.len()).map(|near| {
+                [0, 1, 2].map(|c| (near.iter().zip(WEIGHTS).map(|(p, w)| p[c] as u16 * w).sum::<u16>() / WHOLE) as u8)
+            }));
         }
-        let mut soft = Self { cells, columns, rows, area };
-        for _ in 0..3 {
-            soft.smooth(columns, rows, 1, columns);
-            soft.smooth(rows, columns, columns, 1);
-        }
-        soft
+        Self { cells, columns, area }
     }
 
-    /// `count` tane çizgiyi `length` boyunca ortalar. Kenarda son hücre sürer.
-    fn smooth(&mut self, length: usize, count: usize, step: usize, next: usize) {
-        let mut line = vec![[0f32; 3]; length];
-        for start in (0..count).map(|i| i * next) {
-            for (i, to) in line.iter_mut().enumerate() {
-                *to = self.cells[start + i * step];
-            }
-            let last = length - 1;
-            for i in 0..length {
-                let mut sum = [0f32; 3];
-                for j in 0..=2 * RADIUS {
-                    let from = line[(i + j).saturating_sub(RADIUS).min(last)];
-                    (0..3).for_each(|c| sum[c] += from[c]);
-                }
-                self.cells[start + i * step] = sum.map(|v| v / (2 * RADIUS + 1) as f32);
-            }
-        }
-    }
-
-    /// Ekranın `part` parçası, yarı boyda ve temaya göre yumuşatılmış renklerle.
-    fn picture(&self, part: Rect, light: bool) -> Image {
-        let cells: Vec<[f32; 3]> = self.cells.iter().map(|c| calm(*c, light)).collect();
-        let size = |from: i32, to: i32| ((to - from).max(1) as usize).div_ceil(HALF);
-        let (width, height) = (size(part.left, part.right), size(part.top, part.bottom));
-        // Hedef noktanın ortasının iki yanındaki hücreler ve ikincinin payı.
-        let spots = |count: usize, offset: i32, cells: usize| -> Vec<(usize, usize, f32)> {
-            (0..count)
-                .map(|i| {
-                    let at = (offset as f32 + (i as f32 + 0.5) * HALF as f32) / CELL as f32 - 0.5;
-                    let at = at.clamp(0.0, (cells - 1) as f32);
-                    (at as usize, (at as usize + 1).min(cells - 1), at.fract())
-                })
-                .collect()
-        };
-        let across = spots(width, part.left - self.area.left, self.columns);
-        let down = spots(height, part.top - self.area.top, self.rows);
-        let mix = |a: [f32; 3], b: [f32; 3], share: f32| [0, 1, 2].map(|c| a[c] + (b[c] - a[c]) * share);
+    /// Ekranın kendi boyunda, temaya göre ışığı ayarlanmış görüntü.
+    fn picture(&self, light: bool) -> Image {
+        let (width, height) = ((self.area.right - self.area.left) as usize, (self.area.bottom - self.area.top) as usize);
+        let levels: [(f32, f32); 256] = std::array::from_fn(|i| level(i as f32, light));
+        let cells: Vec<[u8; 3]> = self.cells.iter().map(|c| calm(*c, &levels)).collect();
+        let last = cells.len() / self.columns - 1;
+        // Her nokta kendi hücresinden dörtte üç, en yakın komşusundan dörtte bir alır.
+        let near = |i: usize, last: usize| (i / 2, if i % 2 == 0 { (i / 2).saturating_sub(1) } else { (i / 2 + 1).min(last) });
+        let mix = |a: [u8; 3], b: [u8; 3]| [0, 1, 2].map(|c| ((a[c] as u16 * 3 + b[c] as u16 + 2) / 4) as u8);
         let mut pixels = SharedPixelBuffer::<Rgb8Pixel>::new(width as u32, height as u32);
-        for (y, (row, (top, bottom, share))) in pixels.make_mut_slice().chunks_mut(width).zip(down).enumerate() {
-            let line: Vec<[f32; 3]> = (0..self.columns).map(|x| mix(cells[top * self.columns + x], cells[bottom * self.columns + x], share)).collect();
-            for (x, (to, &(left, right, share))) in row.iter_mut().zip(&across).enumerate() {
-                // Yavaş geçişlerde renk basamakları görünmesin diye hafif bir pütür.
-                let grain = GRAIN[y % 4][x % 4];
-                let [r, g, b] = mix(line[left], line[right], share).map(|v| (v + grain) as u8);
+        let mut line = Vec::with_capacity(self.columns);
+        for (y, row) in pixels.make_mut_slice().chunks_mut(width).enumerate() {
+            let (own, next) = near(y, last);
+            let cells = |row: usize| &cells[row * self.columns..][..self.columns];
+            line.clear();
+            line.extend(cells(own).iter().zip(cells(next)).map(|(a, b)| mix(*a, *b)));
+            for (x, to) in row.iter_mut().enumerate() {
+                let (own, next) = near(x, self.columns - 1);
+                let [r, g, b] = mix(line[own], line[next]);
                 *to = Rgb8Pixel { r, g, b };
             }
         }
@@ -296,23 +243,30 @@ impl Soft {
     }
 }
 
-const GRAIN: [[f32; 4]; 4] =
-    [[0.03, 0.53, 0.16, 0.66], [0.78, 0.28, 0.91, 0.41], [0.22, 0.72, 0.09, 0.59], [0.97, 0.47, 0.84, 0.34]];
-
-/// Renkleri biraz canlandırır, parlaklığı yazının okunacağı aralığa çeker:
-/// koyu temada beyaz bir pencere, açık temada siyah bir pencere yazıyı boğmasın.
-fn calm(color: [f32; 3], light: bool) -> [f32; 3] {
-    let bright = 0.21 * color[0] + 0.72 * color[1] + 0.07 * color[2];
-    let press = |v: f32, most: f32| most * (1.0 - (-v / (most * 0.75)).exp());
-    let to = if light { 255.0 - press(255.0 - bright, 90.0) } else { 6.0 + press(bright, 105.0) };
-    // Koyuyken renk payı parlaklıkla birlikte küçülür, açıkken büyümez.
-    let vivid = 1.2 * (to / bright.max(1.0)).min(1.0) * if light { 0.6 } else { 1.0 };
-    color.map(|v| (to + (v - bright) * vivid).clamp(0.0, 254.0))
+/// Yazının okunması için parlaklığın yeni değeri ve rengin payı. Koyu temada
+/// koyu yerler olduğu gibi kalır, yalnızca parlaklar kısılır; açık temada tersi.
+fn level(bright: f32, light: bool) -> (f32, f32) {
+    let press = |v: f32| MOST * (1.0 - (-v / (MOST * 0.75)).exp());
+    if light { (255.0 - press(255.0 - bright), 0.7) } else { (press(bright), 0.86 * (press(bright) / bright.max(1.0)).min(1.0)) }
 }
 
-/// Zeminin üstündeki tema renginin payı. `solid`: ayardaki doluluk, yüzde.
+/// Koyu temada arkanın en fazla parlaklığı, açık temada en fazla koyuluğu.
+const MOST: f32 = 118.0;
+
+fn calm(color: [u8; 3], levels: &[(f32, f32); 256]) -> [u8; 3] {
+    let bright = (54 * color[0] as u32 + 183 * color[1] as u32 + 19 * color[2] as u32) >> 8;
+    let (to, vivid) = levels[bright as usize];
+    color.map(|v| (to + (v as f32 - bright as f32) * vivid) as u8)
+}
+
+/// Görüntünün üstündeki tema renginin payı. `solid`: ayardaki doluluk, yüzde.
 pub fn veil(solid: u32) -> f32 {
-    0.14 + 0.28 * solid as f32 / 100.0
+    0.02 + 0.13 * solid as f32 / 100.0
+}
+
+/// Barın arkasında görüntü değil masaüstünün kendisi vardır; ışığı ayarlanamaz; tema rengi daha çok biner.
+pub fn haze(solid: u32) -> f32 {
+    0.19 + 0.31 * solid as f32 / 100.0
 }
 
 /// Resim galerisi için örnek bir ekran.
@@ -323,10 +277,11 @@ pub fn sample(theme: &Theme<'_>, area: Rect, light: bool) {
         .map(|i| {
             let (x, y) = (i % width, i / width);
             let window = (500..800).contains(&x) && (60..420).contains(&y);
-            if window { [250, 250, 250, 0] } else { [(90 + x * 160 / width) as u8, (150 - y * 100 / height) as u8, (30 + (x / 3 + y / 2) % 220) as u8, 0] }
+            let ink = window && x % 90 < 60 && y % 22 < 9 && (x / 5 + y / 22) % 3 > 0;
+            if ink { [40, 40, 40, 0] } else if window { [250, 250, 250, 0] } else { [(90 + x * 160 / width) as u8, (150 - y * 100 / height) as u8, (30 + (x / 3 + y / 2) % 220) as u8, 0] }
         })
         .collect();
-    theme.set_behind(Soft::of(&pixels, area).picture(area, light));
+    theme.set_behind(Soft::of(&pixels, area).picture(light));
     theme.set_behind_width(width as f32);
     theme.set_behind_height(height as f32);
 }
@@ -350,11 +305,11 @@ mod tests {
         for (theme, text) in [(Theme::Glass, [242, 243, 247]), (Theme::GlassLight, [26, 27, 32])] {
             for tone in [Tone::default(), Tone { h: 0.15, accent_s: 0.85, surface_s: 0.16 }] {
                 let colors = theme.colors(tone, false);
-                for back in [[255; 3], [0; 3], [255, 230, 0], [0, 60, 255], [255, 0, 0], [0, 255, 120], [128; 3]] {
-                    let behind = calm(back.map(|v: i32| v as f32), colors.light);
-                    for (solid, least) in [(100, 7.0), (MIN_SOLID, 4.5)] {
+                for back in [[255u8; 3], [0; 3], [255, 230, 0], [0, 60, 255], [255, 0, 0], [0, 255, 120], [128; 3]] {
+                    let behind = calm(back, &std::array::from_fn(|i| level(i as f32, colors.light)));
+                    for (solid, least) in [(100, 4.5), (MIN_SOLID, 4.2)] {
                         let veil = veil(solid);
-                        let seen = [0, 1, 2].map(|c| (behind[c] * (1.0 - veil) + colors.panel[c] as f32 * veil) as u8);
+                        let seen = [0, 1, 2].map(|c| (behind[c] as f32 * (1.0 - veil) + colors.panel[c] as f32 * veil) as u8);
                         let got = contrast(text, seen);
                         assert!(got > least, "{theme:?} {back:?} %{solid}: {got}");
                     }
@@ -364,25 +319,23 @@ mod tests {
     }
 
     #[test]
-    fn sharp_edges_disappear_but_sides_stay() {
+    fn edges_soften_only_a_little_and_sides_stay() {
         let soft = screen(|x, _| if x < 160 { [0; 3] } else { [255; 3] });
         let row = &soft.cells[soft.columns * 10..soft.columns * 11];
-        assert!(row[0][0] < 1.0 && row[soft.columns - 1][0] > 254.0);
-        assert!(row.windows(2).all(|w| w[1][0] >= w[0][0] - 0.01 && w[1][0] - w[0][0] < 50.0));
+        assert!(row[..80 - REACH].iter().all(|c| *c == [0; 3]) && row[80 + REACH..].iter().all(|c| *c == [255; 3]));
+        assert!(row.windows(2).all(|w| w[1][0] >= w[0][0] && w[1][0] - w[0][0] < 80));
     }
 
     #[test]
-    fn a_part_is_cut_from_its_own_place() {
-        let soft = screen(|x, _| if x < 160 { [0; 3] } else { [255; 3] });
-        let brightness = |left| {
-            let part = Rect { left, top: 60, right: left + 41, bottom: 101 };
-            let picture = soft.picture(part, false).to_rgb8().unwrap();
-            assert_eq!((picture.width(), picture.height()), (21, 21));
-            picture.as_slice()[0].r
-        };
-        assert!(brightness(110) < 10 && brightness(370) > 90);
-        // Ekranın dışına taşan yer en yakın kenarın rengini sürdürür.
-        assert!(brightness(600) > 90 && brightness(-300) < 10);
+    fn the_picture_matches_the_screen_size() {
+        let picture = screen(|x, y| if x < 160 && y < 80 { [0; 3] } else { [255; 3] }).picture(false).to_rgb8().unwrap();
+        assert_eq!((picture.width(), picture.height()), (320, 160));
+        let at = |x: usize, y: usize| picture.as_slice()[y * 320 + x].r;
+        assert!(at(0, 0) == 0 && at(140, 60) == 0);
+        assert!(at(319, 0) > 90 && at(0, 159) > 90 && at(180, 60) > 90);
+        // Tek sayılı boylarda da taşma olmaz.
+        let odd = Rect { left: 0, top: 0, right: 7, bottom: 5 };
+        assert_eq!(Soft::of(&[[9; 4]; 35], odd).picture(true).size().width, 7);
     }
 
     /// Elle çalıştırılır: tam ekranda ne kadar sürdüğünü yazar.
@@ -400,7 +353,7 @@ mod tests {
         let soft = Soft::of(bgra.as_chunks::<4>().0, area);
         println!("SURE|bulanıklık|{:?}", start.elapsed());
         let start = Instant::now();
-        let picture = soft.picture(area, false);
+        let picture = soft.picture(false);
         println!("SURE|resim|{:?} {:?}", start.elapsed(), picture.size());
     }
 }
