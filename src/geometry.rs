@@ -26,7 +26,40 @@ pub fn strip(area: Rect, edge: Edge, height: i32) -> Rect {
     match edge {
         Edge::Top => Rect { bottom: area.top + height, ..area },
         Edge::Bottom => Rect { top: area.bottom - height, ..area },
+        Edge::Left => Rect { right: area.left + height, ..area },
+        Edge::Right => Rect { left: area.right - height, ..area },
     }
+}
+
+/// Barın yanında açılan pencerenin sol üst köşesi ve içeriğin pencerenin üstüne
+/// mi altına mı yaslanacağı.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub x: i32,
+    pub y: i32,
+    pub from_top: bool,
+}
+
+/// `center`: açan widget'ın bar boyunca ortası. `gap` bara, `margin` barın iki
+/// ucuna uzaklık. `reach`: dik barda pencere widget'ın ortasından bu kadar önce
+/// başlar; yoksa ortası widget'ın hizasına gelir.
+pub fn beside(bar: Rect, edge: Edge, center: i32, (width, height): (i32, i32), gap: i32, margin: i32, reach: Option<i32>) -> Spot {
+    let inside = |at: i32, size: i32, length: i32| at.min(length - size - margin).max(margin);
+    if !edge.is_upright() {
+        let x = bar.left + inside(center - width / 2, width, bar.right - bar.left);
+        let y = if edge == Edge::Top { bar.bottom + gap } else { bar.top - height - gap };
+        return Spot { x, y, from_top: edge == Edge::Top };
+    }
+    let x = if edge == Edge::Left { bar.right + gap } else { bar.left - width - gap };
+    let length = bar.bottom - bar.top;
+    let from_top = center * 2 <= length;
+    let y = match reach {
+        None => inside(center - height / 2, height, length),
+        Some(reach) if from_top => inside(center - reach, height, length),
+        // Sığmayan pencerenin içeriği alta yaslıdır; altı ekranda kalsın.
+        Some(reach) => (center + reach - height).max(margin).min(length - height - margin),
+    };
+    Spot { x, y: bar.top + y, from_top }
 }
 
 #[cfg(test)]
@@ -52,5 +85,31 @@ mod tests {
         assert_eq!(scale(44, 96), 44);
         assert_eq!(scale(44, 120), 55);
         assert_eq!(scale(44, 144), 66);
+    }
+
+    #[test]
+    fn side_bars_cling_to_their_edge() {
+        let screen = Rect { left: 100, top: 0, right: 2020, bottom: 1080 };
+        assert_eq!(strip(screen, Edge::Left, 64), Rect { right: 164, ..screen });
+        assert_eq!(strip(screen, Edge::Right, 64), Rect { left: 1956, ..screen });
+    }
+
+    #[test]
+    fn popups_open_beside_the_bar_and_stay_on_the_screen() {
+        let screen = Rect { left: 0, top: 0, right: 1920, bottom: 1080 };
+        let spot = |edge, center, size, reach| {
+            let s = beside(strip(screen, edge, 60), edge, center, size, 8, 10, reach);
+            (s.x, s.y, s.from_top)
+        };
+        assert_eq!(spot(Edge::Bottom, 960, (300, 200), Some(20)), (810, 812, false));
+        assert_eq!(spot(Edge::Top, 5, (300, 200), Some(20)), (10, 68, true));
+        assert_eq!(spot(Edge::Bottom, 1900, (300, 200), None), (1610, 812, false));
+        assert_eq!(spot(Edge::Left, 100, (300, 200), Some(20)), (68, 80, true));
+        assert_eq!(spot(Edge::Right, 1000, (300, 200), Some(20)), (1552, 820, false));
+        assert_eq!(spot(Edge::Right, 1075, (300, 200), Some(20)), (1552, 870, false));
+        assert_eq!(spot(Edge::Left, 540, (300, 200), None), (68, 440, true));
+        // Ekrandan uzun pencere: içeriğin yaslandığı uç görünür kalır.
+        assert_eq!(spot(Edge::Left, 100, (300, 1200), Some(20)).1, 10);
+        assert_eq!(spot(Edge::Left, 900, (300, 1200), Some(20)).1, 1080 - 1200 - 10);
     }
 }

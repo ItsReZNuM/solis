@@ -2,11 +2,13 @@
 //! sürüklenir. Yalnızca dosyaların yolu tutulur; dosyanın kendisi yerinden
 //! oynamaz ve kopyalanmaz.
 
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering::Relaxed};
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use slint::{ComponentHandle, Global};
+use slint::{ComponentHandle, Global, Timer, TimerMode};
 use slint::platform::WindowEvent;
 use windows::Win32::Foundation::{HWND, POINTL};
 use windows::Win32::System::Com::{CoTaskMemFree, DVASPECT_CONTENT, FORMATETC, IDataObject, TYMED_HGLOBAL};
@@ -16,13 +18,17 @@ use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::*;
 use windows::core::{HSTRING, Ref, Result, implement};
 
+use crate::gauges::program_name;
+use crate::jumps;
 use crate::lang::tr;
 use crate::cards::{line, words};
 use crate::store::{Store, drop_row};
 use crate::widgets::{Card, Kind};
-use crate::{App, CardState, Data, Line, catalog, launch, on_app};
+use crate::{App, CardState, Data, Line, catalog, launch, on_app, with_app};
 
 const MOST: usize = 60;
+/// Bırakılan yerin arayüze ulaşması için beklenen süre.
+const SETTLE: Duration = Duration::from_millis(80);
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -41,27 +47,32 @@ impl Files {
     }
 }
 
-pub struct Shelf(Store<Files>);
+pub struct Shelf {
+    store: Store<Files>,
+    /// Sürüklenen dosyanın üstünde durduğu simge.
+    aimed: RefCell<Option<String>>,
+    timer: Timer,
+}
 
 impl Shelf {
     pub fn new(dir: &Path) -> Self {
-        Self(Store::new(dir, "shelf.toml", "dosya rafı"))
+        Self { store: Store::new(dir, "shelf.toml", "dosya rafı"), aimed: RefCell::default(), timer: Timer::default() }
     }
 
     pub fn reload(&self) -> bool {
-        self.0.reload()
+        self.store.reload()
     }
 
     pub fn count(&self) -> usize {
-        self.0.get().files.len()
+        self.store.get().files.len()
     }
 
     fn path(&self, row: usize) -> Option<String> {
-        self.0.get().files.get(row).cloned()
+        self.store.get().files.get(row).cloned()
     }
 
     fn change(&self, app: &App, change: impl FnOnce(&mut Vec<String>)) {
-        self.0.change(|shelf| change(&mut shelf.files));
+        self.store.change(|shelf| change(&mut shelf.files));
         self.changed(app);
     }
 
@@ -70,11 +81,50 @@ impl Shelf {
         app.cards.refresh_only(app, &[Card::Shelf]);
     }
 
+    /// Dosya bir simgenin üstüne geldi ya da üstünden ayrıldı.
+    pub fn aim(&self, app: &App, row: Option<usize>, center: f32) {
+        // Sıra değil program tutulur: sürüklerken pencereler değişebilir.
+        let program = row.and_then(|row| app.apps.program(row)).filter(|p| !p.is_empty());
+        self.aimed.replace(program.clone());
+        app.hide_tooltip();
+        let Some(program) = program else { return };
+        catalog::worker(move || {
+            let name = catalog::display_name(&program).unwrap_or_else(|| program_name(&program));
+            on_app(move |app| {
+                if app.shelf.aimed.borrow().as_ref() == Some(&program) {
+                    app.show_label(trf!("{} ile aç", name).into(), center);
+                }
+            });
+        });
+    }
+
+    /// Dosyalar bırakıldı: bir simgenin üstündeyse onunla açılır, yoksa rafa girer.
+    fn landed(&self, app: &App, at: Option<f32>, paths: Vec<String>) {
+        aim_at(app, at);
+        if at.is_none() {
+            self.aimed.replace(None);
+        }
+        // Hangi simge olduğunu arayüz bir sonraki turda söyler.
+        let paths = Cell::new(paths);
+        self.timer.start(TimerMode::SingleShot, SETTLE, move || {
+            let paths = paths.take();
+            _ = with_app(|app| {
+                let program = app.shelf.aimed.take();
+                app.each_bar(|ui| Data::get(ui).set_files_over(false));
+                clear_aim(app);
+                match program {
+                    Some(program) => jumps::open_with(program, paths),
+                    None => app.shelf.dropped(app, paths),
+                }
+            });
+        });
+    }
+
     /// Bara bırakılan dosyalar. Raf açılır ki nereye gittikleri görünsün.
     fn dropped(&self, app: &App, paths: Vec<String>) {
-        self.0.change(|shelf| shelf.add(paths));
+        self.store.change(|shelf| shelf.add(paths));
         if !app.island.visible_cards(app).contains(&Card::Shelf) {
-            let pointer = app.here().cursor().map_or(0.0, |(x, _)| x as f32 / app.scale());
+            let pointer = app.here().along().map_or(0.0, |at| at as f32 / app.scale());
             let center = app.board.center_of(Kind::Shelf).unwrap_or(pointer);
             app.island.toggle_card(app, Card::Shelf, center);
         }
@@ -98,7 +148,7 @@ impl Shelf {
 
     /// Dosyaları panoya koyar; Gezgin'de Ctrl+V ile kopyalanırlar.
     pub fn copy_all(&self, app: &App) {
-        let files = self.0.get().files.clone();
+        let files = self.store.get().files.clone();
         if files.is_empty() {
             return;
         }
@@ -120,7 +170,7 @@ impl Shelf {
     /// Taşınmış veya silinmiş dosyalar raftan düşer. Takılı olmayan diskteki
     /// dosya durur. Ağdaki dosya bekletebilir, o yüzden arka planda bakılır.
     pub fn tidy(&self) {
-        let files = self.0.get().files.clone();
+        let files = self.store.get().files.clone();
         if files.is_empty() {
             return;
         }
@@ -133,7 +183,7 @@ impl Shelf {
     }
 
     pub fn card(&self, app: &App) -> (CardState, Vec<Line>) {
-        let files = self.0.get().files.clone();
+        let files = self.store.get().files.clone();
         let lines: Vec<Line> = files
             .iter()
             .map(|file| {
@@ -188,6 +238,10 @@ fn is_gone(path: &Path) -> bool {
 
 /// Windows'un kendi dosya paketi: Gezgin'den sürüklenmiş gibi davranır.
 fn data_of(paths: &[String]) -> Result<IDataObject> {
+    unsafe { items_of(paths)?.BindToHandler(None, &BHID_DataObject) }
+}
+
+pub fn items_of(paths: &[String]) -> Result<IShellItemArray> {
     let mut ids: Vec<*const ITEMIDLIST> = Vec::new();
     for path in paths {
         let mut id = std::ptr::null_mut();
@@ -197,9 +251,9 @@ fn data_of(paths: &[String]) -> Result<IDataObject> {
         }
     }
     unsafe {
-        let data = SHCreateShellItemArrayFromIDLists(&ids).and_then(|items| items.BindToHandler(None, &BHID_DataObject));
+        let items = SHCreateShellItemArrayFromIDLists(&ids);
         ids.iter().for_each(|id| CoTaskMemFree(Some(id.cast())));
-        data
+        items
     }
 }
 
@@ -207,11 +261,15 @@ fn data_of(paths: &[String]) -> Result<IDataObject> {
 /// Gezgin bunu "taşındı" sanabilir. Biz her zaman yalnızca "kopya" deriz.
 #[implement(IDropTarget)]
 struct Target {
+    /// Barın ya da ada panelinin penceresi; `HWND` iş parçacıkları arasında taşınamaz.
+    bar: isize,
     files: AtomicBool,
+    /// Son sorulan nokta.
+    last: AtomicI64,
 }
 
 pub fn accept(hwnd: HWND) {
-    let target: IDropTarget = Target { files: AtomicBool::new(false) }.into();
+    let target: IDropTarget = Target { bar: hwnd.0 as isize, files: AtomicBool::new(false), last: AtomicI64::new(i64::MIN) }.into();
     unsafe {
         let _ = RevokeDragDrop(hwnd);
         if let Err(e) = RegisterDragDrop(hwnd, &target) {
@@ -229,7 +287,51 @@ fn harmless(allowed: DROPEFFECT, files: bool) -> DROPEFFECT {
 }
 
 fn show_ready(on: bool) {
-    on_app(move |app| app.each_bar(|ui| Data::get(ui).set_files_over(on)));
+    on_app(move |app| {
+        app.each_bar(|ui| Data::get(ui).set_files_over(on));
+        if !on {
+            clear_aim(app);
+        }
+    });
+}
+
+/// Dosyanın o anki barda bar boyunca yeri, mantıksal piksel.
+fn aim_at(app: &App, at: Option<f32>) {
+    // Önceki barda iz kalmasın.
+    app.each_bar(|ui| Data::get(ui).set_files_at(-1.0));
+    app.here_ui(|ui| Data::get(ui).set_files_at(at.unwrap_or(-1.0)));
+}
+
+fn clear_aim(app: &App) {
+    app.shelf.aimed.replace(None);
+    app.each_bar(|ui| Data::get(ui).set_files_at(-1.0));
+    app.hide_tooltip();
+}
+
+impl Target {
+    /// Dosya `bar`ın üstünde: o barın başına geçilir, altındaki simge aranır.
+    /// Ada panelinin üstündeyse simge aranmaz.
+    fn over(&self, point: &POINTL) -> impl FnOnce(&App) -> Option<f32> + Send + 'static {
+        let (bar, x, y) = (self.bar, point.x, point.y);
+        move |app| {
+            if !app.sit_at(HWND(bar as *mut _)) {
+                return None;
+            }
+            Some(app.here().along_at(x, y) as f32 / app.scale())
+        }
+    }
+
+    /// Windows, fare kıpırdamasa da sık sık sorar.
+    fn moved(&self, point: &POINTL) {
+        let now = point.x as u32 as i64 | (point.y as i64) << 32;
+        if self.files.load(Relaxed) && self.last.swap(now, Relaxed) != now {
+            let over = self.over(point);
+            on_app(move |app| {
+                let at = over(app);
+                aim_at(app, at);
+            });
+        }
+    }
 }
 
 /// Windows'un dosya listesindeki yollar.
@@ -253,15 +355,18 @@ fn read(data: &IDataObject) -> Result<Vec<String>> {
 }
 
 impl IDropTarget_Impl for Target_Impl {
-    fn DragEnter(&self, data: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
+    fn DragEnter(&self, data: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, point: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
         self.files.store(data.as_ref().is_some_and(|data| unsafe { data.QueryGetData(&FILES) }.is_ok()), Relaxed);
+        self.last.store(i64::MIN, Relaxed);
         unsafe { *effect = harmless(*effect, self.files.load(Relaxed)) };
         show_ready(self.files.load(Relaxed));
+        self.moved(point);
         Ok(())
     }
 
-    fn DragOver(&self, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
+    fn DragOver(&self, _: MODIFIERKEYS_FLAGS, point: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
         unsafe { *effect = harmless(*effect, self.files.load(Relaxed)) };
+        self.moved(point);
         Ok(())
     }
 
@@ -270,12 +375,17 @@ impl IDropTarget_Impl for Target_Impl {
         Ok(())
     }
 
-    fn Drop(&self, data: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, _: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
+    fn Drop(&self, data: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, point: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
         unsafe { *effect = harmless(*effect, self.files.load(Relaxed)) };
-        show_ready(false);
         let paths = data.as_ref().filter(|_| self.files.load(Relaxed)).and_then(|data| read(data).ok()).unwrap_or_default();
-        if !paths.is_empty() {
-            on_app(move |app| app.shelf.dropped(app, paths));
+        if paths.is_empty() {
+            show_ready(false);
+        } else {
+            let over = self.over(point);
+            on_app(move |app| {
+                let at = over(app);
+                app.shelf.landed(app, at, paths);
+            });
         }
         Ok(())
     }

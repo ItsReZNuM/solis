@@ -19,7 +19,7 @@ use crate::almanac;
 use crate::calendar::{self, Date};
 use crate::config::Edge;
 use crate::countdown::{self, Countdown};
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Spot};
 use crate::media::{Media, Playing, Update};
 use crate::todos::Todos;
 use crate::weather::{self, Forecast, Place};
@@ -41,6 +41,8 @@ const WEATHER_AGE: Duration = Duration::from_secs(30 * 60);
 /// Panel penceresinin boyu ve barla arası, mantıksal piksel.
 const WIDTH: f32 = 976.0;
 const GAP: f32 = 8.0;
+/// Dik barın yanında panele en az bu kadar boy ayrılır.
+const BESIDE: f32 = 640.0;
 
 pub struct Island {
     bar: slint::Weak<Bar>,
@@ -321,21 +323,33 @@ impl Island {
         let (_, width) = self.anchor.get();
         if let Some(screen) = app.here().monitor().map(|m| m.area) {
             let free = match app.here().config().edge {
-                Edge::Top => screen.bottom - rect.bottom,
-                Edge::Bottom => rect.top - screen.top,
+                Edge::Top => (screen.bottom - rect.bottom) as f32 / scale - GAP,
+                Edge::Bottom => (rect.top - screen.top) as f32 / scale - GAP,
+                // Panel adanın hizasından başlar; orada az yer varsa yukarı kayar.
+                Edge::Left | Edge::Right => {
+                    let length = app.bar_length();
+                    let center = self.anchor.get().0;
+                    (center.max(length - center) + crate::REACH).max(BESIDE).min(length - EDGE)
+                }
             };
-            let room = (free as f32 / scale - GAP - EDGE).clamp(300.0, 1000.0);
+            let room = (free - EDGE).clamp(300.0, 1000.0);
             if self.room.replace(room) != room {
                 self.panel.set_room(room);
                 self.panel.window().set_size(slint::LogicalSize::new(WIDTH, room));
             }
         }
-        self.panel.set_at_top(app.here().config().edge == Edge::Top);
+        let spot = self.spot(app);
+        self.panel.set_at_top(spot.from_top);
         self.panel.set_solo(solo.map_or(-1, |card| card as i32));
         self.cards_changed(app);
         self.panel.set_island_width(width);
-        self.panel.set_anchor(self.anchor.get().0 - self.left(app));
-        popup::place(self.hwnd, rect.left + (self.left(app) * scale) as i32, app.beside_bar(self.room.get(), GAP));
+        // Dik barda panel bara bitişik kenarından büyür.
+        self.panel.set_anchor(match app.here().config().edge {
+            Edge::Left => 0.0,
+            Edge::Right => WIDTH,
+            _ => self.anchor.get().0 - (spot.x - rect.left) as f32 / scale,
+        });
+        popup::place(self.hwnd, spot.x, spot.y);
         self.panel.invoke_report_shape();
         self.day.set(None);
         app.cards.agenda_day.set(None);
@@ -364,9 +378,8 @@ impl Island {
         self.update_position();
     }
 
-    /// Panel penceresinin sol kenarı, bara göre mantıksal piksel.
-    fn left(&self, app: &App) -> f32 {
-        app.keep_inside(self.anchor.get().0 - WIDTH / 2.0, WIDTH, EDGE)
+    fn spot(&self, app: &App) -> Spot {
+        app.place_beside(self.anchor.get().0, (WIDTH, self.room.get()), GAP, EDGE, Some(crate::REACH))
     }
 
     /// Tıklanan widget'ın kartını üstünde açar, zaten açıksa kapatır.
@@ -470,9 +483,7 @@ impl Island {
 
     fn shape(&self, app: &App, x: f32, y: f32, width: f32, height: f32) {
         let scale = app.scale();
-        let bar = app.here().rect();
-        let left = bar.left + (self.left(app) * scale) as i32;
-        let top = app.beside_bar(self.room.get(), GAP);
+        let Spot { x: left, y: top, .. } = self.spot(app);
         let [x, y, width, height] = [x, y, width, height].map(|v| (v * scale).round() as i32);
         popup::clip(self.hwnd, x, y, width, height);
         self.surface.set(Rect { left: left + x, top: top + y, right: left + x + width, bottom: top + y + height });

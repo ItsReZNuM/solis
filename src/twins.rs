@@ -10,7 +10,7 @@ use slint::{ComponentHandle, Global};
 
 use crate::appbar::{AppBar, Event};
 use crate::board::Face;
-use crate::config::{Config, Edge};
+use crate::config::Config;
 use crate::monitors::{self, Monitor};
 use crate::{App, Bar, Data, menu, popup, with_app};
 
@@ -56,11 +56,7 @@ fn wanted(config: &Config, all: &[Monitor]) -> Vec<String> {
 }
 
 fn config_of(name: &str, config: Config) -> Config {
-    match config.edge {
-        Edge::Top if name.ends_with(PRETEND) => Config { edge: Edge::Bottom, ..config },
-        Edge::Bottom if name.ends_with(PRETEND) => Config { edge: Edge::Top, ..config },
-        _ => config,
-    }
+    if name.ends_with(PRETEND) { Config { edge: config.edge.opposite(), ..config } } else { config }
 }
 
 impl Twins {
@@ -84,6 +80,11 @@ impl Twins {
         let twin = self.list.borrow().iter().find(|t| Some(t.name.as_str()) == name).cloned();
         app.board.set_here(twin.as_ref().map(|t| t.face.clone()));
         self.seat.replace(twin);
+    }
+
+    /// Penceresi verilen barın ekranı; asıl barınki boştur.
+    pub fn name_of(&self, hwnd: windows::Win32::Foundation::HWND) -> Option<String> {
+        self.list.borrow().iter().find(|t| t.bar.hwnd() == hwnd).map(|t| t.name.clone())
     }
 
     /// Klavyeyle açılanlar farenin olduğu ekranda açılır.
@@ -163,7 +164,7 @@ impl Twins {
         self.sync(app);
         self.each(|twin| {
             let config = config_of(&twin.name, config);
-            twin.ui.set_at_top(config.edge == Edge::Top);
+            crate::show_edge(&twin.ui, config.edge);
             twin.bar.apply(config);
         });
     }
@@ -214,7 +215,7 @@ impl Twin {
         let config = with_app(|app| app.bar.config()).unwrap_or_default();
         let config = config_of(name, config);
         let ui = Bar::new()?;
-        ui.set_at_top(config.edge == Edge::Top);
+        crate::show_edge(&ui, config.edge);
         let hwnd = popup::hwnd(ui.window()).await?;
         // winit her pencerede bunu yeniden ister.
         crate::keys::stop_raw_input();
@@ -235,7 +236,8 @@ impl Twin {
 }
 
 /// Verilerin o anki hali; sonraki değişiklikler her bara ayrı ayrı yazılır.
-/// `apps-max-width` barın enine bağlıdır, onu tahta verir.
+/// `apps-max-width` barın boyuna, `upright` yerine, `files-at`
+/// farenin hangi barda olduğuna bağlıdır; onlar ayrıca verilir.
 macro_rules! copied {
     ($($get:ident $set:ident),* $(,)?) => {
         fn copy(from: &Data, to: &Data) {
@@ -301,7 +303,7 @@ mod tests {
         let global = &source[source.find("export global Data").unwrap()..source.find("export component Equalizer").unwrap()];
         for line in global.lines().filter(|l| l.trim_start().starts_with("in property")) {
             let name = line.split('>').next_back().unwrap().split([';', ':']).next().unwrap().trim().replace('-', "_");
-            assert!(name == "apps_max_width" || COPIED.contains(&format!("get_{name}").as_str()), "{name}");
+            assert!(["apps_max_width", "upright", "files_at"].contains(&name.as_str()) || COPIED.contains(&format!("get_{name}").as_str()), "{name}");
         }
     }
 

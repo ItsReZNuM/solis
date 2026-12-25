@@ -1697,11 +1697,20 @@ msgstr "Add what you type often: address, signature, canned reply. A click paste
 msgid "Panodakini ekle"
 msgstr "Add from clipboard"
 
-msgid "Bar üstte dursun"
-msgstr "Bar at the top"
+msgid "Alt"
+msgstr "Bottom"
 
-msgid "Kapalıyken ekranın altında durur"
-msgstr "When off, it stays at the bottom"
+msgid "Üst"
+msgstr "Top"
+
+msgid "Sol"
+msgstr "Left"
+
+msgid "Sağ"
+msgstr "Right"
+
+msgid "Barın yeri"
+msgstr "Bar position"
 
 msgid "Windows görev çubuğunu gizle"
 msgstr "Hide the Windows taskbar"
@@ -1739,11 +1748,11 @@ msgstr "Keep gauges live"
 msgid "Kapalıyken fare barın üstündeyken canlanır"
 msgstr "When off, they update while the mouse is on the bar"
 
-msgid "Sağda masaüstü düğmesi"
-msgstr "Desktop button on the right"
+msgid "Masaüstü düğmesi"
+msgstr "Desktop button"
 
-msgid "En sağ uçtaki ince şerit"
-msgstr "The thin strip at the far right"
+msgid "Barın sonundaki ince şerit"
+msgstr "The thin strip at the end of the bar"
 
 msgid "Alarm ve sayaç ses çıkarsın"
 msgstr "Sound for alarms and timers"
@@ -3065,8 +3074,8 @@ msgstr "Bar style"
 msgid "Doluluk"
 msgstr "Opacity"
 
-msgid "Yükseklik"
-msgstr "Height"
+msgid "Kalınlık"
+msgstr "Thickness"
 
 msgid "{} piksel"
 msgstr "{} pixels"
@@ -3196,3 +3205,9 @@ msgstr "Minimized"
 
 msgid "Açık değil"
 msgstr "Not open"
+
+msgid "{} ile aç"
+msgstr "Open with {}"
+
+msgid "Bu uygulama dosyayı açamadı"
+msgstr "This app could not open the file"

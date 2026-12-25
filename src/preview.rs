@@ -9,7 +9,7 @@ use windows::Win32::Foundation::{HWND, POINT};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
 use crate::switcher::{HEADER, Place, SIDE, Thumbnail, limit};
-use crate::geometry::Rect;
+use crate::geometry::{Rect, Spot};
 use crate::{App, Preview, apps, monitors, popup, scenes, with_app};
 
 /// Fare simgeden karta geçerken aradaki boşlukta kart kapanmasın.
@@ -98,8 +98,7 @@ impl PreviewBox {
         self.source.set(Some(source));
 
         self.ui.window().set_size(slint::LogicalSize::new(width, height));
-        let left = app.keep_inside(center - width / 2.0, width, GAP);
-        let (x, y) = (app.here().rect().left + (left * scale) as i32, app.beside_bar(height, GAP));
+        let Spot { x, y, .. } = app.beside_middle(center, (width, height), GAP);
         self.corner.set((x, y));
         let place = || popup::place(self.hwnd, x, y);
         place();

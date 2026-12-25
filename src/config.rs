@@ -9,19 +9,65 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
+use crate::lang::tr;
 use crate::themes::{Accent, Shape, Surface, Theme};
 
 pub const MIN_HEIGHT: u32 = 28;
 pub const MAX_HEIGHT: u32 = 96;
+/// Dik bar bundan dar olmaz: saat ve yüzdeler sığsın.
+const UPRIGHT: u32 = 64;
 /// Zeminin en saydam hali, yüzde.
 pub const MIN_SOLID: u32 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Edge {
-    Top,
     #[default]
     Bottom,
+    Top,
+    Left,
+    Right,
+}
+
+impl Edge {
+    pub const ALL: &[Self] = &[Self::Bottom, Self::Top, Self::Left, Self::Right];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Bottom => "bottom",
+            Self::Top => "top",
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Bottom => tr("Alt"),
+            Self::Top => tr("Üst"),
+            Self::Left => tr("Sol"),
+            Self::Right => tr("Sağ"),
+        }
+    }
+
+    /// Widget'lar alt alta mı durur?
+    pub fn is_upright(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
+
+    /// Ekranın üst ya da sol kenarında mı? Bar oradan dışarı negatif yönde kayar.
+    pub fn is_near(self) -> bool {
+        matches!(self, Self::Top | Self::Left)
+    }
+
+    pub fn opposite(self) -> Self {
+        match self {
+            Self::Bottom => Self::Top,
+            Self::Top => Self::Bottom,
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
@@ -123,16 +169,18 @@ impl Config {
         Ok(config)
     }
 
+    /// Barın kalınlığı: yatayken boyu, dikken eni.
+    pub fn thickness(self) -> u32 {
+        if self.edge.is_upright() { self.height.max(UPRIGHT) } else { self.height }
+    }
+
     pub fn to_toml(self) -> String {
-        let edge = match self.edge {
-            Edge::Top => "top",
-            Edge::Bottom => "bottom",
-        };
+        let edge = self.edge.id();
         format!(
             "# Solis ayarları. Kaydettiğin anda uygulanır.\n\n\
-             # Barın yeri: \"top\" (üst) veya \"bottom\" (alt)\n\
+             # Barın yeri: bottom (alt), top (üst), left (sol) veya right (sağ)\n\
              edge = \"{edge}\"\n\n\
-             # Bar yüksekliği, {MIN_HEIGHT} ile {MAX_HEIGHT} arası\n\
+             # Barın kalınlığı, {MIN_HEIGHT} ile {MAX_HEIGHT} arası. Solda ve sağda en az {UPRIGHT} olur\n\
              height = {}\n\n\
              # Solis açıkken Windows'un görev çubuğu gizlensin mi: true (evet) veya false (hayır)\n\
              hide_windows_taskbar = {}\n\n\
@@ -366,12 +414,12 @@ mod tests {
 
     #[test]
     fn unknown_edge_is_an_error() {
-        assert!(Config::parse("edge = \"left\"").is_err());
+        assert!(Config::parse("edge = \"middle\"").is_err());
     }
 
     #[test]
     fn saved_text_reads_back_the_same() {
-        for edge in [Edge::Top, Edge::Bottom] {
+        for &edge in Edge::ALL {
             let top = edge == Edge::Top;
             let config = Config {
                 edge,

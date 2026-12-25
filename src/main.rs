@@ -114,6 +114,7 @@ use capture::CaptureBox;
 use cards::Cards;
 use clips::ClipsBox;
 use config::{Config, Edge};
+use geometry::Spot;
 use facts::Facts;
 use feeds::Feeds;
 use island::Island;
@@ -147,6 +148,10 @@ const APPEARANCE_DELAY: Duration = Duration::from_millis(700);
 const PEEK_CHECK: Duration = Duration::from_millis(400);
 /// Etiket şeridinin boyu.
 const LABEL: f32 = 36.0;
+/// Dik barın yanındaki etiketin en geniş hali.
+const LABEL_ROOM: f32 = 440.0;
+/// Dik barda açılan pencere widget'ın ortasından bu kadar önce başlar.
+const REACH: f32 = 28.0;
 /// Sağ uçtaki masaüstü düğmesinin eni.
 const CORNER: f32 = 12.0;
 
@@ -310,7 +315,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
 
     let ui = Bar::new()?;
     lang::start(config.language);
-    ui.set_at_top(config.edge == Edge::Top);
+    show_edge(&ui, config.edge);
     ui.window().on_close_requested(|| {
         let _ = slint::quit_event_loop();
         slint::CloseRequestResponse::HideWindow
@@ -456,6 +461,8 @@ fn connect(data: &Data) {
         with_app(|app| app.app_hovered(usize::try_from(row).ok(), center));
     });
 
+    data.on_files_aimed(|row, center| _ = with_app(|app| app.shelf.aim(app, usize::try_from(row).ok(), center)));
+
     data.on_app_another(|row| {
         with_app(|app| {
             if let Some(program) = app.apps.program(row as usize) {
@@ -484,6 +491,12 @@ fn connect(data: &Data) {
     });
 }
 
+/// Barın hangi kenarda durduğunu arayüze söyler.
+fn show_edge(ui: &Bar, edge: Edge) {
+    ui.set_at_top(edge.is_near());
+    Data::get(ui).set_upright(edge.is_upright());
+}
+
 impl App {
     fn files_changed(&self, config: Option<Config>) {
         if let Some(config) = config.filter(|config| *config != self.bar.config()) {
@@ -491,7 +504,7 @@ impl App {
             // Dosyada elle yapılan değişiklik de geri alınabilsin, geri alırken ezilmesin.
             self.board.set_classic(config.surface.is_classic());
             self.studio.config_changed(config, self.board.layout());
-            self.ui.set_at_top(config.edge == Edge::Top);
+            show_edge(&self.ui, config.edge);
             self.bar.apply(config);
             self.twins.apply(self, config);
             self.sync_taskbar();
@@ -680,6 +693,24 @@ impl App {
         self.twins.each(|twin| set(&twin.ui));
     }
 
+    /// Kullanıcının başında olduğu barın arayüzü.
+    fn here_ui(&self, set: impl FnOnce(&Bar)) {
+        match self.twins.seat() {
+            Some(twin) => set(&twin.ui),
+            None => set(&self.ui),
+        }
+    }
+
+    /// Penceresi verilen barın başına geçer. Pencere bir bar değilse yerinde kalır.
+    fn sit_at(&self, hwnd: HWND) -> bool {
+        let name = self.twins.name_of(hwnd);
+        let found = name.is_some() || hwnd == self.bar.hwnd();
+        if found {
+            self.twins.sit(self, name.as_deref());
+        }
+        found
+    }
+
     /// Kullanıcının başında olduğu bar.
     fn here(&self) -> &'static AppBar {
         self.twins.seat().map_or(self.bar, |twin| twin.bar)
@@ -767,7 +798,7 @@ impl App {
         if on {
             self.tooltip_timer.start(TimerMode::SingleShot, TOOLTIP_DELAY, || {
                 with_app(|app| {
-                    app.show_label(tr("Masaüstünü göster").into(), app.bar_width());
+                    app.show_label(tr("Masaüstünü göster").into(), app.bar_length());
                 });
             });
         }
@@ -812,15 +843,31 @@ impl App {
     }
 
     fn show_label(&self, label: slint::SharedString, center: f32) {
-        self.show_label_at(label, center, self.beside_bar(LABEL, 4.0));
+        let (bar, edge, scale) = (self.here().rect(), self.here().config().edge, self.scale());
+        let x = match edge {
+            Edge::Left => bar.right,
+            Edge::Right => bar.left,
+            _ => bar.left + (center * scale) as i32,
+        };
+        self.show_label_at(label, x, self.beside_middle(center, (0.0, LABEL), 4.0).y);
     }
 
-    /// `center` bara göre mantıksal piksel, `top` ekranda fiziksel.
-    fn show_label_at(&self, label: slint::SharedString, center: f32, top: i32) {
+    /// `x` etiketin ortası, `top` üst kenarı; ikisi de ekranda fiziksel piksel.
+    fn show_label_at(&self, label: slint::SharedString, x: i32, top: i32) {
+        let (bar, edge, scale) = (self.here().rect(), self.here().config().edge, self.scale());
+        let (left, width) = if edge.is_upright() {
+            // Etiket barın üstüne taşmaz.
+            let screen = self.here().monitor().map_or(bar, |m| m.area);
+            let (from, to) = if edge == Edge::Left { (bar.right, screen.right) } else { (screen.left, bar.left) };
+            let width = ((LABEL_ROOM * scale) as i32).min(to - from);
+            ((x - width / 2).min(to - width).max(from), LABEL_ROOM.min((to - from) as f32 / scale))
+        } else {
+            (bar.left, self.bar_length())
+        };
         self.tooltip.set_label(label);
-        self.tooltip.set_anchor(center);
-        self.tooltip.set_board_width(self.bar_width());
-        popup::place(self.tooltip_hwnd, self.here().rect().left, top);
+        self.tooltip.set_anchor((x - left) as f32 / scale);
+        self.tooltip.set_board_width(width);
+        popup::place(self.tooltip_hwnd, left, top);
         popup::show_quietly(self.tooltip_hwnd);
         if let Err(e) = self.tooltip.show() {
             log(&format!("etiket gösterilemedi: {e}"));
@@ -852,26 +899,31 @@ impl App {
         self.twins.seat().map_or(self.ui.window().scale_factor(), |twin| twin.ui.window().scale_factor())
     }
 
-    /// Barın eni, mantıksal piksel.
-    fn bar_width(&self) -> f32 {
-        let rect = self.here().rect();
-        (rect.right - rect.left) as f32 / self.scale()
+    /// Barın boyu, mantıksal piksel: yatayken eni, dikken yüksekliği.
+    fn bar_length(&self) -> f32 {
+        self.here().length() as f32 / self.scale()
     }
 
-    /// `width` enindeki bir pencerenin sol kenarı, `left`e en yakın ama ekranın
-    /// içinde. Bara göre mantıksal piksel.
-    fn keep_inside(&self, left: f32, width: f32, gap: f32) -> f32 {
-        left.clamp(gap, (self.bar_width() - width - gap).max(gap))
+    /// Widget'ın yanında açılan `size` boyunda bir pencerenin yeri. Ölçüler
+    /// mantıksal piksel, `center` bar boyunca.
+    fn beside(&self, center: f32, size: (f32, f32), gap: f32) -> Spot {
+        self.place_beside(center, size, gap, gap, Some(REACH))
     }
 
-    /// Barın ekranın içine bakan yanında `height` boyunda bir pencerenin üst kenarı.
-    fn beside_bar(&self, height: f32, gap: f32) -> i32 {
-        let rect = self.here().rect();
-        let scale = self.scale();
-        match self.here().config().edge {
-            Edge::Top => rect.bottom + (gap * scale) as i32,
-            Edge::Bottom => rect.top - ((height + gap) * scale) as i32,
+    /// Dik barda ortası widget'ın hizasında durur.
+    fn beside_middle(&self, center: f32, size: (f32, f32), gap: f32) -> Spot {
+        self.place_beside(center, size, gap, gap, None)
+    }
+
+    fn place_beside(&self, center: f32, (width, height): (f32, f32), gap: f32, margin: f32, reach: Option<f32>) -> Spot {
+        let px = |v: f32| (v * self.scale()) as i32;
+        let (bar, edge) = (self.here(), self.here().config().edge);
+        let mut spot = geometry::beside(bar.rect(), edge, px(center), (px(width), px(height)), px(gap), px(margin), reach.map(px));
+        if let Some(screen) = bar.monitor().filter(|_| edge.is_upright()).map(|m| m.area) {
+            // Küçük ekranda sığmayan pencere dışarı taşmak yerine barın üstüne biner.
+            spot.x = spot.x.min(screen.right - px(width)).max(screen.left);
         }
+        spot
     }
 
     fn set_editing(&self, editing: bool) {
@@ -953,7 +1005,7 @@ fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
     theme.set_on_accent(color(colors.on_accent));
     theme.set_colorful(config.widget_colors);
     // Widget'lar bardan 4'er nokta içeride durur.
-    theme.set_corner(config.shape.radius(config.height as f32 - 8.0));
+    theme.set_corner(config.shape.radius(config.thickness() as f32 - 8.0));
     theme.set_solid(config.solid as f32 / 100.0);
     theme.set_strip(matches!(config.surface, themes::Surface::Strip | themes::Surface::Classic));
     theme.set_glass(config.theme.is_glass());

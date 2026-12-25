@@ -11,7 +11,8 @@ Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun b
 - Sağ tıkta uygulamanın son dosyaları ve kendi kısayolları. Windows'un tuttuğu listeden yalnızca menü açılırken okunur, hiçbir yere yazılmaz
 - İstenirse bir pencere ekranı kaplayınca gizlenir, fare kenara gelince geri döner
 - Dosya rafı, hazır metinler, renk seçici ve ekrandan yazı kopyalama
-- Birden çok ekranda her ekranın kendi barı
+- Bar altta, üstte, solda ya da sağda durur. Birden çok ekranda her ekranın kendi barı olur
+- Dosyayı bardaki bir uygulamanın üstüne bırakınca onunla açılır, boş yere bırakınca rafa girer
 - Alınan ekran görüntüsü adanın yanına gelir, oradan istenen yere sürüklenir
 - `Win+V` ile resimleri de gösteren kopyalama geçmişi. Yalnızca bellekte durur, bar kapanınca silinir; parola yöneticilerinin gizli işaretlediği kopyalar alınmaz
 - Önizlemesi sürüklenen pencere bırakıldığı yere taşınır

@@ -22,10 +22,7 @@ const STEPS: usize = 60;
 /// Aç kapa ayarları: simge, ad, açıklama, şimdiki hali, değiştiren.
 type Switch = (&'static str, &'static str, &'static str, fn(&Config) -> bool, fn(&mut Config));
 
-const SWITCHES: [Switch; 13] = [
-    ("\u{E74A}", "Bar üstte dursun", "Kapalıyken ekranın altında durur", |c| c.edge == Edge::Top, |c| {
-        c.edge = if c.edge == Edge::Top { Edge::Bottom } else { Edge::Top }
-    }),
+const SWITCHES: [Switch; 12] = [
     ("\u{E90E}", "Windows görev çubuğunu gizle", "Solis kapanınca kendiliğinden geri gelir", |c| c.hide_windows_taskbar, |c| {
         c.hide_windows_taskbar = !c.hide_windows_taskbar
     }),
@@ -36,7 +33,7 @@ const SWITCHES: [Switch; 13] = [
     ("\u{E7C4}", "Alt+Tab'ı Solis göstersin", "Arama ve pencere kapatma düğmesiyle", |c| c.replace_alt_tab, |c| c.replace_alt_tab = !c.replace_alt_tab),
     ("\u{E790}", "Her widget kendi renginde", "Kapalıyken hepsi vurgu renginde olur", |c| c.widget_colors, |c| c.widget_colors = !c.widget_colors),
     ("\u{E9D9}", "Göstergeler hep canlı kalsın", "Kapalıyken fare barın üstündeyken canlanır", |c| c.live_gauges, |c| c.live_gauges = !c.live_gauges),
-    ("\u{E90D}", "Sağda masaüstü düğmesi", "En sağ uçtaki ince şerit", |c| c.show_desktop, |c| c.show_desktop = !c.show_desktop),
+    ("\u{E90D}", "Masaüstü düğmesi", "Barın sonundaki ince şerit", |c| c.show_desktop, |c| c.show_desktop = !c.show_desktop),
     ("\u{E767}", "Alarm ve sayaç ses çıkarsın", "Süre bitince kısa bir ses", |c| c.timer_sound, |c| c.timer_sound = !c.timer_sound),
     ("\u{E7E8}", "Bilgisayarla birlikte açılsın", "Oturum açılınca bar hazır olur", |c| c.start_with_windows, |c| c.start_with_windows = !c.start_with_windows),
     ("\u{E7F4}", "Bar bütün ekranlarda dursun", "Birden çok ekran bağlıyken her birinde", |c| c.every_screen, |c| c.every_screen = !c.every_screen),
@@ -125,6 +122,8 @@ pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: boo
     ui.set_most_size(MAX_HEIGHT as i32);
     ui.set_solid((config.solid - MIN_SOLID) as f32 / (100 - MIN_SOLID) as f32);
     ui.set_size((config.height - MIN_HEIGHT) as f32 / (MAX_HEIGHT - MIN_HEIGHT) as f32);
+    ui.set_edges(names(Edge::ALL, Edge::title));
+    ui.set_edge(place(Edge::ALL, config.edge));
     ui.set_languages(list(vec![tr("Otomatik").into(), "Türkçe".into(), "English".into()]));
     ui.set_language(place(Language::ALL, config.language));
     ui.set_version(crate::update::VERSION.into());
@@ -157,6 +156,7 @@ impl StudioBox {
         ui.on_set_solid(|to| pick(move |c| c.solid = between(to, MIN_SOLID, 100)));
         ui.on_set_size(|to| pick(move |c| c.height = between(to, MIN_HEIGHT, MAX_HEIGHT)));
         ui.on_flip(|i| pick(SWITCHES[i as usize].4));
+        ui.on_pick_edge(|i| pick(move |c| c.edge = Edge::ALL[i as usize]));
         ui.on_pick_language(|i| pick(move |c| c.language = Language::ALL[i as usize]));
         ui.on_update(|| _ = with_app(|app| app.updater.press(app)));
         ui.on_undo(|| _ = with_app(|app| app.studio.step(app, -1)));
@@ -201,9 +201,8 @@ impl StudioBox {
     }
 
     pub fn place(&self, app: &App) {
-        let rect = app.bar.rect();
-        let width = (SIZE.0 * app.scale()) as i32;
-        popup::place(self.hwnd, (rect.left + rect.right - width) / 2, app.beside_bar(SIZE.1, 12.0));
+        let spot = app.beside_middle(app.bar_length() / 2.0, SIZE, 12.0);
+        popup::place(self.hwnd, spot.x, spot.y);
     }
 
     /// Ayar, tema ya da duvar kağıdı değişti.

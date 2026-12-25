@@ -75,7 +75,7 @@ component Cell inherits Rectangle {
             if (event.button == PointerEventButton.middle && event.kind == PointerEventKind.up && self.has-hover) { Data.tile-pressed(root.index); }
         }
         changed has-hover => {
-            Data.tile-hovered(self.has-hover ? root.index : -1, root.absolute-position.x + root.width / 2);
+            Data.tile-hovered(self.has-hover ? root.index : -1, Data.upright ? root.absolute-position.y + root.height / 2 : root.absolute-position.x + root.width / 2);
         }
         scroll-event(event) => {
             if (event.delta-y != 0) { Data.tile-scrolled(root.index, event.delta-y > 0 ? 1 : -1); }
@@ -645,11 +645,12 @@ component AppButton inherits Rectangle {
     touch := TouchArea {
         changed has-hover => { root.hover-changed(self.has-hover); }
         clicked => { root.clicked(); }
-        moved => { root.moved(self.mouse-x); }
+        property <length> along: Data.upright ? self.mouse-y : self.mouse-x;
+        moved => { root.moved(self.along); }
         pointer-event(event) => {
             if (event.button == PointerEventButton.middle && event.kind == PointerEventKind.up) { root.another(); }
             if (event.button == PointerEventButton.left) {
-                if (event.kind == PointerEventKind.down) { root.pressed(self.mouse-x); }
+                if (event.kind == PointerEventKind.down) { root.pressed(self.along); }
                 if (event.kind == PointerEventKind.up) { root.released(); }
             }
             if (event.kind == PointerEventKind.cancel) { root.released(); }
@@ -658,12 +659,16 @@ component AppButton inherits Rectangle {
 }
 
 component AppsWidget inherits Rectangle {
-    property <length> button: 42px;
+    // Alt alta dururken simgeler biraz daha sık.
+    property <length> button: Data.upright ? 38px : 42px;
     // Kullanıcının seçtiği en büyük genişlik, 0 ise yer yettiğince.
     in property <length> limit;
     property <length> room: root.limit > 0px ? min(Data.apps-max-width, max(1, floor(root.limit / root.button)) * root.button) : Data.apps-max-width;
     property <length> wanted: Data.apps.length * root.button;
-    preferred-width: Data.apps.length == 0 ? 132px : min(root.wanted, max(root.button, root.room));
+    // Bar boyunca kapladığı yer.
+    property <length> extent: Data.apps.length == 0 ? (Data.upright ? 38px : 132px) : min(root.wanted, max(root.button, root.room));
+    preferred-width: Data.upright ? 0px : root.extent;
+    preferred-height: Data.upright ? root.extent : 0px;
     clip: true;
 
     // Sürüklenen simge ve basıldığından beri kaydığı yol. Tıklama ile
@@ -705,34 +710,36 @@ component AppsWidget inherits Rectangle {
         root.from = -1;
     }
 
-    if Data.apps.length == 0: Text {
+    if Data.apps.length == 0 && !Data.upright: Text {
         text: @tr("Açık pencere yok");
         color: Theme.muted;
         font-size: 12px;
     }
+    if Data.apps.length == 0 && Data.upright: Icon { text: "\u{E737}"; color: Theme.muted; }
 
     // Sığmazsa fare tekerleğiyle kayar.
     list := Flickable {
         interactive: false;
-        content-width: root.wanted;
-        content-height: self.height;
+        content-width: Data.upright ? self.width : root.wanted;
+        content-height: Data.upright ? root.wanted : self.height;
         for app[i] in Data.apps: button := AppButton {
             // Aradaki simgeler sürüklenene yer açar.
-            x: (i + (!root.dragging || i == root.from ? 0 : i > root.from && i <= root.to ? -1 : i < root.from && i >= root.to ? 1 : 0)) * root.button;
-            animate x { duration: root.dragging ? 280ms : 0ms; easing: Motion.soft; }
-            y: 0;
-            width: root.button;
-            height: root.height;
+            property <length> at: (i + (!root.dragging || i == root.from ? 0 : i > root.from && i <= root.to ? -1 : i < root.from && i >= root.to ? 1 : 0)) * root.button;
+            x: Data.upright ? 0px : self.at;
+            animate at { duration: root.dragging ? 280ms : 0ms; easing: Motion.soft; }
+            y: Data.upright ? self.at : 0px;
+            width: Data.upright ? root.width : root.button;
+            height: Data.upright ? root.button : root.height;
             app: app;
             lifted: root.dragging && i == root.from;
-            joining: root.join == i;
+            joining: root.join == i || root.taker == i;
             away: root.near < 0 || root.dragging ? 9 : abs(i - root.near);
             // Sürükleyip bırakmak tıklamak değildir.
             clicked => { if (!root.dragged) { Data.app-clicked(i); } }
             another => { Data.app-another(i); }
             hover-changed(on) => {
                 if (on) { root.near = i; } else if (root.near == i) { root.near = -1; }
-                if (!root.dragging) { Data.app-hovered(on ? i : -1, button.absolute-position.x + button.width / 2); }
+                if (!root.dragging) { Data.app-hovered(on ? i : -1, Data.upright ? button.absolute-position.y + button.height / 2 : button.absolute-position.x + button.width / 2); }
             }
             pressed(x) => {
                 root.dragged = false;
@@ -754,14 +761,24 @@ component AppsWidget inherits Rectangle {
             released => { root.finish(); }
         }
     }
+    // Üstüne dosya sürüklenen simge: bırakılırsa dosya onunla açılır.
+    property <length> start: Data.upright ? root.absolute-position.y : root.absolute-position.x;
+    property <length> reach: Data.files-at - root.start;
+    property <int> aimed: Data.files-over && Data.files-at >= 0px && root.reach >= 0px && root.reach < root.extent
+        ? floor((root.reach - (Data.upright ? list.content-y : list.content-x)) / root.button) : -1;
+    property <int> taker: root.aimed >= 0 && root.aimed < Data.apps.length && !Data.apps[root.aimed].folder ? root.aimed : -1;
+    changed taker => {
+        Data.files-aimed(root.taker, root.start + (Data.upright ? list.content-y : list.content-x) + (root.taker + 0.5) * root.button);
+    }
     // Son basışta sürükleme oldu mu? Tıklama haberi bırakmadan sonra da gelebilir.
     property <bool> dragged;
 
     if root.dragging: Rectangle {
-        x: list.content-x + clamp(root.from * root.button + root.shift, 0px, root.wanted - root.button) + 1.5px;
-        y: root.join >= 0 ? 2px : 0px;
-        width: root.button - 3px;
-        height: parent.height;
+        property <length> at: clamp(root.from * root.button + root.shift, 0px, root.wanted - root.button);
+        x: Data.upright ? 0px : list.content-x + self.at + 1.5px;
+        y: (Data.upright ? list.content-y + self.at : 0px) + (root.join >= 0 ? 2px : 0px);
+        width: Data.upright ? parent.width : root.button - 3px;
+        height: Data.upright ? root.button : parent.height;
         opacity: root.join >= 0 ? 0.75 : 1;
         Rectangle {
             width: 32px;
@@ -909,6 +926,254 @@ component IslandWidget inherits Rectangle {
     }
 }
 
+// Dik barın adası: üstte kapak, günün yolu ya da sayaç, altta düğme.
+component UprightIsland inherits Rectangle {
+    accessible-role: text;
+    accessible-label: Data.timer-active ? Data.timer-text : Data.media-active ? Data.media-title : @tr("Ada");
+    in property <color> tint: Theme.accent;
+    in property <brush> surface: Theme.island;
+    property <bool> media: Data.media-active && !Data.timer-over;
+    property <bool> hovered: touch.has-hover || toggle.has-hover;
+    preferred-height: column.preferred-height;
+    border-radius: min(18px, self.width / 2);
+    background: Data.timer-over ? Theme.accent : root.surface;
+    border-width: 1px;
+    border-color: root.hovered ? Theme.hover : Theme.line;
+    animate border-color { duration: 200ms; }
+
+    touch := TouchArea {
+        clicked => { if (Data.timer-over) { Data.timer-cancel(); } }
+        scroll-event(event) => {
+            if (Data.media-active && event.delta-y != 0) {
+                Data.media-volume-scrolled(event.delta-y > 0 ? 1 : -1);
+                return accept;
+            }
+            reject
+        }
+    }
+    column := VerticalLayout {
+        width: 100%;
+        padding-top: root.media ? 6px : 10px;
+        padding-bottom: root.media ? 4px : 10px;
+        spacing: 6px;
+        if Data.timer-over: Text { text: @tr("Süre doldu"); color: Theme.on-accent; font-size: 10px; font-weight: 600; horizontal-alignment: center; overflow: elide; }
+        if root.media: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 12px;
+                clip: true;
+                background: Theme.pill;
+                if Data.media-cover-middle.width > 0: Image { width: 100%; height: 100%; source: Data.media-cover-middle; image-fit: cover; }
+                if Data.media-cover-middle.width == 0: Icon { text: "\u{E8D6}"; font-size: 15px; }
+            }
+        }
+        if root.media: HorizontalLayout { alignment: center; Equalizer { playing: Data.media-playing; tint: root.tint; } }
+        if !Data.timer-over && Data.timer-active: HorizontalLayout { alignment: center; Ring { thickness: 2.5; value: Data.timer-progress; tint: Data.timer-running ? root.tint : Theme.muted; } }
+        if !Data.timer-over && Data.timer-active: Text { text: Data.timer-text; color: Theme.text; font-size: 11px; font-weight: 600; horizontal-alignment: center; }
+        if !Data.timer-over && !Data.media-active && !Data.timer-active: HorizontalLayout {
+            alignment: center;
+            DayPath { width: 30px; horizon: 15px; body: 8px; stroke: 1.5px; sun: Data.sun; night: Data.night; }
+        }
+        if !Data.timer-over && !Data.media-active && !Data.timer-active: Text { text: Data.time; color: Theme.text; font-size: 13px; font-weight: 700; horizontal-alignment: center; }
+        // Düğmenin yeri; kendisi tıklamayı alsın diye en üstte durur.
+        if root.media: Rectangle { height: 26px; }
+    }
+    toggle := TouchArea {
+        accessible-role: button;
+        accessible-label: Data.media-playing ? @tr("Duraklat") : @tr("Oynat");
+        accessible-action-default => { Data.media-toggle(); }
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 4px;
+        width: 36px;
+        height: 26px;
+        enabled: root.media;
+        visible: self.enabled;
+        clicked => { Data.media-toggle(); }
+        Rectangle {
+            border-radius: 13px;
+            background: toggle.has-hover ? Theme.hover : transparent;
+            Icon { text: Data.media-playing ? "\u{E769}" : "\u{E768}"; font-size: 12px; }
+        }
+    }
+    changed hovered => {
+        Data.island-hovered(self.hovered, self.absolute-position.y + self.height / 2, self.width);
+    }
+}
+
+component Caption inherits Text {
+    color: Theme.text;
+    font-size: 11px;
+    font-weight: 600;
+    horizontal-alignment: center;
+    overflow: elide;
+}
+
+// Dik barda widget: üstte çizimi, altında kısa yazısı. Ada ve uygulamalar
+// dışındaki bütün widget'lar buradan geçer.
+component UprightWidget inherits VerticalLayout {
+    in property <WidgetItem> item;
+    in property <int> index;
+    in property <Tile> tile;
+    property <WidgetStyle> style: item.style;
+    if root.style == WidgetStyle.island: UprightIsland { tint: Theme.tint(item.hue); surface: Theme.surface(item.hue); }
+    if root.style == WidgetStyle.space: Rectangle { height: item.limit > 0px ? item.limit : 28px; }
+    if root.style == WidgetStyle.separator: Rectangle { height: 9px; Rectangle { width: 24px; height: 1px; background: Theme.muted.with-alpha(35%); } }
+    if root.style == WidgetStyle.controls: HorizontalLayout {
+        alignment: center;
+        VerticalLayout {
+            padding-top: 2px;
+            padding-bottom: 2px;
+            IconButton { tint: Theme.tint(item.hue); glyph: "\u{E892}"; enabled: Data.media-active && Data.media-can-previous; clicked => { Data.media-previous(); } }
+            IconButton { tint: Theme.tint(item.hue); glyph: Data.media-playing ? "\u{E769}" : "\u{E768}"; enabled: Data.media-active; clicked => { Data.media-toggle(); } }
+            IconButton { tint: Theme.tint(item.hue); glyph: "\u{E893}"; enabled: Data.media-active && Data.media-can-next; clicked => { Data.media-next(); } }
+        }
+    }
+    if root.style != WidgetStyle.island && root.style != WidgetStyle.space && root.style != WidgetStyle.separator && root.style != WidgetStyle.controls: cell := Cell {
+        // Simgesiz widget'ta (saat, tarih) ilk yazı daha büyük durur.
+        property <bool> drawn: (root.style != WidgetStyle.tile || tile.glyph != "") && root.style != WidgetStyle.date && root.style != WidgetStyle.net && root.style != WidgetStyle.hours;
+        property <bool> worded: root.style == WidgetStyle.tile || root.style == WidgetStyle.button || root.style == WidgetStyle.ring || root.style == WidgetStyle.graph
+            || root.style == WidgetStyle.weather || root.style == WidgetStyle.moon || root.style == WidgetStyle.quote || root.style == WidgetStyle.date;
+        property <color> ink: tile.warn && root.style != WidgetStyle.quote ? Theme.warning : root.style == WidgetStyle.quote ? Theme.text : self.tint;
+        index: root.index;
+        hue: item.hue;
+        pad: 4px;
+        VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 3px;
+            alignment: center;
+            if root.style == WidgetStyle.quote || root.style == WidgetStyle.date: Caption { text: tile.sub; color: cell.tint; font-size: 9px; font-weight: 700; }
+            if cell.drawn: HorizontalLayout {
+                alignment: center;
+                if (root.style == WidgetStyle.tile || root.style == WidgetStyle.button) && tile.glyph != "": Pop { glyph: tile.glyph; tint: cell.ink; on-tint: Theme.on-tint(item.hue); filled: tile.on; up: cell.has-hover; down: cell.held; }
+                if root.style == WidgetStyle.start: Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    WinLogo { size: cell.held ? 18px : cell.has-hover ? 24px : 21px; apart: cell.has-hover; animate size { duration: 220ms; easing: Motion.bounce; } }
+                }
+                if root.style == WidgetStyle.search: Rectangle {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 17px;
+                    background: Theme.pill;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    Icon { text: "\u{E721}"; font-size: 13px; color: cell.has-hover ? Theme.text : Theme.muted; }
+                }
+                if root.style == WidgetStyle.ring: Ring { size: 24px; thickness: 3; value: tile.value; tint: cell.ink; }
+                if root.style == WidgetStyle.analog: ClockFace { hour: Data.hour; minute: Data.minute; tint: cell.tint; }
+                if root.style == WidgetStyle.weather: SkyIcon { sky: tile.value; width: 24px; height: 24px; }
+                if root.style == WidgetStyle.moon: MoonFace { width: 20px; height: 20px; phase: tile.value; }
+                if root.style == WidgetStyle.battery: BatteryGlyph { tint: cell.tint; }
+                if root.style == WidgetStyle.tray: Lift { glyph: "\u{E70E}"; size: 12px; tint: cell.has-hover ? Theme.text : Theme.muted; up: cell.has-hover; }
+                if root.style == WidgetStyle.quick: Lift { glyph: "\u{E9E9}"; tint: cell.tint; up: cell.has-hover; }
+                if root.style == WidgetStyle.status: VerticalLayout {
+                    spacing: 6px;
+                    Lift { glyph: Data.network-glyph; tint: cell.tint; }
+                    Lift { glyph: Data.volume-glyph; tint: cell.tint; }
+                    if Data.battery-present: BatteryGlyph { tint: cell.tint; }
+                }
+                if root.style == WidgetStyle.music: Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 9px;
+                    clip: true;
+                    background: Theme.pill;
+                    if Data.media-active && Data.media-cover-middle.width > 0: Image { width: 100%; height: 100%; source: Data.media-cover-middle; image-fit: cover; }
+                    if !Data.media-active || Data.media-cover-middle.width == 0: Icon { text: "\u{E8D6}"; font-size: 14px; color: cell.tint; }
+                }
+                if root.style == WidgetStyle.agenda: Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 9px;
+                    background: cell.tint.with-alpha(18%);
+                    clip: true;
+                    Rectangle { y: 0; height: 11px; background: cell.tint; }
+                    Text { y: 0px; height: 11px; text: tile.sub; color: Theme.on-tint(item.hue); font-size: 8px; font-weight: 700; vertical-alignment: center; }
+                    Text { y: 11px; height: 20px; text: tile.text; color: Theme.text; font-size: 14px; font-weight: 700; vertical-alignment: center; }
+                }
+                if root.style == WidgetStyle.quote && tile.path != "": Path {
+                    width: 38px;
+                    height: 14px;
+                    viewbox-width: 100;
+                    viewbox-height: 40;
+                    commands: tile.path;
+                    stroke: tile.warn ? Theme.bad : Theme.good;
+                    stroke-width: 1.5px;
+                }
+                if root.style == WidgetStyle.graph: Rectangle {
+                    width: 47px;
+                    height: 20px;
+                    clip: true;
+                    for sample[i] in Data.cpu-history: Rectangle {
+                        // En yeni ölçümler sağda; eskiler dışarıda kalır.
+                        x: parent.width - (Data.cpu-history.length - i) * 3px + 1px;
+                        y: parent.height - self.height;
+                        width: 2px;
+                        height: max(1px, parent.height * sample);
+                        border-radius: 1px;
+                        background: sample >= 0.85 ? Theme.warning : cell.tint.with-alpha(30% + 70% * sample);
+                    }
+                }
+                if root.style == WidgetStyle.bars: HorizontalLayout {
+                    spacing: 5px;
+                    for value in tile.more: Rectangle {
+                        width: 6px;
+                        height: 28px;
+                        border-radius: 3px;
+                        background: Theme.hover;
+                        Rectangle {
+                            y: parent.height - self.height;
+                            height: max(3px, parent.height * clamp(value, 0, 1));
+                            border-radius: 3px;
+                            background: value >= 0.9 ? Theme.warning : cell.tint;
+                            animate height { duration: 300ms; easing: ease-out; }
+                        }
+                    }
+                }
+                if root.style == WidgetStyle.binary: Rectangle {
+                    width: 38px;
+                    height: 26px;
+                    for lit[i] in tile.more: Rectangle {
+                        x: floor(i / 4) * 9px + (i >= 8 ? 5px : 0px);
+                        y: mod(i, 4) * 7px;
+                        width: 5px;
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: lit > 0 ? cell.tint : Theme.hover;
+                    }
+                }
+                // Saat üstte, dakika altta.
+                if root.style == WidgetStyle.flip: Rectangle {
+                    width: 40px;
+                    height: 56px;
+                    for digit[i] in tile.names: Rectangle {
+                        x: mod(i, 2) * 21px;
+                        y: floor(i / 2) * 29px;
+                        width: 19px;
+                        height: 27px;
+                        border-radius: 5px;
+                        background: @linear-gradient(180deg, cell.tint.with-alpha(26%) 0%, cell.tint.with-alpha(26%) 50%, cell.tint.with-alpha(14%) 50%, cell.tint.with-alpha(14%) 100%);
+                        Text { text: digit; color: Theme.text; font-size: 17px; font-weight: 700; }
+                        Rectangle { height: 1px; background: Theme.panel; }
+                    }
+                }
+            }
+            if root.style == WidgetStyle.net: Caption { text: "\u{2193} " + tile.text; font-size: 9px; }
+            if root.style == WidgetStyle.net: Caption { text: "\u{2191} " + tile.sub; font-size: 9px; color: Theme.muted; }
+            for hour[i] in root.style == WidgetStyle.hours ? Data.hours : []: VerticalLayout {
+                if i < 3: Caption { text: hour.name; font-size: 9px; color: Theme.muted; }
+                if i < 3: HorizontalLayout { alignment: center; spacing: 3px; SkyIcon { sky: hour.sky; width: 16px; height: 16px; } Text { text: hour.degrees; color: Theme.text; font-size: 11px; font-weight: 600; vertical-alignment: center; } }
+            }
+            if cell.worded && tile.text != "": Caption { text: tile.text; color: tile.warn && root.style != WidgetStyle.quote ? Theme.warning : Theme.text; font-size: root.style == WidgetStyle.date ? 17px : cell.drawn ? 11px : 13px; }
+            if root.style == WidgetStyle.battery: Caption { text: Data.battery-present ? @tr("%{}", Data.battery-percent) : @tr("Pil yok"); }
+            if root.style == WidgetStyle.tile && tile.sub != "": Caption { text: tile.sub; font-size: 9px; font-weight: 500; color: tile.glyph == "" ? cell.tint : Theme.muted; }
+        }
+    }
+}
+
 // Bir widget'ı tahtadaki yerinde gösterir, düzenleme modunda sürükletir.
 export component WidgetHost inherits Rectangle {
     in property <WidgetItem> item;
@@ -926,54 +1191,61 @@ export component WidgetHost inherits Rectangle {
     callback resize-ended();
     callback resize-reset();
 
-    x: item.x;
-    y: 4px;
+    // Kalınlığı bardan gelir; bar boyunca yerini ve ölçüsünü tahta bilir.
+    in property <length> depth;
+    x: Data.upright ? 4px : item.x;
+    y: Data.upright ? item.x : 4px;
     // Dörder piksellik adımlar: rakam değişti diye bütün çubuk kaymasın.
     // Pencere listesiyle ada seçilen genişliği aşmaz ama içi boşsa daralır; diğerleri tam o kadar olur.
     property <length> target: item.limit > 0px && item.style != WidgetStyle.apps && item.style != WidgetStyle.island
-        ? item.limit : ceil(content.preferred-width / 4px) * 4px;
+        ? item.limit : ceil((Data.upright ? stack.preferred-height : content.preferred-width) / 4px) * 4px;
     // Genişlik ve yer aynı eğriyle değişir, böylece ortadaki widget ortada kalarak büyür.
-    width: self.target;
-    // Yükseklik ve yatay yer tahtadan gelir.
+    width: Data.upright ? root.depth : root.target;
+    height: Data.upright ? root.target : root.depth;
     // Aslı görünmez ama fareyi tutmaya devam eder.
     opacity: item.dragging && !root.ghost ? 0 : item.leaving ? 0.3 : 1;
     background: root.ghost ? Theme.panel : transparent;
     border-radius: 8px;
     visible: item.shown;
-    animate x { duration: item.dragging || item.resizing ? 0ms : 340ms; easing: Motion.soft; }
-    animate width { duration: item.resizing ? 0ms : 340ms; easing: Motion.soft; }
+    animate x, y { duration: item.dragging || item.resizing ? 0ms : 340ms; easing: Motion.soft; }
+    animate width, height { duration: item.resizing ? 0ms : 340ms; easing: Motion.soft; }
 
     changed target => { root.width-changed(self.target); }
     init => { root.width-changed(self.target); }
 
+    property <bool> flat: item.shown && !Data.upright;
     content := HorizontalLayout {
-        if item.shown && item.style == WidgetStyle.apps: AppsWidget { limit: item.limit; }
-        if item.shown && item.style == WidgetStyle.island: IslandWidget { limit: item.limit; tint: Theme.tint(item.hue); surface: Theme.surface(item.hue); }
-        if item.shown && item.style == WidgetStyle.tile: TileWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.button: ButtonWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.start: StartWidget { index: root.index; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.search: SearchWidget { index: root.index; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.ring: RingWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.date: DateWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.graph: GraphWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.net: NetWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.weather: WeatherWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.moon: MoonWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.flip: FlipWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.binary: BinaryWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.quote: QuoteWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.bars: BarsWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.analog: AnalogWidget { index: root.index; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.battery: BatteryWidget { index: root.index; limit: item.limit; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.music: MusicWidget { index: root.index; limit: item.limit; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.status: StatusWidget { index: root.index; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.quick: QuickWidget { index: root.index; hue: item.hue; }
-        if item.shown && item.style == WidgetStyle.agenda: AgendaWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.hours: HoursWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
-        if item.shown && item.style == WidgetStyle.controls: ControlsWidget { tint: Theme.tint(item.hue); }
-        if item.shown && item.style == WidgetStyle.separator: SeparatorWidget { }
-        if item.shown && item.style == WidgetStyle.space: Rectangle { width: item.limit > 0px ? item.limit : 28px; }
-        if item.shown && item.style == WidgetStyle.tray: TrayWidget { index: root.index; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.apps: AppsWidget { limit: item.limit; }
+        if root.flat && item.style == WidgetStyle.island: IslandWidget { limit: item.limit; tint: Theme.tint(item.hue); surface: Theme.surface(item.hue); }
+        if root.flat && item.style == WidgetStyle.tile: TileWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.button: ButtonWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.start: StartWidget { index: root.index; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.search: SearchWidget { index: root.index; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.ring: RingWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.date: DateWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.graph: GraphWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.net: NetWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.weather: WeatherWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.moon: MoonWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.flip: FlipWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.binary: BinaryWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.quote: QuoteWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.bars: BarsWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.analog: AnalogWidget { index: root.index; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.battery: BatteryWidget { index: root.index; limit: item.limit; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.music: MusicWidget { index: root.index; limit: item.limit; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.status: StatusWidget { index: root.index; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.quick: QuickWidget { index: root.index; hue: item.hue; }
+        if root.flat && item.style == WidgetStyle.agenda: AgendaWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.hours: HoursWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
+        if root.flat && item.style == WidgetStyle.controls: ControlsWidget { tint: Theme.tint(item.hue); }
+        if root.flat && item.style == WidgetStyle.separator: SeparatorWidget { }
+        if root.flat && item.style == WidgetStyle.space: Rectangle { width: item.limit > 0px ? item.limit : 28px; }
+        if root.flat && item.style == WidgetStyle.tray: TrayWidget { index: root.index; hue: item.hue; }
+    }
+    stack := VerticalLayout {
+        if item.shown && Data.upright && item.style == WidgetStyle.apps: AppsWidget { limit: item.limit; }
+        if item.shown && Data.upright && item.style != WidgetStyle.apps: UprightWidget { item: root.item; index: root.index; tile: Data.tiles[root.index]; }
     }
 
     if editing: Rectangle {

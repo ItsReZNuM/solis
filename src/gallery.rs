@@ -421,6 +421,12 @@ fn gallery() {
     for i in 0..3 {
         boards.push((format!("ustunde{i}"), [Apps, Start, Status, Volume, Tray].map(|k| (k, 0.0)).to_vec()));
     }
+    // Solda ve sağda duran bar.
+    let tall = |k: &Kind| (*k, 0.0);
+    boards.extend(Kind::ALL.chunks(18).enumerate().map(|(page, kinds)| (format!("dik{page}"), kinds.iter().map(tall).collect())));
+    for name in ["dik-duzen", "dik-dosya"] {
+        boards.push((name.into(), [Headset, Tomorrow, Bars, Apps, Island, TaskView, Start, Explorer, QuickPanel, Status, Clock, Tray, Todo].iter().map(tall).collect()));
+    }
     boards.push(("klasik".into(), [Start, SearchBox, Apps, Tray, Status, Clock, Weather, Island].map(|k| (k, 0.0)).to_vec()));
     for (name, kinds) in boards {
         let editing = name == "edit";
@@ -428,7 +434,10 @@ fn gallery() {
         tint(Theme::get(&bar));
         // Barın arkasına resim konmaz, duvar kağıdının kendisi görünür.
         Theme::get(&bar).set_behind(Image::default());
-        bar.set_editing(editing);
+        bar.set_editing(editing || name == "dik-duzen");
+        let upright = name.starts_with("dik");
+        Data::get(&bar).set_upright(upright);
+        let (width, height) = if upright { (64, 1080) } else { (1920, 40) };
         if name == "klasik" {
             Theme::get(&bar).set_strip(true);
             Theme::get(&bar).set_plain(true);
@@ -447,7 +456,14 @@ fn gallery() {
             "ustunde2" => 366.0,
             _ => -1.0,
         };
-        shoot(&name, 1920, 40, || {
+        let aimed = Rc::new(std::cell::Cell::new(-1));
+        let told = aimed.clone();
+        Data::get(&bar).on_files_aimed(move |row, _| told.set(row));
+        if name == "dik-dosya" {
+            Data::get(&bar).set_files_over(true);
+            Data::get(&bar).set_files_at(330.0);
+        }
+        shoot(&name, width, height, || {
             for _ in 0..3 {
                 let mut x = 14.0;
                 let mut items = vec![];
@@ -463,14 +479,22 @@ fn gallery() {
                     bar.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(pointed, 20.0) });
                 }
                 let window = LAST.with_borrow(|w| w.clone()).unwrap();
-                let mut scrap = vec![PremultipliedRgbaColor::default(); 1920 * 40];
+                let mut scrap = vec![PremultipliedRgbaColor::default(); (width * height) as usize];
                 slint::platform::update_timers_and_animations();
                 window.request_redraw();
                 window.draw_if_needed(|r| {
-                    r.render(&mut scrap, 1920);
+                    r.render(&mut scrap, width as usize);
                 });
             }
         });
+        if name == "dik-dosya" {
+            // Simge yalnızca değiştiğinde söylenir.
+            for at in [-1.0, 330.0] {
+                Data::get(&bar).set_files_at(at);
+                slint::platform::update_timers_and_animations();
+            }
+            assert_eq!(aimed.get(), 3, "dosya dördüncü simgenin üstünde");
+        }
     }
 
     for (page, cards) in Card::ALL.chunks(8).enumerate() {

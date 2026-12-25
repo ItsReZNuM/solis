@@ -16,7 +16,6 @@ use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWi
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
-use crate::config::Edge;
 use crate::geometry::{self, Rect};
 use crate::{App, apps, on_ui, with_app};
 
@@ -145,8 +144,10 @@ impl Tuck {
 
     fn offset(&self, app: &App) -> i32 {
         let rect = app.bar.rect();
-        let far = eased(self.step.get(), rect.bottom - rect.top);
-        if app.bar.config().edge == Edge::Top { -far } else { far }
+        let edge = app.bar.config().edge;
+        let thickness = if edge.is_upright() { rect.right - rect.left } else { rect.bottom - rect.top };
+        let far = eased(self.step.get(), thickness);
+        if edge.is_near() { -far } else { far }
     }
 
     fn guard_edge(&self, app: &App) {

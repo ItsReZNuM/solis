@@ -12,6 +12,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::lang::tr;
 use crate::config::Edge;
+use crate::geometry::Spot;
 use crate::jumps::{Jump, Jumps};
 use crate::widgets::{Card, Kind};
 use crate::{App, Menu, MenuRow, apps, launch, popup, search, with_app};
@@ -20,6 +21,8 @@ const WIDTH: f32 = 268.0;
 const HEIGHT: f32 = 640.0;
 const GAP: f32 = 8.0;
 const FADE: Duration = Duration::from_millis(110);
+/// Menünün sol kenarı farenin bu kadar solunda.
+const POINTER: f32 = 24.0;
 /// Simge ızgarasının kutu boyu ve çevresindeki boşluk. `menu.slint` ile aynı.
 const CELL: f32 = 40.0;
 const FRAME: f32 = 12.0;
@@ -200,7 +203,7 @@ impl MenuBox {
         app.close_popups();
         self.ui.set_folder_name(name.into());
         self.ui.set_foldered(true);
-        self.open_at(app, items, columns, (center - width / 2.0, width), app.beside_bar(HEIGHT, GAP));
+        self.open_at(items, columns, app.beside(center, (width, HEIGHT), GAP));
         self.folder.replace(Some(folder.to_owned()));
     }
 
@@ -219,8 +222,7 @@ impl MenuBox {
                 let Some(name) = app.menu.items.borrow().get(row).map(|item| item.row.text.clone()) else { return };
                 let (left, top) = app.menu.corner.get();
                 let scale = app.scale();
-                let center = (left - app.here().rect().left) as f32 / scale + x;
-                app.show_label_at(name, center, top + ((y - crate::LABEL) * scale) as i32);
+                app.show_label_at(name, left + (x * scale) as i32, (top + ((y - crate::LABEL) * scale) as i32).max(app.here().monitor().map_or(top, |m| m.area.top)));
             });
         });
     }
@@ -244,7 +246,7 @@ impl MenuBox {
         let columns = columns(items.len());
         let width = columns as f32 * CELL + FRAME;
         self.ui.set_foldered(false);
-        self.open_at(app, items, columns, (center - width / 2.0, width), app.beside_bar(HEIGHT, GAP));
+        self.open_at(items, columns, app.beside(center, (width, HEIGHT), GAP));
     }
 
     /// Izgara açıkken simgeler değişti. Sayısı aynıysa seçim yerinde kalır.
@@ -264,34 +266,40 @@ impl MenuBox {
 
     /// Farenin hizasında, bardan dışarı doğru açılır.
     pub fn open(&self, app: &App, items: Vec<Item>) {
-        let left = self.beside_pointer(app);
+        let at = app.here().along().map_or(0.0, |at| at as f32 / app.scale());
+        // Yatay barda menünün sol kenarı farenin biraz solundan başlar.
+        let center = if app.here().config().edge.is_upright() { at } else { at - POINTER + WIDTH / 2.0 };
         self.ui.set_foldered(false);
-        self.open_at(app, items, 0, (left, WIDTH), app.beside_bar(HEIGHT, GAP));
+        self.open_at(items, 0, app.beside(center, (WIDTH, HEIGHT), GAP));
     }
 
     /// Bir panelin içinden, farenin tam yanında açılır.
     pub fn open_here(&self, app: &App, items: Vec<Item>) {
-        let y = app.here().rect().top + app.here().cursor().map_or(0, |(_, y)| y);
-        let up = app.here().config().edge == Edge::Bottom;
-        let left = self.beside_pointer(app);
+        let (bar, scale) = (app.here().rect(), app.scale());
+        let screen = app.here().monitor().map_or(bar, |m| m.area);
+        let [width, height, gap] = [WIDTH, HEIGHT, GAP].map(|v| (v * scale) as i32);
+        let (x, y) = app.here().cursor().map_or((bar.left, bar.top), |(x, y)| (bar.left + x, bar.top + y));
+        let from_top = match app.here().config().edge {
+            Edge::Top => true,
+            Edge::Bottom => false,
+            Edge::Left | Edge::Right => y * 2 < screen.top + screen.bottom,
+        };
+        let x = (x - (POINTER * scale) as i32).min(screen.right - width - gap).max(screen.left + gap);
         self.ui.set_foldered(false);
-        self.open_at(app, items, 0, (left, WIDTH), if up { y - (HEIGHT * app.scale()) as i32 } else { y });
-    }
-
-    fn beside_pointer(&self, app: &App) -> f32 {
-        app.here().cursor().map_or(0.0, |(x, _)| x as f32 / app.scale()) - 24.0
+        // Boş yer içeriğin öbür ucundadır; pencere yine de ekranda kalsın.
+        let y = if from_top { y.min(screen.bottom - height) } else { (y - height).max(screen.top) };
+        self.open_at(items, 0, Spot { x, y, from_top });
     }
 
     /// `columns` sıfırsa alt alta satırlar, değilse simge ızgarası.
-    fn open_at(&self, app: &App, items: Vec<Item>, columns: usize, (left, width): (f32, f32), top: i32) {
+    fn open_at(&self, items: Vec<Item>, columns: usize, spot: Spot) {
         self.timer.stop();
         self.of_tray.set(false);
         self.folder.replace(None);
-        let left = app.here().rect().left + (app.keep_inside(left, width, GAP) * app.scale()) as i32;
         self.ui.set_columns(columns as i32);
-        self.ui.set_upward(app.here().config().edge == Edge::Bottom);
-        self.corner.set((left, top));
-        popup::place(self.hwnd, left, top);
+        self.ui.set_upward(!spot.from_top);
+        self.corner.set((spot.x, spot.y));
+        popup::place(self.hwnd, spot.x, spot.y);
         self.parent.set(None);
         self.fill(items);
         // Hızlı ayarların içinden açılınca klavye daha oradayken alınsın.
@@ -335,13 +343,13 @@ impl MenuBox {
 
     /// Uygulamanın kendi kısayolları bardan en uzağa konur: farenin altındaki
     /// satırlar yerinden oynamasın.
-    fn add_jumps(&self, app: &App, jumps: Jumps, title: slint::SharedString) {
+    fn add_jumps(&self, jumps: Jumps, title: slint::SharedString) {
         let mut items = self.items.take();
         // Klavyeyle ya da fareyle seçili satır seçili kalsın.
         let selected = self.ui.get_selected();
         let mut moved = 0;
         let mut rows = jump_items(jumps, title);
-        if app.here().config().edge == Edge::Bottom {
+        if self.ui.get_upward() {
             rows.push(separator());
             let at = items.iter().take_while(|item| item.row.header).count();
             moved = rows.len() as i32;
@@ -394,7 +402,7 @@ pub fn open_for_program(app: &App, items: Vec<Item>, program: String, window: Op
         if !jumps.is_empty() {
             crate::on_app(move |app| {
                 if app.menu.is_open() && app.menu.turn.get() == turn {
-                    app.menu.add_jumps(app, jumps, title.into());
+                    app.menu.add_jumps(jumps, title.into());
                 }
             });
         }
@@ -536,7 +544,7 @@ fn settings_of(kind: Kind) -> Option<(&'static str, &'static str)> {
 /// Ad yazmak için kart açılır.
 fn add_item(text: &str, card: Card) -> Item {
     item("\u{E710}", text, move |app| {
-        let center = app.bar_width() / 2.0;
+        let center = app.bar_length() / 2.0;
         app.island.toggle_card(app, card, center);
     })
 }

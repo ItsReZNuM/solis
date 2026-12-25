@@ -10,7 +10,6 @@ use std::time::Duration;
 use slint::{ComponentHandle, Image, Timer, TimerMode};
 use windows::Win32::Foundation::HWND;
 
-use crate::config::Edge;
 use crate::shot::Shot;
 use crate::widgets::Kind;
 use crate::{App, Capture, launch, monitors, popup, shelf, with_app};
@@ -82,10 +81,10 @@ impl CaptureBox {
         self.ui.set_picture(Image::from_rgba8(shot.thumb.clone()));
         self.shot.replace(Some(shot));
         self.file.take();
-        self.ui.set_at_top(app.here().config().edge == Edge::Top);
-        let center = app.board.center_of(Kind::Island).unwrap_or(app.bar_width() / 2.0);
-        let left = app.keep_inside(center - WIDTH / 2.0, WIDTH, GAP);
-        popup::place(self.hwnd, app.here().rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
+        let center = app.board.center_of(Kind::Island).unwrap_or(app.bar_length() / 2.0);
+        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
+        self.ui.set_at_top(spot.from_top);
+        popup::place(self.hwnd, spot.x, spot.y);
         popup::show_quietly(self.hwnd);
         if let Err(e) = self.ui.show() {
             return crate::log(&format!("ekran görüntüsü gösterilemedi: {e}"));

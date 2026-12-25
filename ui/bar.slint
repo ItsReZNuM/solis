@@ -18,7 +18,11 @@ export { Theme, Data, Tile, WidgetItem, WidgetStyle, PillItem, AppItem, Tooltip,
 
 // Tahta. Üstünde ne olacağını ve nerede duracağını kullanıcı belirler.
 export component Bar inherits Window {
+    // Ekranın üst ya da sol kenarında; çizgisi öbür yanda durur.
     in property <bool> at-top: false;
+    property <bool> upright: Data.upright;
+    // Zeminlerin kalınlığı; kenarlarda dörder piksel boşluk kalır.
+    property <length> depth: (root.upright ? root.width : root.height) - 8px;
     in property <bool> editing: false;
     in property <bool> empty: false;
     in property <[WidgetItem]> widgets;
@@ -48,6 +52,8 @@ export component Bar inherits Window {
     default-font-family: Theme.font;
 
     changed width => { root.resized(); }
+    changed height => { root.resized(); }
+    changed upright => { root.resized(); }
 
     // Gözle görülmez ama boş yere yapılan sağ tık da bara gelir.
     Rectangle { background: #00000003; }
@@ -55,17 +61,23 @@ export component Bar inherits Window {
     // Düzenlerken bütün tahta belli olsun.
     if root.editing: Rectangle {
         background: Theme.board.with-alpha(75%);
-        Rectangle { y: root.at-top ? parent.height - self.height : 0; height: 2px; background: Theme.accent; }
+        Rectangle {
+            x: root.upright && root.at-top ? parent.width - self.width : 0px;
+            y: !root.upright && root.at-top ? parent.height - self.height : 0px;
+            width: root.upright ? 2px : parent.width;
+            height: root.upright ? parent.height : 2px;
+            background: Theme.accent;
+        }
     }
 
     // Sürüklenen dosya barın üstünde: bırakılınca rafa gider.
     if Data.files-over: Rectangle {
-        x: 6px;
-        width: parent.width - 12px;
-        y: 2px;
-        height: parent.height - 4px;
+        x: root.upright ? 2px : 6px;
+        width: parent.width - 2 * self.x;
+        y: root.upright ? 6px : 2px;
+        height: parent.height - 2 * self.y;
         border-radius: Theme.corner;
-        background: Theme.accent.with-alpha(22%);
+        background: Theme.accent.with-alpha(14%);
         border-width: 1px;
         border-color: Theme.accent;
     }
@@ -73,29 +85,35 @@ export component Bar inherits Window {
     if Theme.strip: Rectangle {
         background: Theme.glass ? transparent : Theme.panel.with-alpha(Theme.solid);
         Glass { bare: Theme.haze; }
-        Rectangle { y: root.at-top ? parent.height - 1px : 0px; height: 1px; background: Theme.line; }
+        Rectangle {
+            x: root.upright && root.at-top ? parent.width - 1px : 0px;
+            y: !root.upright && root.at-top ? parent.height - 1px : 0px;
+            width: root.upright ? 1px : parent.width;
+            height: root.upright ? parent.height : 1px;
+            background: Theme.line;
+        }
     }
     for pill in Theme.strip || Theme.bare ? [] : root.pills: Rectangle {
-        x: pill.x;
-        y: 4px;
-        width: pill.width;
-        height: root.height - 8px;
+        x: root.upright ? 4px : pill.x;
+        y: root.upright ? pill.x : 4px;
+        width: root.upright ? root.depth : pill.width;
+        height: root.upright ? pill.width : root.depth;
         border-radius: Theme.corner;
         background: Theme.glass ? transparent : Theme.panel.with-alpha(Theme.solid);
         clip: Theme.glass;
         border-width: 1px;
         border-color: Theme.line;
-        animate x, width { duration: 340ms; easing: Motion.soft; }
+        animate x, y, width, height { duration: 340ms; easing: Motion.soft; }
         Glass { bare: Theme.haze; }
     }
 
     // Düzenlerken sol, orta ve sağ bölgenin sınırları.
     if root.editing: Rectangle {
         for i in [1, 2]: Rectangle {
-            x: parent.width * i / 3;
-            y: 10px;
-            width: 1px;
-            height: parent.height - 20px;
+            x: root.upright ? 10px : parent.width * i / 3;
+            y: root.upright ? parent.height * i / 3 : 10px;
+            width: root.upright ? parent.width - 20px : 1px;
+            height: root.upright ? 1px : parent.height - 20px;
             background: Theme.line;
         }
     }
@@ -103,23 +121,26 @@ export component Bar inherits Window {
     if root.empty: Text {
         text: root.editing ? @tr("Widget'ları buraya sürükle.") : @tr("Boş tahta. Düzenlemek için sağ tıkla.");
         color: Theme.text;
-        font-size: 12px;
+        font-size: root.upright ? 10px : 12px;
+        width: parent.width - 6px;
+        wrap: word-wrap;
+        horizontal-alignment: center;
     }
 
     if root.slot-width > 0: Rectangle {
-        x: root.slot-x;
-        y: 4px;
-        width: root.slot-width;
-        height: parent.height - 8px;
+        x: root.upright ? 4px : root.slot-x;
+        y: root.upright ? root.slot-x : 4px;
+        width: root.upright ? root.depth : root.slot-width;
+        height: root.upright ? root.slot-width : root.depth;
         border-radius: Theme.corner;
         background: Theme.accent.with-alpha(12%);
-        animate x { duration: 260ms; easing: Motion.soft; }
+        animate x, y { duration: 260ms; easing: Motion.soft; }
     }
 
     for item[i] in root.widgets: WidgetHost {
         item: item;
         index: i;
-        height: root.height - 8px;
+        depth: root.depth;
         editing: root.editing;
         width-changed(w) => { root.widget-width(i, w); }
         drag-started => { root.drag-started(i); }
@@ -135,20 +156,23 @@ export component Bar inherits Window {
     if root.dragged >= 0: WidgetHost {
         item: root.widgets[root.dragged];
         index: root.dragged;
-        height: root.height - 8px;
+        depth: root.depth;
         editing: true;
         ghost: true;
     }
 
     if root.desktop-width > 0: Rectangle {
         x: parent.width - self.width;
-        width: root.desktop-width;
+        y: parent.height - self.height;
+        width: root.upright ? parent.width : root.desktop-width;
+        height: root.upright ? root.desktop-width : parent.height;
         Rectangle {
-            width: 4px;
-            height: corner.has-hover ? parent.height - 10px : parent.height - 18px;
+            property <length> long: (root.upright ? parent.width : parent.height) - (corner.has-hover ? 10px : 18px);
+            width: root.upright ? self.long : 4px;
+            height: root.upright ? 4px : self.long;
             border-radius: 2px;
             background: corner.has-hover ? Theme.accent : Theme.text.with-alpha(55%);
-            animate height, background { duration: 140ms; }
+            animate long, background { duration: 140ms; }
         }
         corner := TouchArea {
             accessible-role: button;

@@ -74,13 +74,15 @@ impl Face {
     }
 
     fn total(&self) -> f32 {
-        self.ui.upgrade().map_or(0.0, |ui| ui.window().size().width as f32 / ui.window().scale_factor())
+        self.ui.upgrade().map_or(0.0, |ui| size(&ui).0)
     }
 
     /// Widget'ları dizer; yerlerini döndürür. Bar daha açılmadıysa boş döner.
     fn arrange(&self, layout: &Layout, reserved: f32, drag: Option<&Drag>, resizing: Option<Kind>) -> Vec<(Kind, f32)> {
         let total = self.total();
         let Some(ui) = self.ui.upgrade().filter(|_| total > 0.0) else { return Vec::new() };
+        // Seçilen genişlikler yatay bar içindir; dik barda yalnızca bar boyunca olanlar geçer.
+        let upright = Data::get(&ui).get_upright();
         let placed = layout.positions(total, reserved, |k| self.width(k));
         let pills = layout.pills(&placed, |k| self.width(k));
         crate::cards::sync_rows(&self.pills, pills.into_iter().map(|(x, width)| PillItem { x, width }).collect());
@@ -93,10 +95,10 @@ impl Face {
                 item.shown = place.is_some() || dragged.is_some_and(|drag| !drag.from_palette);
                 item.dragging = dragged.is_some();
                 item.leaving = dragged.is_some_and(|drag| drag.leaving);
-                item.limit = layout.limit(kind).map_or(0.0, |width| width as f32);
+                item.limit = layout.limit(kind).filter(|_| !upright || matches!(kind, Kind::Apps | Kind::Space)).map_or(0.0, |width| width as f32);
                 item.resizing = resizing == Some(kind);
                 item.handle = match layout.zone(kind) {
-                    Some(zone) if kind.widths().is_some() => if zone == Zone::Right { -1 } else { 1 },
+                    Some(zone) if kind.widths().is_some() && !upright => if zone == Zone::Right { -1 } else { 1 },
                     _ => 0,
                 };
                 if let Some(x) = dragged.map(|drag| drag.x).or(place) {
@@ -123,6 +125,17 @@ pub struct Board {
     cards: Rc<VecModel<CardItem>>,
     /// Sağ uçta masaüstü düğmesine ayrılan yer.
     reserved: Cell<f32>,
+}
+
+/// Barın boyu ve kalınlığı, mantıksal piksel.
+fn size(ui: &Bar) -> (f32, f32) {
+    let (size, scale) = (ui.window().size(), ui.window().scale_factor());
+    turned(ui, (size.width as f32 / scale, size.height as f32 / scale))
+}
+
+/// Dik barda ölçüler yer değiştirir: önce bar boyunca olan.
+fn turned(ui: &Bar, (x, y): (f32, f32)) -> (f32, f32) {
+    if Data::get(ui).get_upright() { (y, x) } else { (x, y) }
 }
 
 fn index(kind: Kind) -> usize {
@@ -320,7 +333,7 @@ impl Board {
 
     /// Farenin altındaki widget.
     pub fn under_pointer(&self) -> Option<Kind> {
-        let x = crate::with_app(|app| app.here().cursor().map(|(x, _)| x as f32 / app.scale()))??;
+        let x = crate::with_app(|app| app.here().along().map(|at| at as f32 / app.scale()))??;
         let face = self.here();
         self.layout.borrow().at(x, face.total(), self.reserved.get(), |k| face.width(k))
     }
@@ -462,8 +475,7 @@ impl Board {
 
     pub fn drag_moved(&self) {
         let Some((x, y)) = self.pointer() else { return };
-        let total = self.total();
-        let height = self.ui.upgrade().map_or(0.0, |ui| ui.window().size().height as f32 / ui.window().scale_factor());
+        let (total, height) = self.ui.upgrade().map_or((0.0, 0.0), |ui| size(&ui));
         {
             let mut guard = self.drag.borrow_mut();
             let Some(drag) = guard.as_mut() else { return };
@@ -500,12 +512,13 @@ impl Board {
         self.refresh();
     }
 
-    /// Farenin bara göre yeri, mantıksal piksel. Sürükleme başka pencerede
+    /// Farenin bar boyunca ve barın kalınlığınca yeri, mantıksal piksel. Sürükleme başka pencerede
     /// başlasa da aynı ölçü geçerli olsun diye doğrudan Windows'tan okunur.
     fn pointer(&self) -> Option<(f32, f32)> {
-        let scale = self.ui.upgrade()?.window().scale_factor();
+        let ui = self.ui.upgrade()?;
+        let scale = ui.window().scale_factor();
         let (x, y) = crate::with_app(|app| app.bar.cursor())??;
-        Some((x as f32 / scale, y as f32 / scale))
+        Some(turned(&ui, (x as f32 / scale, y as f32 / scale)))
     }
 
     pub fn refresh(&self) {

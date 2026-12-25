@@ -13,7 +13,6 @@ use windows::Win32::Foundation::HWND;
 
 use crate::lang::tr;
 use crate::clipboard::{self, Copied};
-use crate::config::Edge;
 use crate::matching::fold;
 use crate::shot::Shot;
 use crate::widgets::Kind;
@@ -151,11 +150,11 @@ impl ClipsBox {
     fn open(&self, app: &App) {
         self.timer.stop();
         app.close_popups();
-        let center = app.board.center_of(Kind::Clipboard).or_else(|| app.board.center_of(Kind::Copied)).unwrap_or(app.bar_width() / 2.0);
-        let left = app.keep_inside(center - WIDTH / 2.0, WIDTH, GAP);
-        self.ui.set_at_top(app.here().config().edge == Edge::Top);
+        let center = app.board.center_of(Kind::Clipboard).or_else(|| app.board.center_of(Kind::Copied)).unwrap_or(app.bar_length() / 2.0);
+        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
         self.refresh(true);
-        popup::place(self.hwnd, app.here().rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
+        self.ui.set_at_top(spot.from_top);
+        popup::place(self.hwnd, spot.x, spot.y);
         if let Err(e) = self.ui.show() {
             return crate::log(&format!("kopyalama geçmişi açılamadı: {e}"));
         }

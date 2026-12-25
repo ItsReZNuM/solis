@@ -78,7 +78,7 @@ pub struct AppBar {
     tucked: Cell<bool>,
     /// Çekilmesi bitti, artık görünmüyor.
     gone: Cell<bool>,
-    /// Kayarken durması gereken yere uzaklığı, dikey.
+    /// Kayarken durması gereken yere uzaklığı, ekranın kenarına doğru.
     slide: Cell<i32>,
     pointer: Cell<bool>,
     locked: Cell<bool>,
@@ -164,6 +164,10 @@ impl AppBar {
     }
 
     pub fn apply(&self, config: Config) {
+        if config.edge != self.config().edge {
+            // Çekilmişse kayma payı eski kenara göredir.
+            self.slide.set(0);
+        }
         self.config.set(config);
         self.reposition();
     }
@@ -252,6 +256,28 @@ impl AppBar {
         Some((at.x - rect.left, at.y - rect.top))
     }
 
+    /// Farenin bar boyunca yeri, fiziksel piksel.
+    pub fn along(&self) -> Option<i32> {
+        self.cursor().map(|at| self.axis(at))
+    }
+
+    /// Bir noktanın bar boyunca olan yanı.
+    fn axis(&self, (x, y): (i32, i32)) -> i32 {
+        if self.config().edge.is_upright() { y } else { x }
+    }
+
+    /// Ekrandaki bir noktanın bar boyunca yeri.
+    pub fn along_at(&self, x: i32, y: i32) -> i32 {
+        let rect = self.rect();
+        self.axis((x - rect.left, y - rect.top))
+    }
+
+    /// Barın boyu: yatayken eni, dikken yüksekliği.
+    pub fn length(&self) -> i32 {
+        let rect = self.rect();
+        if self.config().edge.is_upright() { rect.bottom - rect.top } else { rect.right - rect.left }
+    }
+
     fn data(&self) -> APPBARDATA {
         APPBARDATA {
             cbSize: size_of::<APPBARDATA>() as u32,
@@ -271,13 +297,16 @@ impl AppBar {
 
     fn reposition(&self) {
         let Some(Monitor { area: screen, dpi, .. }) = self.monitor() else { return };
-        let Config { edge, height, hide_for_maximized, .. } = self.config.get();
-        let height = geometry::scale(height, dpi);
+        let config = self.config.get();
+        let Config { edge, hide_for_maximized, .. } = config;
+        let height = geometry::scale(config.thickness(), dpi);
 
         let mut data = self.data();
         data.uEdge = match edge {
             Edge::Top => ABE_TOP,
             Edge::Bottom => ABE_BOTTOM,
+            Edge::Left => ABE_LEFT,
+            Edge::Right => ABE_RIGHT,
         };
         data.rc = to_win(geometry::strip(screen, edge, height));
         unsafe {
@@ -372,7 +401,8 @@ unsafe extern "system" fn subclass(
         WM_WINDOWPOSCHANGING => {
             if let Some(rect) = bar.rect.get() {
                 let pos = unsafe { &mut *(lparam.0 as *mut WINDOWPOS) };
-                (pos.x, pos.y) = (rect.left, rect.top + bar.slide.get());
+                (pos.x, pos.y) = (rect.left, rect.top);
+                *(if bar.config().edge.is_upright() { &mut pos.x } else { &mut pos.y }) += bar.slide.get();
                 (pos.cx, pos.cy) = (rect.right - rect.left, rect.bottom - rect.top);
                 // Gösterilirken veya taşınırken kullanıcının penceresinden odağı alma.
                 pos.flags |= SWP_NOACTIVATE;

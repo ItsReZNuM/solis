@@ -8,14 +8,15 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 use windows::Win32::Foundation::PROPERTYKEY;
-use windows::Win32::Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_AppUserModel_IsDestListSeparator, PKEY_Title};
-use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistStream};
+use windows::Win32::Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_AppUserModel_IsDestListSeparator, PKEY_Link_Arguments, PKEY_Link_TargetParsingPath, PKEY_Title};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistStream};
 use windows::Win32::UI::Shell::Common::IObjectArray;
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, Interface, PCWSTR, Result};
 
+use crate::lang::tr;
 use crate::{catalog, icon, recent};
 
 /// Menüde ayrı bir sayfada gösterilebilecek en çok satır.
@@ -212,11 +213,67 @@ fn resolve(name: String) -> String {
     }
 }
 
+/// Dosyaları verilen programla açar.
+pub fn open_with(program: String, files: Vec<String>) {
+    catalog::worker(move || {
+        let result = match program.strip_prefix("shell:AppsFolder\\") {
+            Some(id) if is_package(id) => give(id, &files),
+            _ if is_explorer(&program) || program.ends_with("\\Microsoft.Windows.Explorer") => {
+                files.iter().for_each(|file| show_in_explorer(file));
+                Ok(())
+            }
+            // Masaüstü uygulamasının Başlat'taki kaydı asıl programını bilir.
+            Some(_) => target_of(&program).and_then(|(path, arguments)| run(&path, format!("{arguments} {}", quoted(&files)).trim_start(), "")),
+            None => run(&crate::apps::newest(&program), &quoted(&files), ""),
+        };
+        if let Err(e) = result {
+            crate::log(&format!("dosya bırakılan uygulamayla açılamadı: {e}"));
+            crate::on_app(|app| app.notice.show(app, crate::notice::News { glyph: "\u{E783}", name: tr("Bu uygulama dosyayı açamadı").into(), ..Default::default() }));
+        }
+    });
+}
+
+/// Kısayolun programı ve ona verdiği bilgi (ayrı profilli tarayıcı gibi).
+fn target_of(program: &str) -> Result<(String, String)> {
+    unsafe {
+        let item: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(program), None)?;
+        let read = |key| {
+            let text = item.GetString(key)?;
+            let owned = text.to_string();
+            CoTaskMemFree(Some(text.0.cast()));
+            Result::Ok(owned?)
+        };
+        Ok((read(&PKEY_Link_TargetParsingPath)?, read(&PKEY_Link_Arguments).unwrap_or_default()))
+    }
+}
+
+/// Klasörü açar, dosyayı bulunduğu yerde seçer.
+fn show_in_explorer(file: &str) {
+    if std::path::Path::new(file).is_dir() { _ = run(file, "", "") } else { crate::menu::reveal(file) }
+}
+
+/// Komut satırındaki dosya listesi. Yolda tırnak olamaz; sondaki ters bölüler
+/// ise tırnağı kapatmazdı, ikişer yazılırlar.
+fn quoted(files: &[String]) -> String {
+    let one = |file: &String| format!("\"{file}{}\"", "\\".repeat(file.len() - file.trim_end_matches('\\').len()));
+    files.iter().map(one).collect::<Vec<_>>().join(" ")
+}
+
+/// Mağaza uygulamasına dosya verir; desteklemediği türü Windows reddeder.
+fn give(id: &str, files: &[String]) -> Result<()> {
+    let items = crate::shelf::items_of(files)?;
+    unsafe {
+        let manager: IApplicationActivationManager = CoCreateInstance(&ApplicationActivationManager, None, CLSCTX_INPROC_SERVER)?;
+        manager.ActivateForFile(&HSTRING::from(id), &items, PCWSTR::null())?;
+    }
+    Ok(())
+}
+
 /// Dosya ağda ya da uygulama yavaş olabilir, bar beklemesin.
 pub fn open(what: Open) {
     catalog::worker(move || {
         let result = match what {
-            Open::File { path, with: Some(program) } => run(&crate::apps::newest(&program), &format!("\"{path}\""), ""),
+            Open::File { path, with: Some(program) } => run(&crate::apps::newest(&program), &quoted(&[path]), ""),
             Open::File { path, with: None } => run(&path, "", ""),
             Open::Program { path, arguments, folder } => run(&path, &arguments, &folder),
             Open::Package { id, arguments } => activate(&id, &arguments),
@@ -246,6 +303,12 @@ fn activate(id: &str, arguments: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dropped_files_are_quoted_one_by_one() {
+        assert_eq!(quoted(&["C:\\a b.txt".into(), "C:\\".into()]), "\"C:\\a b.txt\" \"C:\\\\\"");
+        assert!(is_explorer("C:\\Windows\\Explorer.EXE") && !is_explorer("C:\\iexplorer.exe\\a.exe"));
+    }
 
     #[test]
     fn the_file_is_named_after_the_app() {

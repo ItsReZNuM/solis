@@ -18,8 +18,8 @@ use windows::core::{HSTRING, PCWSTR};
 
 use crate::lang::tr;
 use crate::catalog::{self, Pixels, Program, SETTINGS};
-use crate::config::Edge;
 use crate::matching::{fold, score};
+use crate::widgets::Kind;
 use crate::{App, Letter, Search, SearchRow as Row, calculator, files, popup, recent, with_app};
 
 const WIDTH: f32 = 860.0;
@@ -348,12 +348,12 @@ impl SearchBox {
     fn open(&self, app: &App) {
         self.hide_timer.stop();
         app.close_popups();
-        let rect = app.here().rect();
-        let left = (rect.left + rect.right - (WIDTH * app.scale()) as i32) / 2;
-        self.ui.set_at_top(app.here().config().edge == Edge::Top);
+        let center = if app.here().config().edge.is_upright() { app.board.center_of(Kind::Start).or_else(|| app.board.center_of(Kind::SearchBox)).unwrap_or(0.0) } else { app.bar_length() / 2.0 };
+        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
+        self.ui.set_at_top(spot.from_top);
         self.folder.take();
         self.ui.set_picking("".into());
-        popup::place(self.hwnd, left, app.beside_bar(HEIGHT, GAP));
+        popup::place(self.hwnd, spot.x, spot.y);
         self.ui.invoke_reset();
         self.edited("");
         if let Err(e) = self.ui.show() {

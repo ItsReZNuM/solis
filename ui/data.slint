@@ -120,8 +120,14 @@ export struct PlaceItem {
 export global Data {
     in property <[AppItem]> apps;
     in property <bool> files-over;
+    // Sürüklenen dosyanın bar boyunca yeri, bu barın üstünde değilse eksi.
+    in property <length> files-at: -1px;
+    // Dosyanın üstünde durduğu simgenin sırası ve ortası, yoksa -1.
+    callback files-aimed(int, length);
     // Bar tam ekran bir uygulamanın arkasında: hiçbir şey oynamasın.
     in property <bool> asleep;
+    // Bar solda ya da sağda: widget'lar alt alta durur.
+    in property <bool> upright;
     in property <length> apps-max-width: 600px;
     callback app-clicked(int);
     // Sıra -1 ise fare hiçbir pencerenin üstünde değil.

@@ -14,7 +14,6 @@ use windows::core::w;
 use crate::lang::tr;
 use crate::audio::{Audio, Device, Level};
 use crate::brightness::Brightness;
-use crate::config::Edge;
 use crate::layout::Switch;
 use crate::network::{Network, Radio, Status};
 use crate::{App, Data, Quick, QuickRow, QuickTile, cards, keys, launch, menu, popup, registry, screen, with_app};
@@ -564,9 +563,9 @@ impl QuickBox {
         self.page.set(None);
         self.ui.set_page_mixes(false);
         self.ui.set_editing(false);
-        let left = app.keep_inside(center - WIDTH / 2.0, WIDTH, GAP);
-        self.ui.set_at_top(app.here().config().edge == Edge::Top);
-        popup::place(self.hwnd, app.here().rect().left + (left * app.scale()) as i32, app.beside_bar(HEIGHT, GAP));
+        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
+        self.ui.set_at_top(spot.from_top);
+        popup::place(self.hwnd, spot.x, spot.y);
         self.ui.invoke_report_shape();
         if let Err(e) = self.ui.show() {
             return crate::log(&format!("hızlı ayarlar açılamadı: {e}"));

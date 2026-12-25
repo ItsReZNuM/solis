@@ -74,6 +74,9 @@ export component Studio inherits Window {
     in property <[string]> shapes;
     in property <int> shape;
     in property <[string]> surfaces;
+    in property <[string]> edges;
+    in property <int> edge;
+    callback pick-edge(int);
     in property <int> surface;
     in-out property <float> solid;
     in-out property <float> size;
@@ -372,10 +375,10 @@ export component Studio inherits Window {
                 VerticalLayout {
                     spacing: 3px;
                     HorizontalLayout {
-                        Label { text: @tr("Yükseklik"); }
+                        Label { text: @tr("Kalınlık"); }
                         Label { horizontal-alignment: right; text: @tr("{} piksel", round(root.least-size + root.size * (root.most-size - root.least-size))); }
                     }
-                    Slider { label: @tr("Yükseklik"); value: root.size; moved(to) => { root.size = to; } released => { root.set-size(root.size); } }
+                    Slider { label: @tr("Kalınlık"); value: root.size; moved(to) => { root.size = to; } released => { root.set-size(root.size); } }
                 }
             }
         }
@@ -393,8 +396,8 @@ export component Studio inherits Window {
                 accessible-checkable: true;
                 accessible-checked: card.on;
                 accessible-action-default => { root.flip(i); }
-                x: mod(i, 2) * 464px;
-                y: floor(i / 2) * 43px;
+                x: mod(i + 1, 2) * 464px;
+                y: floor((i + 1) / 2) * 43px;
                 width: 456px;
                 height: 39px;
                 border-radius: 13px;
@@ -409,6 +412,24 @@ export component Studio inherits Window {
                 }
                 Toggle { x: parent.width - 50px; on: card.on; }
                 switch-touch := TouchArea { clicked => { root.flip(i); } }
+            }
+            // Barın yeri ilk sırada, düğmeler ondan sonra gelir.
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: 456px;
+                height: 39px;
+                border-radius: 13px;
+                background: Theme.pill;
+                Badge { x: 8px; size: 26px; glyph: "\u{E7C2}"; }
+                Text { x: 44px; text: @tr("Barın yeri"); color: Theme.text; font-size: 12px; font-weight: 600; }
+                Segments {
+                    x: parent.width - self.width - 4px;
+                    width: 270px;
+                    names: root.edges;
+                    selected: root.edge;
+                    picked(i) => { root.pick-edge(i); }
+                }
             }
             // Dil, düğmelerin son sırasındaki boş yerde.
             Rectangle {
