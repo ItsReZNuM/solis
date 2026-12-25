@@ -44,12 +44,14 @@ export global Theme {
             : root.light ? @linear-gradient(160deg, oklch(0.945, 0.04, hue) 0%, oklch(0.972, 0.02, hue) 42%, oklch(0.985, 0.01, hue) 100%)
             : @linear-gradient(160deg, oklch(0.32, 0.058, hue) 0%, oklch(0.235, 0.038, hue) 42%, oklch(0.2, 0.026, hue) 100%)
     }
-    // Sakin zemin; hızlı ayarlar gibi geniş yüzeyler için.
+    // Sakin zemin; bildirim gibi küçük pencereler için.
     public pure function calm(hue: float) -> brush {
         !root.colorful ? root.panel
             : root.light ? @linear-gradient(165deg, oklch(0.955, 0.022, hue) 0%, oklch(0.982, 0.01, hue) 100%)
             : @linear-gradient(165deg, oklch(0.245, 0.026, hue) 0%, oklch(0.18, 0.018, hue) 100%)
     }
+    // Vurgu renginden hafif bir iz taşıyan zemin; hızlı ayarlar gibi geniş yüzeyler için.
+    out property <brush> wash: @linear-gradient(165deg, root.panel.mix(root.accent, 91%) 0%, root.panel 100%);
 }
 
 // Dışarı açılmaz: Rust tarafında easing türü yok.

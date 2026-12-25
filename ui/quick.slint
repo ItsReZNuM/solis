@@ -34,13 +34,6 @@ export struct MixerRow {
     muted: bool,
 }
 
-// Hızlı ayarların kendi rengi: koyu kahve.
-global Warm {
-    out property <float> hue: 55;
-    out property <color> tint: Theme.tint(55);
-    out property <color> on-tint: Theme.on-tint(55);
-}
-
 component Switch inherits Rectangle {
     in property <QuickTile> tile;
     in property <bool> editing;
@@ -50,7 +43,7 @@ component Switch inherits Rectangle {
     height: 56px;
     property <bool> lit: root.tile.on && !root.editing;
     border-radius: root.lit ? 20px : 16px;
-    background: root.lit ? (touch.has-hover ? Warm.tint.brighter(8%) : Warm.tint) : touch.has-hover ? Theme.hover : Theme.pill;
+    background: root.lit ? (touch.has-hover ? Theme.accent.brighter(8%) : Theme.accent) : touch.has-hover ? Theme.hover : Theme.pill;
     opacity: root.editing ? (root.tile.chosen ? 1 : 0.5) : root.tile.missing ? 0.5 : 1;
     animate background { duration: 140ms; }
     touch := TouchArea {
@@ -64,23 +57,23 @@ component Switch inherits Rectangle {
         width: 34px;
         height: 34px;
         border-radius: 17px;
-        background: root.lit ? Warm.on-tint.with-alpha(16%) : Theme.pill;
+        background: root.lit ? Theme.on-accent.with-alpha(16%) : Theme.pill;
         animate background { duration: 160ms; }
-        Icon { text: root.tile.glyph; font-size: 16px; color: root.lit ? Warm.on-tint : Theme.text; }
+        Icon { text: root.tile.glyph; font-size: 16px; color: root.lit ? Theme.on-accent : Theme.text; }
     }
     VerticalLayout {
         x: 54px;
         width: parent.width - (root.tile.expands || root.editing ? 84px : 62px);
         alignment: center;
-        Text { text: root.tile.name; color: root.lit ? Warm.on-tint : Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
-        if root.tile.detail != "": Text { text: root.tile.detail; color: root.lit ? Warm.on-tint.with-alpha(75%) : Theme.muted; font-size: 11px; overflow: elide; }
+        Text { text: root.tile.name; color: root.lit ? Theme.on-accent : Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+        if root.tile.detail != "": Text { text: root.tile.detail; color: root.lit ? Theme.on-accent.with-alpha(75%) : Theme.muted; font-size: 11px; overflow: elide; }
     }
     if root.editing: Icon {
         x: parent.width - 28px;
         width: 18px;
         text: root.tile.chosen ? "\u{E73E}" : "\u{E710}";
         font-size: 12px;
-        color: root.tile.chosen ? Warm.tint : Theme.muted;
+        color: root.tile.chosen ? Theme.accent : Theme.muted;
     }
     if root.tile.expands && !root.editing: Rectangle {
         x: parent.width - 30px;
@@ -90,8 +83,8 @@ component Switch inherits Rectangle {
             width: 24px;
             height: 24px;
             border-radius: 8px;
-            background: arrow.has-hover ? (root.lit ? Warm.on-tint.with-alpha(18%) : Theme.hover) : transparent;
-            Icon { text: "\u{E76C}"; font-size: 10px; color: root.lit ? Warm.on-tint : Theme.muted; }
+            background: arrow.has-hover ? (root.lit ? Theme.on-accent.with-alpha(18%) : Theme.hover) : transparent;
+            Icon { text: "\u{E76C}"; font-size: 10px; color: root.lit ? Theme.on-accent : Theme.muted; }
         }
         arrow := TouchArea { clicked => { root.expanded(); } }
     }
@@ -111,14 +104,14 @@ component Level inherits HorizontalLayout {
         IconButton {
             size: 32px;
             glyph: root.glyph;
-            tint: root.muted ? Theme.muted : Warm.tint;
+            tint: root.muted ? Theme.muted : Theme.accent;
             clicked => { if (root.can-mute) { root.mute(); } }
         }
     }
     VerticalLayout {
         horizontal-stretch: 1;
         alignment: center;
-        slider := Slider { value: root.value; muted: root.muted; accent: Warm.tint; }
+        slider := Slider { value: root.value; muted: root.muted; accent: Theme.accent; }
     }
     Text {
         width: 34px;
@@ -152,11 +145,11 @@ component Voice inherits Rectangle {
                 Text { horizontal-stretch: 1; min-width: 0px; text: root.app.name; color: Theme.text; font-size: 12px; font-weight: 500; overflow: elide; }
                 Text { text: root.app.muted ? "Kapalı" : round(root.app.volume * 100); color: Theme.muted; font-size: 11px; horizontal-alignment: right; }
             }
-            slider := Slider { wheel: false; accent: Warm.tint; value: root.app.volume; muted: root.app.muted; }
+            slider := Slider { wheel: false; accent: Theme.accent; value: root.app.volume; muted: root.app.muted; }
         }
         VerticalLayout {
             alignment: center;
-            mute := IconButton { size: 32px; glyph: root.app.glyph; tint: root.app.muted ? Theme.muted : Warm.tint; }
+            mute := IconButton { size: 32px; glyph: root.app.glyph; tint: root.app.muted ? Theme.muted : Theme.accent; }
         }
     }
 }
@@ -252,7 +245,7 @@ export component Quick inherits Window {
         height: root.full-height;
         opacity: root.open ? 1 : 0;
         border-radius: 28px;
-        background: Theme.calm(Warm.hue);
+        background: Theme.wash;
         border-width: 1px;
         border-color: Theme.line;
         clip: true;
@@ -319,7 +312,7 @@ export component Quick inherits Window {
                 }
                 if root.editing: VerticalLayout {
                     alignment: center;
-                    Chip { text: "Bitti"; filled: true; accent: Warm.tint; on-accent: Warm.on-tint; clicked => { root.edit-toggled(); } }
+                    Chip { text: "Bitti"; filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.edit-toggled(); } }
                 }
                 if !root.editing: IconButton { size: 34px; glyph: "\u{E72E}"; clicked => { root.lock(); } }
                 if !root.editing: IconButton { size: 34px; glyph: "\u{E70F}"; clicked => { root.edit-toggled(); } }
@@ -347,8 +340,8 @@ export component Quick inherits Window {
                         alignment: center;
                         Toggle {
                             on: root.page-on;
-                            accent: Warm.tint;
-                            on-accent: Warm.on-tint;
+                            accent: Theme.accent;
+                            on-accent: Theme.on-accent;
                             TouchArea { clicked => { root.page-switched(); } }
                         }
                     }
@@ -374,7 +367,7 @@ export component Quick inherits Window {
                         }
                         for row[i] in root.rows: Rectangle {
                             border-radius: 12px;
-                            background: row.on ? Warm.tint.with-alpha(18%) : line.has-hover && row.clickable ? Theme.pill : transparent;
+                            background: row.on ? Theme.accent.with-alpha(18%) : line.has-hover && row.clickable ? Theme.pill : transparent;
                             VerticalLayout {
                                 Rectangle {
                                     height: 48px;
@@ -389,14 +382,14 @@ export component Quick inherits Window {
                                         padding-left: 12px;
                                         padding-right: 12px;
                                         spacing: 12px;
-                                        Icon { width: 20px; text: row.glyph; font-size: 16px; color: row.on ? Warm.tint : Theme.text; }
+                                        Icon { width: 20px; text: row.glyph; font-size: 16px; color: row.on ? Theme.accent : Theme.text; }
                                         VerticalLayout {
                                             horizontal-stretch: 1;
                                             alignment: center;
                                             Text { text: row.title; color: Theme.text; font-size: 13px; font-weight: 500; overflow: elide; }
                                             if row.detail != "": Text { text: row.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
                                         }
-                                        if row.on: Icon { text: "\u{E73E}"; font-size: 12px; color: Warm.tint; }
+                                        if row.on: Icon { text: "\u{E73E}"; font-size: 12px; color: Theme.accent; }
                                     }
                                 }
                                 if row.asking: HorizontalLayout {
@@ -404,7 +397,7 @@ export component Quick inherits Window {
                                     spacing: 6px;
                                     secret := Field {
                                         horizontal-stretch: 1;
-                                        accent: Warm.tint;
+                                        accent: Theme.accent;
                                         placeholder: "Ağ parolası";
                                         input-type: InputType.password;
                                         accepted(text) => { root.password-given(i, text); }
@@ -412,7 +405,7 @@ export component Quick inherits Window {
                                     }
                                     VerticalLayout {
                                         alignment: center;
-                                        Chip { text: "Bağlan"; filled: true; accent: Warm.tint; on-accent: Warm.on-tint; clicked => { root.password-given(i, secret.text); } }
+                                        Chip { text: "Bağlan"; filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.password-given(i, secret.text); } }
                                     }
                                 }
                             }
@@ -443,8 +436,8 @@ export component Quick inherits Window {
                 width: self.min-width;
                 text: "Uygulama sesleri";
                 filled: true;
-                accent: Warm.tint;
-                on-accent: Warm.on-tint;
+                accent: Theme.accent;
+                on-accent: Theme.on-accent;
                 clicked => {
                     pages.jumping = true;
                     pages.content-y = max(pages.height - pages.content-height, -mixer-top.y);
