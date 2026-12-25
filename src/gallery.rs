@@ -409,6 +409,7 @@ fn gallery() {
     for i in 0..3 {
         boards.push((format!("ustunde{i}"), [Apps, Start, Status, Volume, Tray].map(|k| (k, 0.0)).to_vec()));
     }
+    boards.push(("klasik".into(), [Start, SearchBox, Apps, Tray, Status, Clock, Weather, Island].map(|k| (k, 0.0)).to_vec()));
     for (name, kinds) in boards {
         let editing = name == "edit";
         let bar = Bar::new().unwrap();
@@ -416,6 +417,10 @@ fn gallery() {
         // Barın arkasına resim konmaz, duvar kağıdının kendisi görünür.
         Theme::get(&bar).set_behind(Image::default());
         bar.set_editing(editing);
+        if name == "klasik" {
+            Theme::get(&bar).set_strip(true);
+            Theme::get(&bar).set_plain(true);
+        }
         data(Data::get(&bar));
         Data::get(&bar).set_tiles(list(kinds.iter().map(|(k, _)| tile(*k)).collect()));
         let widths = Rc::new(std::cell::RefCell::new(vec![100.0f32; kinds.len()]));

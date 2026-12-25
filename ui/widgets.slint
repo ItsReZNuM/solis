@@ -5,7 +5,7 @@ import { SkyIcon } from "sky.slint";
 export enum WidgetStyle {
     apps, island, tile, button, ring, analog, date, graph, net, battery,
     music, controls, weather, moon, separator, space, status, tray,
-    flip, binary, hours, quote, bars, quick, agenda, start
+    flip, binary, hours, quote, bars, quick, agenda, start, search
 }
 
 export struct WidgetItem {
@@ -147,6 +147,25 @@ component StartWidget inherits Cell {
                 apart: root.has-hover;
                 animate size { duration: 220ms; easing: Motion.spring; }
             }
+        }
+    }
+}
+
+component SearchWidget inherits Cell {
+    pad: 3px;
+    background: transparent;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 180px;
+            height: min(30px, root.height - 2px);
+            border-radius: self.height / 2;
+            background: root.has-hover ? Theme.hover : Theme.pill;
+            animate background { duration: 120ms; }
+            border-width: 1px;
+            border-color: Theme.line;
+            Icon { x: 9px; width: 16px; text: "\u{E721}"; font-size: 12px; color: root.has-hover ? Theme.text : Theme.muted; }
+            Text { x: 32px; width: parent.width - 42px; text: "Ara"; color: Theme.muted; font-size: 12px; horizontal-alignment: left; vertical-alignment: center; }
         }
     }
 }
@@ -538,7 +557,7 @@ component AppButton inherits Rectangle {
     in property <bool> joining;
     // Farenin altındaki simgeye uzaklığı; komşusu da biraz büyür.
     in property <int> away: 9;
-    property <color> glow: app.icon.width > 0 ? app.glow : Theme.accent;
+    property <color> glow: Theme.plain ? Theme.text : app.icon.width > 0 ? app.glow : Theme.accent;
     callback clicked();
     callback hover-changed(bool);
     callback another();
@@ -552,7 +571,7 @@ component AppButton inherits Rectangle {
         width: parent.width - 3px;
         visible: !root.lifted;
         border-radius: Theme.inner;
-        background: root.joining ? Theme.accent.with-alpha(30%) : touch.pressed ? Theme.pill : app.active ? Theme.accent.with-alpha(16%) : transparent;
+        background: root.joining ? Theme.accent.with-alpha(30%) : touch.pressed ? Theme.pill : app.active ? (Theme.plain ? Theme.text.with-alpha(9%) : Theme.accent.with-alpha(16%)) : transparent;
         border-width: root.joining ? 1.5px : 0px;
         border-color: Theme.accent;
         animate background { duration: 120ms; }
@@ -561,15 +580,15 @@ component AppButton inherits Rectangle {
         Rectangle {
             border-radius: Theme.inner;
             background: @linear-gradient(0deg, root.glow.with-alpha(46%) 0%, root.glow.with-alpha(10%) 100%);
-            opacity: root.away == 0 ? 1 : 0;
+            opacity: root.away != 0 ? 0 : Theme.plain ? 0.3 : 1;
             animate opacity { duration: 140ms; }
         }
 
         AppFace {
-            y: root.away == 0 && !touch.pressed ? -2px : 0px;
+            y: root.away == 0 && !touch.pressed && !Theme.plain ? -2px : 0px;
             height: parent.height;
             app: root.app;
-            size: min(touch.pressed ? 24 : root.away == 0 ? 27 : root.away == 1 ? 24 : 22, parent.height / 1px - 3);
+            size: min(touch.pressed ? 24 : root.away == 0 ? (Theme.plain ? 24 : 27) : root.away == 1 && !Theme.plain ? 24 : 22, parent.height / 1px - 3);
             animate size, y { duration: 200ms; easing: Motion.spring; }
         }
 
@@ -881,6 +900,7 @@ export component WidgetHost inherits Rectangle {
         if item.shown && item.style == WidgetStyle.tile: TileWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.button: ButtonWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.start: StartWidget { index: root.index; hue: item.hue; }
+        if item.shown && item.style == WidgetStyle.search: SearchWidget { index: root.index; hue: item.hue; }
         if item.shown && item.style == WidgetStyle.ring: RingWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.date: DateWidget { index: root.index; hue: item.hue; tile: Data.tiles[root.index]; }
         if item.shown && item.style == WidgetStyle.graph: GraphWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }

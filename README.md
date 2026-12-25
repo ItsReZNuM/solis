@@ -3,6 +3,7 @@
 Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun bir bar. Rust, [Slint](https://slint.dev) ve Microsoft'un `windows` kütüphanesiyle yazıldı.
 
 - Açık pencereler, klasörler, sabitlenen uygulamalar ve 100'den fazla widget
+- Windows'un kendi çubuğunu sevenler için klasik düzen: tek parça bar, ortada başlat, arama ve uygulamalar
 - Arama ve uygulama ekranı, hızlı ayarlar, pencere değiştirici, ada ve paneli
 - Kullanıma göre profiller, pencere düzenleri, simge üstünde canlı önizleme
 - Dosya rafı, hazır metinler, renk seçici ve ekrandan yazı kopyalama
@@ -20,7 +21,7 @@ Solis'in sunucusu yoktur ve hiçbir bilgi toplamaz. Widget'lar doğrudan ilgili 
 cargo build --release
 ```
 
-`rust-toolchain.toml` gereken sürümü seçer. Çıkan dosya `target\release\solis.exe`; ilk açılışta kendini `%USERPROFILE%\.solis\bin` altına kopyalar. Ayarlar `%USERPROFILE%\.solis` klasöründeki `config.toml` ve `layout.toml` dosyalarındadır.
+`rust-toolchain.toml` gereken sürümü seçer. Çıkan dosya `target\release\solis.exe`; ilk açılışta kendini `%USERPROFILE%\.solis\bin` altına kopyalar. Ayarlar `%USERPROFILE%\.solis` klasöründeki `config.toml` ve `layout.toml` (klasik düzende `layout-classic.toml`) dosyalarındadır.
 
 ## Test
 

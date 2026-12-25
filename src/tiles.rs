@@ -1171,7 +1171,7 @@ impl Tiles {
     fn clicked(&self, app: &App, kind: Kind) {
         app.hide_tooltip();
         match kind {
-            Kind::Start => app.search.toggle(app),
+            Kind::Start | Kind::SearchBox => app.search.toggle(app),
             Kind::Tray => self.toggle_tray(app),
             Kind::Status | Kind::QuickPanel | Kind::Brightness => app.quick.toggle(app, self.center.get()),
             Kind::Edit => app.set_editing(!app.bar.editing.get()),

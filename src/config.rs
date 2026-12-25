@@ -112,7 +112,8 @@ impl Config {
              accent = \"{}\"\n\n\
              # Köşeler: {}\n\
              shape = \"{}\"\n\n\
-             # Zemin: islands (adacıklar), strip (tek şerit), bare (zeminsiz)\n\
+             # Zemin: islands (adacıklar), strip (tek şerit), bare (zeminsiz),\n\
+             # classic (Windows'un kendi çubuğu gibi; yerleşimi layout-classic.toml dosyasında)\n\
              surface = \"{}\"\n\n\
              # Zeminin doluluğu, {MIN_SOLID} (saydam) ile 100 arası\n\
              solid = {}\n\n\
@@ -328,7 +329,7 @@ mod tests {
                 theme: if top { Theme::Paper } else { Theme::WallpaperLight },
                 accent: if top { Accent::Violet } else { Accent::Auto },
                 shape: if top { Shape::Round } else { Shape::Sharp },
-                surface: if top { Surface::Strip } else { Surface::Bare },
+                surface: if top { Surface::Classic } else { Surface::Bare },
                 solid: if top { 60 } else { 100 },
                 widget_colors: !top,
                 show_desktop: top,

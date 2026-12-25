@@ -82,6 +82,7 @@ choices!(
         Islands "islands" "Adacıklar";
         Strip "strip" "Tek şerit";
         Bare "bare" "Zeminsiz";
+        Classic "classic" "Klasik";
     }
 );
 
@@ -95,6 +96,12 @@ const fn dark(board: u32, panel: u32, accent: u32) -> Colors {
 
 const fn light(board: u32, panel: u32, accent: u32) -> Colors {
     Colors { light: true, board: hex(board), panel: hex(panel), accent: hex(accent), on_accent: hex(0xffffff) }
+}
+
+impl Surface {
+    pub fn is_classic(self) -> bool {
+        self == Self::Classic
+    }
 }
 
 impl Theme {

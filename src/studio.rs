@@ -205,8 +205,8 @@ impl StudioBox {
         self.note(|state| state.layout = layout.clone());
     }
 
-    pub fn config_changed(&self, config: Config) {
-        self.note(|state| state.config = config);
+    pub fn config_changed(&self, config: Config, layout: Layout) {
+        self.note(|state| *state = State { layout, config });
     }
 
     fn note(&self, change: impl FnOnce(&mut State)) {
@@ -217,7 +217,8 @@ impl StudioBox {
     fn step(&self, app: &App, by: isize) {
         let state = self.history.borrow_mut().step(by);
         if let Some(state) = state {
-            app.board.replace(state.layout);
+            let classic = state.layout.classic;
+            app.board.replace(state.layout, classic);
             change_config(app, |config| *config = state.config);
         }
         self.show_steps();

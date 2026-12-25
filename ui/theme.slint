@@ -12,6 +12,8 @@ export global Theme {
     in-out property <float> solid: 1;
     in-out property <bool> strip;
     in-out property <bool> bare;
+    // Klasik bar: widget'lar kendi rengini değil yazı rengini kullanır.
+    in-out property <bool> plain;
     // Cam tema: zeminin arkasında ekranın hafif yumuşatılmış görüntüsü durur,
     // üstüne `veil` kadar tema rengi biner. Görüntünün yeri pencereye göredir.
     // Barın arkasında masaüstünün kendisi görünür, ona `haze` kadar renk biner.
@@ -45,13 +47,13 @@ export global Theme {
     // Bir widget'ın renk tonundan şeması: vurgu, vurgunun üstündeki yazı, zemin.
     // Eksi ton renksiz demektir.
     public pure function tint(hue: float) -> color {
-        hue < 0 || !root.colorful ? root.accent : root.light ? oklch(0.5, 0.13, hue) : oklch(0.84, 0.125, hue)
+        root.plain ? root.text : hue < 0 || !root.colorful ? root.accent : root.light ? oklch(0.5, 0.13, hue) : oklch(0.84, 0.125, hue)
     }
     public pure function on-tint(hue: float) -> color {
-        hue < 0 || !root.colorful ? root.on-accent : root.light ? oklch(0.985, 0.012, hue) : oklch(0.22, 0.06, hue)
+        root.plain ? root.panel : hue < 0 || !root.colorful ? root.on-accent : root.light ? oklch(0.985, 0.012, hue) : oklch(0.22, 0.06, hue)
     }
     public pure function surface(hue: float) -> brush {
-        root.glass ? root.pane(hue) : hue < 0 || !root.colorful ? root.panel
+        root.plain ? root.pill : root.glass ? root.pane(hue) : hue < 0 || !root.colorful ? root.panel
             : root.light ? @linear-gradient(160deg, oklch(0.945, 0.04, hue) 0%, oklch(0.972, 0.02, hue) 42%, oklch(0.985, 0.01, hue) 100%)
             : @linear-gradient(160deg, oklch(0.32, 0.058, hue) 0%, oklch(0.235, 0.038, hue) 42%, oklch(0.2, 0.026, hue) 100%)
     }
@@ -98,27 +100,27 @@ export component Glass inherits Rectangle {
     if Theme.glass: Rectangle { background: Theme.panel.with-alpha(Theme.behind.width > 0 ? Theme.veil : root.bare); }
 }
 
-// Solis'in pencere işareti: dört yumuşak karo, turkuazdan mora ve pembeye.
+// Solis'in işareti: dört parçalı bir pencere ve tam ortasında güneş. Parçaların
+// ortaya bakan köşeleri güneşe yer açar; renkler gün ışığından gün batımına iner.
 export component WinLogo inherits Rectangle {
     in property <length> size: 24px;
-    // Karolar ortadan açılarak yerine oturur.
+    // Önce parçalar yerine oturur, sonra güneş doğar.
     in property <bool> shown: true;
-    // Fare üstünde: karolar birbirinden hafifçe ayrılır.
+    // Fare üstünde: parçalar açılır, güneş büyür.
     in property <bool> apart;
     width: root.size;
     height: root.size;
-    for tile[i] in [
-        { from: #7df3e1, to: #3fc4f5 },
-        { from: #6ab0ff, to: #7f7dff },
-        { from: #38d3ee, to: #5a9cff },
-        { from: #8a80ff, to: #ff7fcf },
+    for part[i] in [
+        { from: #ffcf6e, to: #ffa84f },
+        { from: #ffbd5f, to: #ff8f4d },
+        { from: #ff9a55, to: #f4694f },
+        { from: #fb7d55, to: #d9486a },
     ]: Rectangle {
         property <float> share: root.shown ? 1 : 0;
-        property <length> gap: root.size * (root.apart ? 0.14 : 0.08);
-        property <length> full: root.size * 0.46;
-        // Ortaya bakan köşe öbürlerinden daha dar döner.
-        property <length> outer: self.full * 0.42;
-        property <length> inside: self.full * 0.2;
+        property <length> gap: root.size * (root.apart ? 0.1 : 0.05);
+        property <length> full: root.size * 0.475;
+        property <length> outer: self.width * 0.3;
+        property <length> inside: self.width * 0.68;
         width: self.full * self.share;
         height: self.width;
         x: root.size / 2 + (mod(i, 2) == 0 ? -1 : 1) * (self.gap / 2 + self.full / 2) * self.share - self.width / 2;
@@ -127,9 +129,16 @@ export component WinLogo inherits Rectangle {
         border-top-right-radius: i == 2 ? self.inside : self.outer;
         border-bottom-left-radius: i == 1 ? self.inside : self.outer;
         border-bottom-right-radius: i == 0 ? self.inside : self.outer;
-        background: @linear-gradient(135deg, tile.from 0%, tile.to 100%);
+        background: @linear-gradient(135deg, part.from 0%, part.to 100%);
         animate share { duration: root.shown ? 420ms : 0ms; delay: root.shown ? i * 45ms : 0ms; easing: Motion.spring; }
         animate gap { duration: 260ms; easing: Motion.spring; }
+    }
+    Rectangle {
+        width: root.size * (!root.shown ? 0 : root.apart ? 0.3 : 0.23);
+        height: self.width;
+        border-radius: self.width / 2;
+        background: Theme.light ? #e5532d : #fff0c2;
+        animate width { duration: root.shown ? 320ms : 0ms; delay: root.shown && !root.apart ? 160ms : 0ms; easing: Motion.spring; }
     }
 }
 

@@ -37,7 +37,7 @@ pub struct Book {
 
 impl Profile {
     fn of(name: &str, layout: Layout, c: Config) -> Self {
-        Self { name: name.into(), theme: c.theme, accent: c.accent, shape: c.shape, surface: c.surface, solid: c.solid, height: c.height, layout }
+        Self { name: name.into(), theme: c.theme, accent: c.accent, shape: c.shape, surface: c.surface, solid: c.solid, height: c.height, layout: Layout { classic: false, ..layout } }
     }
 
     /// Profil yalnızca görünüşü değiştirir; tuşlar ve başlangıç gibi ayarlar herkeste aynı kalır.
@@ -80,8 +80,10 @@ pub struct Profiles(Store<Book>);
 
 /// Dosyadaki ayarlar. Bar yenisini biraz sonra uygular; art arda iki geçişte
 /// bardakini okumak, bir profilin renklerini ötekine yazardı.
-fn config(app: &App) -> Config {
-    Config::load(&app.config_path).unwrap_or_else(|_| app.bar.config())
+fn now(app: &App) -> (Layout, Config) {
+    let config = Config::load(&app.config_path).unwrap_or_else(|_| app.bar.config());
+    app.board.set_classic(config.surface.is_classic());
+    (app.board.layout(), config)
 }
 
 impl Profiles {
@@ -109,7 +111,8 @@ impl Profiles {
         if let Some(row) = self.names().iter().position(|(n, _)| n == name) {
             return self.switch(app, row);
         }
-        if !self.0.change(|book| book.add(name, app.board.layout(), config(app))) && !name.is_empty() {
+        let (layout, config) = now(app);
+        if !self.0.change(|book| book.add(name, layout, config)) && !name.is_empty() {
             crate::cards::tell(app, "Profil eklenemedi", format!("En çok {MOST} profil olabilir"));
         }
         self.changed(app);
@@ -121,9 +124,10 @@ impl Profiles {
     }
 
     pub fn switch(&self, app: &App, row: usize) {
-        let profile = self.0.change(|book| book.switch(row, app.board.layout(), config(app)));
+        let (layout, config) = now(app);
+        let profile = self.0.change(|book| book.switch(row, layout, config));
         if let Some(profile) = profile {
-            app.board.replace(profile.layout.clone());
+            app.board.replace(profile.layout.clone(), profile.surface.is_classic());
             change_config(app, |config| profile.dress(config));
             // Geri alma, bir profilin düzenini ötekine taşımasın.
             app.studio.forget_steps();

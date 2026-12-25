@@ -1,7 +1,7 @@
 //! Tahta: yerleşimi arayüze taşır, düzenleme modunda sürüklemeyi yönetir.
 
 use std::cell::{Cell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
@@ -39,7 +39,7 @@ struct Resize {
 
 pub struct Board {
     ui: slint::Weak<Bar>,
-    file: PathBuf,
+    dir: PathBuf,
     layout: RefCell<Layout>,
     widths: Vec<Cell<f32>>,
     drag: RefCell<Option<Drag>>,
@@ -96,18 +96,43 @@ fn update<T: Clone + PartialEq + 'static>(model: &VecModel<T>, row: usize, chang
     }
 }
 
+/// Klasik düzenin yerleşimi ayrı durur; ötekine dönünce o da olduğu gibi gelir.
+fn file(dir: &Path, classic: bool) -> PathBuf {
+    dir.join(if classic { "layout-classic.toml" } else { "layout.toml" })
+}
+
+fn load(dir: &Path, classic: bool) -> std::io::Result<Layout> {
+    Layout::load(&file(dir, classic)).map(|layout| Layout { classic, ..layout })
+}
+
+/// Dosyadaki yerleşim; klasik düzen ilk kez açılıyorsa hazır hali.
+fn open(dir: &Path, classic: bool) -> Layout {
+    load(dir, classic).unwrap_or_else(|e| {
+        let fresh = e.kind() == std::io::ErrorKind::NotFound;
+        if !fresh {
+            crate::log(&format!("yerleşim okunamadı: {e}"));
+            crate::config::set_aside(&file(dir, classic));
+        }
+        let layout = if classic { load(dir, false).unwrap_or_default().to_classic() } else { Layout::default() };
+        if fresh && classic {
+            write(dir, &layout);
+        }
+        layout
+    })
+}
+
+fn write(dir: &Path, layout: &Layout) {
+    if let Err(e) = layout.save(&file(dir, layout.classic)) {
+        crate::log(&format!("yerleşim kaydedilemedi: {e}"));
+    }
+}
+
 impl Board {
-    pub fn new(ui: &Bar, file: PathBuf) -> Rc<Self> {
-        let layout = Layout::load(&file).unwrap_or_else(|e| {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                crate::log(&format!("yerleşim okunamadı: {e}"));
-                crate::config::set_aside(&file);
-            }
-            Layout::default()
-        });
+    pub fn new(ui: &Bar, dir: &Path, classic: bool) -> Rc<Self> {
+        let layout = open(dir, classic);
         let board = Rc::new(Self {
             ui: ui.as_weak(),
-            file,
+            dir: dir.into(),
             layout: RefCell::new(layout),
             widths: vec![Cell::default(); Kind::ALL.len()],
             drag: RefCell::default(),
@@ -171,8 +196,20 @@ impl Board {
         self.layout.borrow().clone()
     }
 
-    pub fn replace(&self, layout: Layout) {
-        self.change(|old| *old = layout);
+    /// Yerleşimi, ait olduğu düzenle birlikte değiştirir.
+    pub fn replace(&self, layout: Layout, classic: bool) {
+        self.change(|old| *old = Layout { classic, ..layout });
+    }
+
+    /// Klasik düzene ya da ondan geri geçer. Her ikisi kendi widget'larını hatırlar.
+    pub fn set_classic(&self, classic: bool) {
+        if self.layout.borrow().classic == classic {
+            return;
+        }
+        self.drag.take();
+        self.resize.take();
+        self.layout.replace(open(&self.dir, classic));
+        self.refresh();
     }
 
     pub fn cards(&self) -> ModelRc<CardItem> {
@@ -256,7 +293,7 @@ impl Board {
         if self.drag.borrow().is_some() || self.resize.borrow().is_some() {
             return;
         }
-        if let Ok(layout) = Layout::load(&self.file)
+        if let Ok(layout) = load(&self.dir, self.layout().classic)
             && *self.layout.borrow() != layout
         {
             self.layout.replace(layout);
@@ -271,9 +308,7 @@ impl Board {
     }
 
     fn save(&self) {
-        if let Err(e) = self.layout.borrow().save(&self.file) {
-            crate::log(&format!("yerleşim kaydedilemedi: {e}"));
-        }
+        write(&self.dir, &self.layout.borrow());
         crate::with_app(|app| app.studio.layout_changed(&self.layout()));
     }
 
@@ -456,5 +491,31 @@ impl Board {
 
     fn show_pills(&self, pills: Vec<(f32, f32)>) {
         crate::cards::sync_rows(&self.pills, pills.into_iter().map(|(x, width)| PillItem { x, width }).collect());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_arrangement_keeps_its_own_file() {
+        let dir = std::env::temp_dir().join(format!("solis-duzen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mine = Layout { left: vec![Kind::Todo], ..Layout::default() };
+        write(&dir, &mine);
+        let before = std::fs::read(file(&dir, false)).unwrap();
+        // İlk açılışta hazır gelir ve kaydedilir.
+        let classic = open(&dir, true);
+        assert!(classic.classic && classic.left.is_empty() && file(&dir, true).exists());
+        write(&dir, &Layout { left: vec![Kind::Weather], ..classic });
+        assert_eq!(open(&dir, true).left, [Kind::Weather]);
+        assert_eq!(open(&dir, false), mine);
+        assert_eq!(std::fs::read(file(&dir, false)).unwrap(), before);
+        // Bozuk dosyanın üstüne yazılmaz.
+        std::fs::write(file(&dir, true), "left = [").unwrap();
+        assert!(open(&dir, true).classic);
+        assert_eq!(std::fs::read(file(&dir, true)).unwrap(), b"left = [");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

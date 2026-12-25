@@ -346,7 +346,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         with_app(|app| app.desktop_hovered(on));
     });
 
-    let board = Board::new(&ui, dir.join("layout.toml"));
+    let board = Board::new(&ui, &dir, config.surface.is_classic());
     studio.ui.set_items(board.palette());
     let island = Island::new(&ui, &dir).await?;
     island.panel().set_cards(board.cards());
@@ -444,7 +444,8 @@ impl App {
         if let Some(config) = config.filter(|config| *config != self.bar.config()) {
             let start = self.bar.config().start_with_windows != config.start_with_windows;
             // Dosyada elle yapılan değişiklik de geri alınabilsin, geri alırken ezilmesin.
-            self.studio.config_changed(config);
+            self.board.set_classic(config.surface.is_classic());
+            self.studio.config_changed(config, self.board.layout());
             self.ui.set_at_top(config.edge == Edge::Top);
             self.bar.apply(config);
             self.sync_taskbar();
@@ -621,6 +622,8 @@ impl App {
         ] {
             paint(theme, &config, colors);
         }
+        // Klasik barın simgeleri Windows'unkiler gibi tek renktir.
+        Theme::get(&self.ui).set_plain(config.surface.is_classic());
         glass::set(config.theme.is_glass().then_some(colors.light));
         self.studio.sync(self);
     }
@@ -825,7 +828,7 @@ fn paint(theme: Theme<'_>, config: &Config, colors: palette::Colors) {
     // Widget'lar bardan 4'er nokta içeride durur.
     theme.set_corner(config.shape.radius(config.height as f32 - 8.0));
     theme.set_solid(config.solid as f32 / 100.0);
-    theme.set_strip(config.surface == themes::Surface::Strip);
+    theme.set_strip(matches!(config.surface, themes::Surface::Strip | themes::Surface::Classic));
     theme.set_glass(config.theme.is_glass());
     theme.set_veil(glass::veil(config.solid));
     theme.set_haze(glass::haze(config.solid));
@@ -879,7 +882,8 @@ fn change_config(app: &App, change: impl FnOnce(&mut Config)) {
     if let Err(e) = config.save(path) {
         log(&format!("ayar kaydedilemedi: {e}"));
     }
-    app.studio.config_changed(config);
+    app.board.set_classic(config.surface.is_classic());
+    app.studio.config_changed(config, app.board.layout());
 }
 
 /// Bar penceresinden gelen olaylar. Menü yalnızca ayar dosyasını değiştirir;

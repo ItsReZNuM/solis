@@ -329,7 +329,7 @@ export component Studio inherits Window {
                 }
                 VerticalLayout {
                     spacing: 7px;
-                    Label { text: "Zemin"; }
+                    Label { text: "Bar düzeni"; }
                     Segments { names: root.surfaces; selected: root.surface; picked(i) => { root.pick-surface(i); } }
                 }
                 VerticalLayout {
@@ -387,7 +387,7 @@ export component Studio inherits Window {
             horizontal-alignment: left;
             text: root.hint != "" ? root.hint
                 : root.page == 0 ? "Bara sürükle veya tıkla. Kaldırmak için bardan dışarı çek."
-                : root.page == 1 ? "Seçtiğin hemen uygulanır." : "";
+                : root.page == 1 ? (root.surfaces[root.surface] == "Klasik" ? "Klasik düzenin widget'ları ayrı saklanır; geri dönünce eskiler olduğu gibi gelir." : "Seçtiğin hemen uygulanır.") : "";
             color: Theme.muted;
             font-size: 12px;
             overflow: elide;

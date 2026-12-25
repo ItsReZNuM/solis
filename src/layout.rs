@@ -15,6 +15,8 @@ pub const EDGE: f32 = 8.0;
 const BETWEEN: f32 = 8.0;
 const PAD: f32 = 5.0;
 const INNER: f32 = 1.0;
+/// Klasik düzende widget'ların arası.
+const CLOSE: f32 = 4.0;
 
 /// Ada panelinin sütun sayısı.
 pub const COLUMNS: usize = 4;
@@ -80,14 +82,6 @@ fn has_pill(kind: Kind) -> bool {
     !matches!(kind, Kind::Island | Kind::Space | Kind::Space2)
 }
 
-fn pad(kind: Kind) -> f32 {
-    if has_pill(kind) { PAD } else { 0.0 }
-}
-
-fn gap(left: Kind, right: Kind) -> f32 {
-    if alone(left) || alone(right) { pad(left) + BETWEEN + pad(right) } else { INNER }
-}
-
 fn drop_repeats<T: Copy + PartialEq>(items: &mut Vec<T>, seen: &mut Vec<T>) {
     items.retain(|item| {
         let new = !seen.contains(item);
@@ -120,16 +114,40 @@ pub struct Layout {
     /// Kullanıcının seçtiği genişlikler, mantıksal piksel. Yazılmayanlar içeriğine göre.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub widths: BTreeMap<Kind, u32>,
+    /// Klasik düzen: grupların kendi zemini olmadığı için aralarında boşluk da olmaz.
+    #[serde(skip)]
+    pub classic: bool,
 }
 
 impl Default for Layout {
     /// Açık pencereler hazır gelir, geri kalanı kullanıcıya kalmış.
     fn default() -> Self {
-        Self { left: vec![], center: vec![Kind::Apps], right: vec![], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new() }
+        Self { left: vec![], center: vec![Kind::Apps], right: vec![], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new(), classic: false }
     }
 }
 
 impl Layout {
+    /// Windows'un kendi çubuğundaki gibi: ortada başlat, arama ve uygulamalar,
+    /// sağda tepsi, ağ ile ses ve saat. Panel ve hızlı ayarlar eskisi gibi kalır.
+    pub fn to_classic(&self) -> Self {
+        use Kind::*;
+        Self { left: vec![], center: vec![Start, SearchBox, Apps], right: vec![Tray, Status, Clock], widths: BTreeMap::new(), classic: true, ..self.clone() }
+    }
+
+    fn pad(&self, kind: Kind) -> f32 {
+        if has_pill(kind) && !self.classic { PAD } else { 0.0 }
+    }
+
+    fn gap(&self, left: Kind, right: Kind) -> f32 {
+        if self.classic {
+            CLOSE
+        } else if alone(left) || alone(right) {
+            self.pad(left) + BETWEEN + self.pad(right)
+        } else {
+            INNER
+        }
+    }
+
     pub fn parse(text: &str) -> Result<Self, toml::de::Error> {
         let mut layout: Self = toml::from_str(text)?;
         // Elle düzenlenmiş dosyada iki kez yazılan widget'ın ilki geçerli.
@@ -227,8 +245,8 @@ impl Layout {
     pub fn positions(&self, total: f32, reserved: f32, width: impl Fn(Kind) -> f32) -> Vec<(Kind, f32)> {
         let zone_width = |zone: &[Kind]| match (zone.first(), zone.last()) {
             (Some(first), Some(last)) => {
-                let gaps: f32 = zone.windows(2).map(|pair| gap(pair[0], pair[1])).sum();
-                pad(*first) + zone.iter().map(|k| width(*k)).sum::<f32>() + gaps + pad(*last)
+                let gaps: f32 = zone.windows(2).map(|pair| self.gap(pair[0], pair[1])).sum();
+                self.pad(*first) + zone.iter().map(|k| width(*k)).sum::<f32>() + gaps + self.pad(*last)
             }
             _ => 0.0,
         };
@@ -240,10 +258,10 @@ impl Layout {
 
         let mut placed = Vec::new();
         for (zone, start) in [(&self.left, EDGE), (&self.center, center), (&self.right, right)] {
-            let mut x = start + zone.first().map_or(0.0, |k| pad(*k));
+            let mut x = start + zone.first().map_or(0.0, |k| self.pad(*k));
             for (i, &kind) in zone.iter().enumerate() {
                 placed.push((kind, x));
-                x += width(kind) + zone.get(i + 1).map_or(0.0, |next| gap(kind, *next));
+                x += width(kind) + zone.get(i + 1).map_or(0.0, |next| self.gap(kind, *next));
             }
         }
         placed
@@ -301,9 +319,9 @@ impl Layout {
             .into_iter()
             .filter(|zone| !zone.is_empty())
             .map(|zone| {
-                let gaps: f32 = zone.windows(2).map(|pair| gap(pair[0], pair[1])).sum();
+                let gaps: f32 = zone.windows(2).map(|pair| self.gap(pair[0], pair[1])).sum();
                 let widths: f32 = zone.iter().filter(|k| **k != Kind::Apps).map(|k| width(*k)).sum();
-                widths + gaps + pad(zone[0]) + pad(zone[zone.len() - 1])
+                widths + gaps + self.pad(zone[0]) + self.pad(zone[zone.len() - 1])
             })
             .sum();
         (total - 2.0 * (EDGE + BETWEEN) - reserved - others).max(0.0)
@@ -341,6 +359,21 @@ mod tests {
 
     fn hundred(_: Kind) -> f32 {
         100.0
+    }
+
+    /// Klasik düzende uygulamalar başlatın hemen yanında durur, orta bölge ortalanır.
+    #[test]
+    fn classic_layout_sits_close_together() {
+        let layout = Layout { left: vec![Clock], ..Layout::default() }.to_classic();
+        assert_eq!((layout.left.len(), layout.panel.clone()), (0, first_cards()));
+        let width = |kind| if kind == Apps { 420.0 } else { 40.0 };
+        let placed = layout.positions(1920.0, 10.0, width);
+        let at = |kind| placed.iter().find(|(k, _)| *k == kind).unwrap().1;
+        assert_eq!(at(Apps) - at(SearchBox), 40.0 + CLOSE);
+        assert_eq!(at(Start) + at(Apps) + 420.0, 1920.0);
+        assert_eq!(at(Clock) + 40.0, 1920.0 - EDGE - 10.0);
+        // Dosyaya yazılmaz; hangi dosyadan okunduğundan bellidir.
+        assert!(!toml::to_string(&layout).unwrap().contains("classic"));
     }
 
     fn sample() -> Layout {
