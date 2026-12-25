@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use slint::{ComponentHandle, FilterModel, Global, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
 use crate::config::Config;
 use crate::layout::{self, Align, Card, Kind, Layout, Switch, Zone};
@@ -57,9 +57,7 @@ impl Face {
         });
         let names: Vec<slint::SharedString> = Kind::ALL.iter().map(|k| k.info().title.into()).collect();
         ui.global::<crate::Data>().set_widget_names(names.as_slice().into());
-        // Bara konmamış yüzden çok widget için boş yere eleman kurulmasın.
-        ui.set_widgets(ModelRc::new(FilterModel::new(ModelRc::from(face.widgets.clone()), |w: &WidgetItem| w.shown || w.dragging)));
-        ui.set_all_widgets(face.widgets.clone().into());
+        ui.set_widgets(face.widgets.clone().into());
         ui.set_pills(face.pills.clone().into());
         ui.on_resized(changed.clone());
         let f = Rc::downgrade(&face);
@@ -149,7 +147,7 @@ fn index(kind: Kind) -> usize {
 }
 
 fn item(kind: Kind) -> WidgetItem {
-    WidgetItem { index: index(kind) as i32, style: kind.info().style, hue: kind.info().hue, x: 0.0, shown: false, ..Default::default() }
+    WidgetItem { style: kind.info().style, hue: kind.info().hue, x: 0.0, shown: false, ..Default::default() }
 }
 
 fn card(kind: Kind) -> PaletteItem {
@@ -219,22 +217,11 @@ fn write(dir: &Path, layout: &Layout) {
     }
 }
 
-/// Yeni kurulan widget enini dizilişin ortasında söyler; hepsi tek seferde, iş bitince dizilir.
-pub fn refresh_soon() {
-    thread_local!(static WAITS: Cell<bool> = const { Cell::new(false) });
-    if !WAITS.replace(true) {
-        crate::on_ui(|| {
-            WAITS.set(false);
-            crate::with_app(|app| app.board.refresh());
-        });
-    }
-}
-
 impl Board {
     pub fn new(ui: &Bar, dir: &Path, config: &Config) -> Rc<Self> {
         let layout = open(dir, config.surface.is_classic());
         // Tahta kurulurken bar daha açılmamıştır; ilk dizilişi kurulum yapar.
-        let refresh = refresh_soon;
+        let refresh = || _ = crate::with_app(|app| app.board.refresh());
         let board = Rc::new(Self {
             ui: ui.as_weak(),
             main: Face::new(ui, refresh),

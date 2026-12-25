@@ -290,10 +290,7 @@ impl SearchBox {
             return;
         }
         self.programs.replace(programs.into_iter().map(|p| (fold(&p.name), p)).collect());
-        // Simgeler bellekte yer tutar, arama ilk açılana kadar okunmaz.
-        if self.ui.get_open() {
-            self.again();
-        }
+        self.again();
     }
 
     /// Klasöre konacak uygulamaları seçtirir.
@@ -616,9 +613,7 @@ impl SearchBox {
         self.icons
             .borrow_mut()
             .extend(icons.into_iter().map(|(name, pixels)| (name, crate::icon::fit(&Image::from_rgba8_premultiplied(pixels), ICON))));
-        if self.ui.get_open() {
-            self.publish();
-        }
+        self.publish();
         with_app(|app| app.switcher.icons_changed(app));
     }
 

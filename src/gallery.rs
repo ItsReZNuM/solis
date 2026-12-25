@@ -432,7 +432,7 @@ fn gallery() {
                 let mut items = vec![];
                 for ((kind, limit), width) in kinds.iter().zip(widths.borrow().iter()) {
                     let handle = (editing && kind.widths().is_some()) as i32;
-                    items.push(WidgetItem { index: items.len() as i32, style: kind.info().style, hue: kind.info().hue, x, shown: true, limit: *limit, handle, ..Default::default() });
+                    items.push(WidgetItem { style: kind.info().style, hue: kind.info().hue, x, shown: true, limit: *limit, handle, ..Default::default() });
                     x += width + if editing { 12.0 } else { 4.0 };
                 }
                 bar.set_pills(list(vec![PillItem { x: 8.0, width: x + 2.0 }]));

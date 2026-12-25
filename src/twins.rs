@@ -232,7 +232,7 @@ impl Twin {
             crate::island::connect_hover(&data);
             ui.set_desktop_width(app.ui.get_desktop_width());
         });
-        let face = Face::new(&ui, crate::board::refresh_soon);
+        let face = Face::new(&ui, || _ = with_app(|app| app.board.refresh()));
         Ok(Self { name: name.to_owned(), ui, bar, face })
     }
 }

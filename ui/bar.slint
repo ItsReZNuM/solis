@@ -27,10 +27,7 @@ export component Bar inherits Window {
     in property <bool> empty: false;
     // Uygulamalar ortada: bölgeler barı üçe böler.
     in property <bool> thirds: true;
-    // Barda duranlar.
     in property <[WidgetItem]> widgets;
-    // Bardakiler ve konabilecekler, `index` sırasıyla.
-    in property <[WidgetItem]> all-widgets;
     in property <[PillItem]> pills;
     // En sağdaki masaüstü düğmesi, 0 ise yok.
     in property <length> desktop-width: 0px;
@@ -142,24 +139,24 @@ export component Bar inherits Window {
         animate x, y { duration: 260ms; easing: Motion.soft; }
     }
 
-    for item in root.widgets: WidgetHost {
+    for item[i] in root.widgets: WidgetHost {
         item: item;
-        index: item.index;
+        index: i;
         depth: root.depth;
         editing: root.editing;
-        width-changed(w) => { root.widget-width(item.index, w); }
-        drag-started => { root.drag-started(item.index); }
+        width-changed(w) => { root.widget-width(i, w); }
+        drag-started => { root.drag-started(i); }
         drag-moved => { root.drag-moved(); }
         drag-ended => { root.drag-ended(); }
-        removed => { root.removed(item.index); }
-        resize-started => { root.resize-started(item.index); }
+        removed => { root.removed(i); }
+        resize-started => { root.resize-started(i); }
         resize-moved => { root.resize-moved(); }
         resize-ended => { root.resize-ended(); }
-        resize-reset => { root.resize-reset(item.index); }
+        resize-reset => { root.resize-reset(i); }
     }
 
     if root.dragged >= 0: WidgetHost {
-        item: root.all-widgets[root.dragged];
+        item: root.widgets[root.dragged];
         index: root.dragged;
         depth: root.depth;
         editing: true;
