@@ -295,21 +295,29 @@ impl Config {
         write(path, &self.to_toml())
     }
 
-    /// Dosya yoksa varsayılanla oluşturur. Dosya bozuksa ona dokunmaz,
-    /// varsayılanla devam eder.
-    pub fn load_or_create(path: &Path) -> Self {
+    /// Kullanıcı daha seçim yapmadı: Windows'un tuşlarına, görev çubuğuna ve
+    /// açılışına dokunulmaz.
+    pub fn untouched() -> Self {
+        Self {
+            hide_windows_taskbar: false,
+            replace_start: false,
+            replace_alt_tab: false,
+            replace_clipboard: false,
+            show_captures: false,
+            start_with_windows: false,
+            ..Self::default()
+        }
+    }
+
+    /// Ayarlar ve bunun ilk açılış olup olmadığı. Dosya var da okunamıyorsa ona
+    /// dokunmaz, varsayılanla devam eder.
+    pub fn open(path: &Path) -> (Self, bool) {
         match Self::load(path) {
-            Ok(config) => config,
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                let config = Self::default();
-                if let Err(e) = config.save(path) {
-                    crate::log(&format!("ayar dosyası yazılamadı: {e}"));
-                }
-                config
-            }
+            Ok(config) => (config, false),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (Self::untouched(), true),
             Err(e) => {
                 crate::log(&format!("ayar dosyası okunamadı: {e}"));
-                Self::default()
+                (Self::default(), false)
             }
         }
     }

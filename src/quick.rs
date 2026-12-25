@@ -563,7 +563,7 @@ impl QuickBox {
         self.page.set(None);
         self.ui.set_page_mixes(false);
         self.ui.set_editing(false);
-        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
+        let spot = app.beside(center, fit!(app, self.ui, (WIDTH, HEIGHT), GAP), GAP);
         self.ui.set_at_top(spot.from_top);
         popup::place(self.hwnd, spot.x, spot.y);
         self.ui.invoke_report_shape();

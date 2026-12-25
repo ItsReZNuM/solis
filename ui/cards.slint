@@ -268,10 +268,12 @@ component CalendarCard inherits VerticalLayout {
         IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76B}"; clicked => { PanelData.month-shift(-1); } }
         IconButton { size: 24px; glyph-size: 10px; glyph: "\u{E76C}"; clicked => { PanelData.month-shift(1); } }
     }
-    HorizontalLayout {
+    Rectangle {
         height: 20px;
-        for name in PanelData.weekdays: Text {
-            width: 28px;
+        for name[i] in PanelData.weekdays: Text {
+            x: i * min(28px, parent.width / 7);
+            width: min(28px, parent.width / 7);
+            height: 100%;
             text: name;
             color: Theme.muted;
             font-size: 10px;
@@ -282,13 +284,13 @@ component CalendarCard inherits VerticalLayout {
     Rectangle {
         vertical-stretch: 1;
         for day[i] in PanelData.days: Rectangle {
-            x: mod(i, 7) * 28px;
+            x: mod(i, 7) * min(28px, parent.width / 7);
             y: floor(i / 7) * parent.height / 6;
-            width: 28px;
+            width: min(28px, parent.width / 7);
             height: parent.height / 6;
             Rectangle {
-                width: 26px;
-                height: 26px;
+                width: min(26px, parent.width);
+                height: self.width;
                 border-radius: 13px;
                 background: day.today ? root.tint : cell.has-hover ? Theme.hover : transparent;
                 border-width: day.selected ? 1.5px : 0px;
@@ -681,7 +683,7 @@ component ClockCard inherits StateCard {
     alignment: center;
     HorizontalLayout {
         alignment: center;
-        ClockFace { width: 186px; large: true; hour: Data.hour; minute: Data.minute; second: Data.second; tint: root.tint; }
+        ClockFace { width: min(186px, root.width); large: true; hour: Data.hour; minute: Data.minute; second: Data.second; tint: root.tint; }
     }
     Text { text: Data.time; color: Theme.text; font-size: 22px; font-weight: 600; horizontal-alignment: center; }
     Soft { text: Data.long-date; font-size: 12px; horizontal-alignment: center; }
@@ -692,7 +694,7 @@ component SunCard inherits StateCard {
     Rectangle {
         height: 96px;
         clip: true;
-        DayPath { x: (parent.width - self.width) / 2; width: 196px; horizon: 88px; sun: Data.sun; night: Data.night; }
+        DayPath { x: (parent.width - self.width) / 2; width: min(196px, parent.width); horizon: 88px; sun: Data.sun; night: Data.night; }
         Rectangle { y: 88px; height: 1px; background: Theme.muted.with-alpha(35%); }
         Text { y: 48px; text: root.state.big; color: Theme.text; font-size: 20px; font-weight: 600; }
     }
@@ -722,7 +724,7 @@ component YearCard inherits StateCard {
         vertical-stretch: 1;
         // Toplam gün sayısı kartın yazısında değil değerinde: tam kısmı bugünün sırası.
         for i in root.state.warn ? 366 : 365: Rectangle {
-            x: mod(i, 19) * 10.4px;
+            x: mod(i, 19) * min(10.4px, parent.width / 19);
             y: floor(i / 19) * 11.2px;
             width: i + 1 == root.state.value ? 8px : 6px;
             height: self.width;

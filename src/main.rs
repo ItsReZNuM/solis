@@ -2,6 +2,20 @@
 
 use crate::lang::tr;
 // `trf!` ötekilerden önce tanımlanmalı.
+/// Pencereyi, kullanılan barın yanında kalan yere sığdırır; büyük ekranda
+/// `$size` boyunda kalır. Sonuç mantıksal piksel.
+macro_rules! fit {
+    ($app:expr, $ui:expr, $size:expr, $gap:expr) => {{
+        let (width, height) = $app.fit($size, $gap);
+        if ($ui.get_space_width(), $ui.get_space_height()) != (width, height) {
+            $ui.set_space_width(width);
+            $ui.set_space_height(height);
+            slint::ComponentHandle::window(&$ui).set_size(slint::LogicalSize::new(width, height));
+        }
+        (width, height)
+    }};
+}
+
 #[macro_use]
 mod lang;
 mod almanac;
@@ -10,6 +24,7 @@ mod appearance;
 mod apps;
 mod audio;
 mod autostart;
+mod backlight;
 mod bluetooth;
 mod board;
 mod brightness;
@@ -89,6 +104,7 @@ mod update;
 mod vault;
 mod watch;
 mod weather;
+mod welcome;
 mod widgets;
 mod wifi;
 
@@ -135,6 +151,7 @@ use switcher::WindowSwitcher;
 use tiles::Tiles;
 use tuck::Tuck;
 use twins::Twins;
+use welcome::WelcomeBox;
 use wifi::Wifi;
 
 slint::include_modules!();
@@ -192,6 +209,8 @@ struct App {
     studio: StudioBox,
     tuck: Tuck,
     twins: Twins,
+    /// İlk açılıştaki soru; cevaplanınca bırakılır.
+    welcome: RefCell<Option<WelcomeBox>>,
     clock_timer: Timer,
     appearance_timer: Timer,
     peek_timer: Timer,
@@ -310,7 +329,8 @@ fn run() -> Result<(), Box<dyn Error>> {
 
 async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let config_path = dir.join("config.toml");
-    let config = Config::load_or_create(&config_path);
+    // Dosya yoksa ilk açılış: Windows'un işleri, kullanıcı seçene kadar onda kalır.
+    let (config, first) = Config::open(&config_path);
 
     let ui = Bar::new()?;
     lang::start(config.language);
@@ -355,6 +375,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     quick.ui.set_mixer(mixer.rows());
     let menu = MenuBox::new().await?;
     let notice = NoticeBox::new().await?;
+    let welcome = if first { Some(WelcomeBox::new().await?) } else { None };
     let tiles = Tiles::new(&dir);
     tiles.connect(&data);
 
@@ -394,6 +415,7 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         studio,
         tuck: Tuck::default(),
         twins: Twins::default(),
+        welcome: RefCell::new(welcome),
         clock_timer: Timer::default(),
         appearance_timer: Timer::default(),
         peek_timer: Timer::default(),
@@ -418,6 +440,9 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         app.board.refresh();
         app.tuck.sync(app);
         app.twins.sync(app);
+        if let Some(welcome) = app.welcome.borrow().as_ref() {
+            welcome.show(app);
+        }
         Ok::<_, slint::PlatformError>(())
     })
     .transpose()?;
@@ -768,6 +793,9 @@ impl App {
             paint(theme, &config, colors);
         }
         self.twins.each(|twin| paint(Theme::get(&twin.ui), &config, colors));
+        if let Some(welcome) = self.welcome.borrow().as_ref() {
+            paint(Theme::get(&welcome.ui), &config, colors);
+        }
         // Klasik barın simgeleri Windows'unkiler gibi tek renktir.
         self.each_bar(|ui| Theme::get(ui).set_plain(config.surface.is_classic()));
         glass::set(config.theme.is_glass().then_some(colors.light));
@@ -903,6 +931,14 @@ impl App {
     /// Barın boyu, mantıksal piksel: yatayken eni, dikken yüksekliği.
     fn bar_length(&self) -> f32 {
         self.here().length() as f32 / self.scale()
+    }
+
+    /// `size` boyundaki pencere, barın yanında kalan yerden büyükse küçülür.
+    fn fit(&self, (width, height): (f32, f32), gap: f32) -> (f32, f32) {
+        let (bar, scale) = (self.here(), self.scale());
+        let Some(screen) = bar.monitor().map(|m| m.area) else { return (width, height) };
+        let (wide, tall) = geometry::room(screen, bar.rect(), bar.config().edge, (gap * scale) as i32);
+        (width.min((wide as f32 / scale).floor()), height.min((tall as f32 / scale).floor()))
     }
 
     /// Widget'ın yanında açılan `size` boyunda bir pencerenin yeri. Ölçüler

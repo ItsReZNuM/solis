@@ -40,6 +40,17 @@ pub struct Spot {
     pub from_top: bool,
 }
 
+/// Barın yanında açılan pencereye kalan en ve boy; `gap` dört yanda boş kalır.
+pub fn room(screen: Rect, bar: Rect, edge: Edge, gap: i32) -> (i32, i32) {
+    let (wide, tall) = match edge {
+        Edge::Top => (screen.right - screen.left, screen.bottom - bar.bottom),
+        Edge::Bottom => (screen.right - screen.left, bar.top - screen.top),
+        Edge::Left => (screen.right - bar.right, bar.bottom - bar.top),
+        Edge::Right => (bar.left - screen.left, bar.bottom - bar.top),
+    };
+    ((wide - 2 * gap).max(1), (tall - 2 * gap).max(1))
+}
+
 /// `center`: açan widget'ın bar boyunca ortası. `gap` bara, `margin` barın iki
 /// ucuna uzaklık. `reach`: dik barda pencere widget'ın ortasından bu kadar önce
 /// başlar; yoksa ortası widget'ın hizasına gelir.
@@ -92,6 +103,13 @@ mod tests {
         let screen = Rect { left: 100, top: 0, right: 2020, bottom: 1080 };
         assert_eq!(strip(screen, Edge::Left, 64), Rect { right: 164, ..screen });
         assert_eq!(strip(screen, Edge::Right, 64), Rect { left: 1956, ..screen });
+    }
+
+    #[test]
+    fn popups_get_what_is_left_beside_the_bar() {
+        let left = |edge| room(SCREEN, strip(SCREEN, edge, 80), edge, 10);
+        assert_eq!([Edge::Top, Edge::Bottom].map(left), [(1900, 980); 2]);
+        assert_eq!([Edge::Left, Edge::Right].map(left), [(1820, 1060); 2]);
     }
 
     #[test]

@@ -165,6 +165,7 @@ export component Panel inherits Window {
     in property <length> anchor;
     in property <length> island-width: 120px;
     in property <length> room: 700px;
+    in property <length> wide: 976px;
     in property <[CardItem]> cards;
     in property <int> shown-count: 4;
     in property <int> columns: 4;
@@ -181,7 +182,8 @@ export component Panel inherits Window {
     }
 
     property <bool> alone: root.solo >= 0;
-    property <length> step: 238px;
+    // Dar ekranda kartlar daralır, sütun sayısı değişmez.
+    property <length> step: min(238px, (root.wide - 22px) / (root.alone ? root.cards[root.solo].span : max(root.columns, root.editing ? 4 : 2)));
     property <length> line: 300px;
     property <length> grid-height: max(1, root.rows) * root.line - 10px;
     property <length> tray-height: root.editing ? ceil(root.cards.length / 4) * 34px + 10px : 0px;
@@ -197,7 +199,7 @@ export component Panel inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    width: 976px;
+    width: root.wide;
     height: root.room;
 
     changed full-width => { root.report-shape(); }

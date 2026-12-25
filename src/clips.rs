@@ -238,7 +238,7 @@ impl ClipsBox {
         self.timer.stop();
         app.close_popups();
         let center = app.board.center_of(Kind::Clipboard).or_else(|| app.board.center_of(Kind::Copied)).unwrap_or(app.bar_length() / 2.0);
-        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
+        let spot = app.beside(center, fit!(app, self.ui, (WIDTH, HEIGHT), GAP), GAP);
         self.refresh(true);
         self.ui.set_at_top(spot.from_top);
         popup::place(self.hwnd, spot.x, spot.y);

@@ -12,6 +12,9 @@ export struct ClipRow {
 
 // Win+V: önce sabitlenenler, sonra kopyalananlar, en yenisi başta.
 export component Clips inherits Window {
+    // Pencerenin boyu; küçük ekranda daha azı verilir.
+    in property <length> space-width: 420px;
+    in property <length> space-height: 580px;
     in property <bool> open;
     in property <bool> at-top;
     in property <[ClipRow]> rows;
@@ -50,11 +53,11 @@ export component Clips inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    width: 420px;
-    height: 580px;
+    width: root.space-width;
+    height: root.space-height;
 
     // Az kopya varken kutu da kısa durur.
-    property <length> tall: clamp(root.full, 120px, 480px) + 86px;
+    property <length> tall: clamp(root.full, 120px, min(480px, root.space-height - 100px)) + 86px;
 
     board := Rectangle {
         y: (root.at-top ? 0px : root.height - root.tall) + (root.open ? 0px : root.at-top ? -24px : 24px);

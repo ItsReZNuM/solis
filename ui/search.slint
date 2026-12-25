@@ -46,6 +46,9 @@ component Caption inherits Text {
 // Win tuşunun ekranı. Boş arama: solda çok kullanılanların mozaiği ve son
 // dosyalar, sağda harf cetvelli uygulama listesi. Dolu arama: sonuçlar ve seçilenin ayrıntısı.
 export component Search inherits Window {
+    // Pencerenin boyu; küçük ekranda daha azı verilir.
+    in property <length> space-width: 860px;
+    in property <length> space-height: 600px;
     in property <bool> open;
     in property <bool> at-top;
     in property <bool> grid;
@@ -79,7 +82,7 @@ export component Search inherits Window {
 
     property <int> base: root.aside.length;
     property <int> total: root.base + root.results.length;
-    property <int> columns: root.grid ? 2 : 1;
+    property <int> columns: root.grid && root.width >= 640px ? 2 : 1;
     property <length> line: root.grid ? 46px : 54px;
     // Fare mozaiğin üstündeyken adı başlıkta görünür.
     property <int> pointed: -1;
@@ -120,7 +123,7 @@ export component Search inherits Window {
     function jump(at: float) {
         if (root.letters.length > 0) {
             list.content-y = -min(max(0px, list.content-height - list.height),
-                floor(root.letters[clamp(floor(at * root.letters.length), 0, root.letters.length - 1)].row / 2) * root.line);
+                floor(root.letters[clamp(floor(at * root.letters.length), 0, root.letters.length - 1)].row / root.columns) * root.line);
         }
     }
 
@@ -128,8 +131,8 @@ export component Search inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    width: 860px;
-    height: 600px;
+    width: root.space-width;
+    height: root.space-height;
 
     Rectangle {
         y: root.open ? 0px : root.at-top ? -24px : 24px;
@@ -148,12 +151,15 @@ export component Search inherits Window {
             x: 20px;
             y: root.at-top ? 82px : 16px;
             width: parent.width - 40px;
-            height: 502px;
+            height: parent.height - 98px;
 
             // Sol sütun.
-            if root.grid: Rectangle {
+            if root.grid: Flickable {
                 x: 0px;
                 width: 292px;
+                interactive: false;
+                content-width: self.width;
+                content-height: max(self.height, root.base > root.tops ? 354px + (root.base - root.tops) * 37px : 320px);
                 Caption {
                     y: 0px;
                     width: 100%;
@@ -216,7 +222,8 @@ export component Search inherits Window {
                 visible: root.grid;
                 x: 316px;
                 y: 0px;
-                width: 480px;
+                width: parent.width - 316px;
+                overflow: elide;
                 text: root.picking != "" ? @tr("“{}” içine koymak istediklerine tıkla", root.picking) : @tr("Bütün uygulamalar");
                 color: root.picking != "" ? Theme.accent : Theme.muted;
             }
@@ -224,7 +231,7 @@ export component Search inherits Window {
             list := Flickable {
                 x: root.grid ? 316px : 0px;
                 y: root.grid ? 28px : 0px;
-                width: root.grid ? 474px : 530px;
+                width: root.grid ? parent.width - 346px : min(530px, parent.width - 210px);
                 height: parent.height - self.y;
                 interactive: false;
                 content-width: self.width;
@@ -279,7 +286,7 @@ export component Search inherits Window {
             }
 
             // Harf cetveli.
-            if root.grid && root.letters.length > 3: Rectangle {
+            if root.grid && root.letters.length > 3 && root.height > 400px: Rectangle {
                 x: parent.width - 22px;
                 y: 28px;
                 width: 22px;
@@ -303,19 +310,21 @@ export component Search inherits Window {
                 }
             }
 
-            if !root.grid: Trail { x: 536px; view: list.height; full: list.content-height; at: list.content-y; }
+            if !root.grid: Trail { x: list.width + 6px; view: list.height; full: list.content-height; at: list.content-y; }
 
             // Seçilen sonucun ayrıntısı.
             if !root.grid && root.results.length > 0: Rectangle {
-                x: 550px;
-                width: parent.width - 550px;
+                x: list.width + 20px;
+                width: parent.width - self.x;
                 border-radius: 24px;
                 background: Theme.pill;
+                clip: true;
                 VerticalLayout {
                     padding: 20px;
                     spacing: 8px;
                     alignment: center;
-                    Rectangle { height: 52px; Face { size: 34px; item: root.current; } }
+                    // Kısa pencerede yer düğmelere kalır.
+                    if root.height > 400px: Rectangle { height: 52px; Face { size: 34px; item: root.current; } }
                     Text { text: root.current.title; color: Theme.text; font-size: 17px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; max-height: 70px; overflow: elide; }
                     Text { text: root.current.detail; color: Theme.muted; font-size: 11px; horizontal-alignment: center; wrap: char-wrap; max-height: 60px; overflow: elide; }
                     Rectangle { height: 10px; }

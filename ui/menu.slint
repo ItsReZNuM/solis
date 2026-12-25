@@ -15,6 +15,9 @@ export struct MenuRow {
 
 // Bütün sağ tık menüleri. Pencere sabit boyda ve saydam, menü içinde durur.
 export component Menu inherits Window {
+    // Pencerenin boyu; küçük ekranda daha azı verilir.
+    in property <length> space-width: 268px;
+    in property <length> space-height: 640px;
     in property <[MenuRow]> rows;
     in property <bool> open;
     // Menü aşağıdan yukarı mı büyüyor?
@@ -40,6 +43,7 @@ export component Menu inherits Window {
     callback shaped(length, length, length);
     public function reset() {
         root.selected = -1;
+        root.settle();
         keys.focus();
         root.report-shape();
     }
@@ -48,16 +52,25 @@ export component Menu inherits Window {
     }
 
     // Satırlar değişince yükseklik bir kare sonra belli olur.
-    property <length> full: root.columns > 0 ? root.top + ceil(root.rows.length / root.columns) * root.cell-height : content.preferred-height;
+    property <length> natural: root.columns > 0 ? root.top + ceil(root.rows.length / root.columns) * root.cell-height : content.preferred-height;
+    property <length> full: min(root.natural, root.space-height - 12px);
     property <length> across: root.columns > 0 ? root.columns * root.cell-width + 12px : root.width;
     changed full => { root.report-shape(); }
+    changed natural => { root.settle(); }
+    // Sığmayan menü, fareye yakın ucundan başlar.
+    function settle() { body.content-y = root.upward ? root.full - root.natural : 0px; }
+    function reveal() {
+        if (root.natural > root.full) {
+            body.content-y = -(root.natural - root.full) * max(0, root.selected) / max(1, root.rows.length - 1);
+        }
+    }
 
     title: "Solis menüsü";
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    width: 268px;
-    height: 640px;
+    width: root.space-width;
+    height: root.space-height;
 
     // Seçilemeyen satırların üstünden atlar; art arda üçten fazlası olmaz.
     function skip(by: int) {
@@ -71,6 +84,7 @@ export component Menu inherits Window {
             root.skip(by);
             root.skip(by);
             root.skip(by);
+            root.reveal();
         }
     }
 
@@ -125,110 +139,117 @@ export component Menu inherits Window {
             escaped => { root.dismissed(); }
         }
 
-        if root.columns > 0: Rectangle {
-            for row[i] in root.rows: cell := Rectangle {
-                accessible-role: button;
-                accessible-label: row.text;
-                accessible-action-default => { root.chosen(i); }
-                x: 6px + mod(i, root.columns) * root.cell-width;
-                y: 6px + root.top + floor(i / root.columns) * root.cell-height;
-                width: root.cell-width;
-                height: root.cell-height;
-                Rectangle {
-                    width: parent.width - 4px;
-                    height: parent.height - 4px;
-                    border-radius: root.foldered ? 14px : 9px;
-                    background: spot.pressed ? Theme.pill : i == root.selected ? Theme.hover : transparent;
-                }
-                if !root.foldered && row.icon.width > 0: Image { width: 16px; height: 16px; source: row.icon; image-rendering: smooth; }
-                if !root.foldered && row.icon.width == 0: Icon { text: "\u{E737}"; font-size: 16px; color: Theme.muted; }
-                if root.foldered: Rectangle {
-                    y: i == root.selected && !spot.pressed ? 7px : 11px;
-                    animate y { duration: 220ms; easing: Motion.bounce; }
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 11px;
-                    background: row.icon.width > 0 ? transparent : Theme.pill;
-                    if row.icon.width > 0: Image { width: 22px; height: 22px; source: row.icon; image-rendering: smooth; }
-                    if row.icon.width == 0: Mark { glyph: row.glyph; size: 16px; tint: Theme.accent; }
-                    if row.mark != "": Rectangle { y: 33px; width: 4px; height: 4px; border-radius: 2px; background: Theme.accent; }
-                }
-                if root.foldered: Text {
-                    y: 50px;
-                    width: parent.width - 10px;
-                    text: row.text;
-                    color: Theme.text;
-                    font-size: 11px;
-                    horizontal-alignment: center;
-                    overflow: elide;
-                }
-                spot := TouchArea {
-                    changed has-hover => {
-                        if (self.has-hover) {
-                            root.selected = i;
-                            if (!root.foldered) { root.hovered(i, cell.absolute-position.x + 20px, cell.absolute-position.y); }
-                        } else if (root.selected == i) {
-                            root.selected = -1;
-                            root.hovered(-1, 0px, 0px);
-                        }
+        body := Flickable {
+            y: root.top;
+            height: parent.height - self.y;
+            interactive: false;
+            content-width: self.width;
+            content-height: max(self.height, root.natural - root.top + 12px);
+            if root.columns > 0: Rectangle {
+                for row[i] in root.rows: cell := Rectangle {
+                    accessible-role: button;
+                    accessible-label: row.text;
+                    accessible-action-default => { root.chosen(i); }
+                    x: 6px + mod(i, root.columns) * root.cell-width;
+                    y: 6px + floor(i / root.columns) * root.cell-height;
+                    width: root.cell-width;
+                    height: root.cell-height;
+                    Rectangle {
+                        width: parent.width - 4px;
+                        height: parent.height - 4px;
+                        border-radius: root.foldered ? 14px : 9px;
+                        background: spot.pressed ? Theme.pill : i == root.selected ? Theme.hover : transparent;
                     }
-                    clicked => { root.chosen(i); }
-                    pointer-event(event) => {
-                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.alternate(i); }
+                    if !root.foldered && row.icon.width > 0: Image { width: 16px; height: 16px; source: row.icon; image-rendering: smooth; }
+                    if !root.foldered && row.icon.width == 0: Icon { text: "\u{E737}"; font-size: 16px; color: Theme.muted; }
+                    if root.foldered: Rectangle {
+                        y: i == root.selected && !spot.pressed ? 7px : 11px;
+                        animate y { duration: 220ms; easing: Motion.bounce; }
+                        width: 34px;
+                        height: 34px;
+                        border-radius: 11px;
+                        background: row.icon.width > 0 ? transparent : Theme.pill;
+                        if row.icon.width > 0: Image { width: 22px; height: 22px; source: row.icon; image-rendering: smooth; }
+                        if row.icon.width == 0: Mark { glyph: row.glyph; size: 16px; tint: Theme.accent; }
+                        if row.mark != "": Rectangle { y: 33px; width: 4px; height: 4px; border-radius: 2px; background: Theme.accent; }
+                    }
+                    if root.foldered: Text {
+                        y: 50px;
+                        width: parent.width - 10px;
+                        text: row.text;
+                        color: Theme.text;
+                        font-size: 11px;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                    spot := TouchArea {
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                root.selected = i;
+                                if (!root.foldered) { root.hovered(i, cell.absolute-position.x + 20px, cell.absolute-position.y); }
+                            } else if (root.selected == i) {
+                                root.selected = -1;
+                                root.hovered(-1, 0px, 0px);
+                            }
+                        }
+                        clicked => { root.chosen(i); }
+                        pointer-event(event) => {
+                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.alternate(i); }
+                        }
                     }
                 }
             }
-        }
 
-        content := VerticalLayout {
-            visible: root.columns == 0;
-            y: 6px;
-            height: self.preferred-height;
-            padding-left: 6px;
-            padding-right: 6px;
-            for row[i] in root.columns > 0 ? [] : root.rows: Rectangle {
-                height: row.separator ? 9px : row.header ? 38px : 34px;
-                if row.separator: Rectangle { height: 1px; width: parent.width - 16px; background: Theme.line; }
-                if !row.separator: Rectangle {
-                    accessible-role: button;
-                    accessible-label: row.text;
-                    accessible-enabled: !row.header && !row.disabled;
-                    accessible-action-default => { if (!row.header && !row.disabled) { root.chosen(i); } }
-                    border-radius: 11px;
-                    background: i == root.selected && !row.header && !row.disabled
-                        ? (row.danger ? Theme.warning.with-alpha(20%) : Theme.accent.with-alpha(18%)) : transparent;
-                    HorizontalLayout {
-                        padding-left: 11px;
-                        padding-right: 11px;
-                        spacing: 11px;
-                        if row.icon.width > 0: VerticalLayout {
-                            alignment: center;
-                            Image { width: 22px; height: 22px; source: row.icon; image-rendering: smooth; }
+            content := VerticalLayout {
+                visible: root.columns == 0;
+                y: 6px;
+                height: self.preferred-height;
+                padding-left: 6px;
+                padding-right: 6px;
+                for row[i] in root.columns > 0 ? [] : root.rows: Rectangle {
+                    height: row.separator ? 9px : row.header ? 38px : 34px;
+                    if row.separator: Rectangle { height: 1px; width: parent.width - 16px; background: Theme.line; }
+                    if !row.separator: Rectangle {
+                        accessible-role: button;
+                        accessible-label: row.text;
+                        accessible-enabled: !row.header && !row.disabled;
+                        accessible-action-default => { if (!row.header && !row.disabled) { root.chosen(i); } }
+                        border-radius: 11px;
+                        background: i == root.selected && !row.header && !row.disabled
+                            ? (row.danger ? Theme.warning.with-alpha(20%) : Theme.accent.with-alpha(18%)) : transparent;
+                        HorizontalLayout {
+                            padding-left: 11px;
+                            padding-right: 11px;
+                            spacing: 11px;
+                            if row.icon.width > 0: VerticalLayout {
+                                alignment: center;
+                                Image { width: 22px; height: 22px; source: row.icon; image-rendering: smooth; }
+                            }
+                            if row.icon.width == 0: Rectangle {
+                                width: 22px;
+                                Mark { glyph: row.glyph; size: 16px; tint: row.danger ? Theme.warning : row.header ? Theme.accent : Theme.muted; }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: row.text;
+                                color: row.danger ? Theme.warning : row.disabled ? Theme.muted : Theme.text;
+                                font-size: 12.5px;
+                                font-weight: row.header ? 700 : 400;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if row.mark != "": Icon { text: row.mark; font-size: 12px; color: Theme.accent; }
                         }
-                        if row.icon.width == 0: Rectangle {
-                            width: 22px;
-                            Mark { glyph: row.glyph; size: 16px; tint: row.danger ? Theme.warning : row.header ? Theme.accent : Theme.muted; }
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: row.text;
-                            color: row.danger ? Theme.warning : row.disabled ? Theme.muted : Theme.text;
-                            font-size: 12.5px;
-                            font-weight: row.header ? 700 : 400;
-                            vertical-alignment: center;
-                            overflow: elide;
-                        }
-                        if row.mark != "": Icon { text: row.mark; font-size: 12px; color: Theme.accent; }
                     }
-                }
-                TouchArea {
-                    enabled: !row.separator && !row.header && !row.disabled;
-                    changed has-hover => {
-                        if (self.has-hover) { root.selected = i; } else if (root.selected == i) { root.selected = -1; }
-                    }
-                    clicked => { root.chosen(i); }
-                    pointer-event(event) => {
-                        if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.alternate(i); }
+                    TouchArea {
+                        enabled: !row.separator && !row.header && !row.disabled;
+                        changed has-hover => {
+                            if (self.has-hover) { root.selected = i; } else if (root.selected == i) { root.selected = -1; }
+                        }
+                        clicked => { root.chosen(i); }
+                        pointer-event(event) => {
+                            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.up) { root.alternate(i); }
+                        }
                     }
                 }
             }

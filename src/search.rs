@@ -354,7 +354,7 @@ impl SearchBox {
         self.hide_timer.stop();
         app.close_popups();
         let center = if app.here().config().edge.is_upright() { app.board.center_of(Kind::Start).or_else(|| app.board.center_of(Kind::SearchBox)).unwrap_or(0.0) } else { app.bar_length() / 2.0 };
-        let spot = app.beside(center, (WIDTH, HEIGHT), GAP);
+        let spot = app.beside(center, fit!(app, self.ui, (WIDTH, HEIGHT), GAP), GAP);
         self.ui.set_at_top(spot.from_top);
         self.folder.take();
         self.ui.set_picking("".into());

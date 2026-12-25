@@ -69,6 +69,15 @@ fn shoot(name: &str, width: u32, height: u32, show: impl Fn()) {
     std::fs::write(folder.join(format!("{name}.ppm")), out).unwrap();
 }
 
+/// Küçük ekranda kalan yere sığmış hali.
+macro_rules! small {
+    ($ui:expr, $name:expr, $width:expr, $height:expr) => {{
+        $ui.set_space_width($width as f32);
+        $ui.set_space_height($height as f32);
+        shoot($name, $width, $height, || $ui.show().unwrap());
+    }};
+}
+
 fn line(glyph: &str, title: &str, detail: &str, value: &str, share: f32) -> Line {
     Line { glyph: glyph.into(), title: title.into(), detail: detail.into(), value: value.into(), share, ..Default::default() }
 }
@@ -511,6 +520,10 @@ fn gallery() {
         }
         panel.set_editing(page == 6);
         shoot(&format!("panel{page}"), 976, 1100, || panel.show().unwrap());
+        if page == 0 {
+            panel.set_wide(840.0);
+            shoot("kucuk-panel", 840, 1100, || panel.show().unwrap());
+        }
     }
 
     for mode in 0..3 {
@@ -567,6 +580,9 @@ fn gallery() {
     quick.set_microphone(0.9);
     quick.set_open(true);
     shoot("quick", 364, 620, || quick.show().unwrap());
+    small!(quick, "kucuk-hizli", 364, 300);
+    quick.set_brightness_present(true);
+    small!(quick, "mini-hizli", 364, 243);
 
     let quick = Quick::new().unwrap();
         tint(Theme::get(&quick));
@@ -595,6 +611,7 @@ fn gallery() {
         MixerRow { icon: Image::default(), ..voice("Sistem sesleri", 0.3, false, 3) },
     ]));
     shoot("mixer", 364, 620, || quick.show().unwrap());
+    small!(quick, "kucuk-ses", 364, 300);
 
     for grid in [true, false] {
         let search = Search::new().unwrap();
@@ -620,6 +637,8 @@ fn gallery() {
         }
         search.set_open(true);
         shoot(if grid { "search" } else { "search2" }, 860, 600, || search.show().unwrap());
+        small!(search, if grid { "kucuk-arama" } else { "kucuk-arama2" }, 760, 440);
+        small!(search, if grid { "mini-arama" } else { "mini-arama2" }, 545, 300);
     }
 
     let menu = Menu::new().unwrap();
@@ -637,6 +656,9 @@ fn gallery() {
     menu.set_open(true);
     menu.set_selected(1);
     shoot("menu", 268, 300, || menu.show().unwrap());
+    menu.set_rows(list((0..20).map(|i| row("\u{E710}", &format!("Satır {i}"))).collect()));
+    menu.set_upward(true);
+    small!(menu, "kucuk-menu", 268, 400);
 
     let tray = Menu::new().unwrap();
         tint(Theme::get(&tray));
@@ -675,6 +697,8 @@ fn gallery() {
         crate::studio::show(&studio, &crate::config::Config { height: 44, solid: 80, ..Default::default() }, Default::default(), false);
         studio.set_page(page);
         shoot(&format!("studio{page}"), 960, 452, || studio.show().unwrap());
+        small!(studio, &format!("kucuk-studio{page}"), 832, 440);
+        small!(studio, &format!("mini-studio{page}"), 744, 364);
     }
 
     let folder = Menu::new().unwrap();
@@ -749,6 +773,15 @@ fn gallery() {
     clips.set_selected(1);
     clips.set_open(true);
     shoot("kopya", 420, 580, || clips.show().unwrap());
+    clips.set_full(900.0);
+    small!(clips, "kucuk-kopya", 420, 440);
+
+    let welcome = Welcome::new().unwrap();
+    tint(Theme::get(&welcome));
+    let config = crate::config::Config::default();
+    welcome.set_switches(list([0, 2, 3, 10, 8].map(|at| crate::studio::switch_card(&crate::studio::SWITCHES[at], &config)).to_vec()));
+    shoot("karsilama", 460, 444, || welcome.show().unwrap());
+    small!(welcome, "mini-karsilama", 460, 287);
 
     let capture = Capture::new().unwrap();
     tint(Theme::get(&capture));

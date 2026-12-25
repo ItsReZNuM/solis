@@ -59,12 +59,20 @@ component Label inherits Text {
 
 // Barın yanında açılan düzenleme ekranı.
 export component Studio inherits Window {
+    // Pencerenin boyu; küçük ekranda daha azı verilir.
+    in property <length> space-width: 960px;
+    in property <length> space-height: 452px;
     in-out property <int> page;
     in property <[PaletteItem]> items;
     in property <int> found;
     in property <[Bead]> groups;
     in-out property <int> group: 0;
     property <string> hint;
+    property <length> theme-step: min(150px, (root.width - 300px) / 4);
+    // Dar pencerede boncuklar arama alanına binmesin.
+    property <length> bead-width: clamp((find.x - 178px) / max(1, root.groups.length - 1) - 4px, 24px, 40px);
+    // Rafta yan yana duran widget sayısı.
+    property <int> across: max(1, floor((root.width - 32px) / 231px));
 
     in property <[ThemeCard]> themes;
     in property <int> theme;
@@ -127,8 +135,8 @@ export component Studio inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    width: 960px;
-    height: 452px;
+    width: root.space-width;
+    height: root.space-height;
 
     Rectangle {
         border-radius: 28px;
@@ -174,12 +182,12 @@ export component Studio inherits Window {
                     accessible-label: bead.name;
                     accessible-action-default => { bead-touch.clicked(); }
                     property <bool> chosen: i == root.group && root.search-text == "";
-                    width: self.chosen ? face.preferred-width : 40px;
+                    width: self.chosen ? face.preferred-width : root.bead-width;
                     height: 38px;
                     border-radius: 19px;
                     background: self.chosen ? Theme.tint(bead.hue) : bead-touch.has-hover ? Theme.tint(bead.hue).with-alpha(24%) : Theme.pill;
                     face := HorizontalLayout {
-                        padding-left: 12px;
+                        padding-left: parent.chosen ? 12px : (root.bead-width - 16px) / 2;
                         padding-right: 16px;
                         spacing: 8px;
                         VerticalLayout {
@@ -199,7 +207,7 @@ export component Studio inherits Window {
             visible: root.page == 0;
             x: parent.width - self.width - 20px;
             y: 66px;
-            width: 210px;
+            width: root.width < 900px ? 150px : 210px;
             placeholder: @tr("Widget ara");
             wants-keyboard => { root.wants-keyboard(); }
             edited(text) => { shelf.content-y = 0px; root.filtered(root.group, text); }
@@ -211,18 +219,18 @@ export component Studio inherits Window {
             x: 20px;
             y: 114px;
             width: parent.width - 40px;
-            height: 296px;
+            height: root.height - 156px;
             interactive: false;
             content-width: self.width;
-            content-height: max(self.height, ceil(root.found / 4) * 76px - 8px);
+            content-height: max(self.height, ceil(root.found / root.across) * 76px - 8px);
             if root.found == 0: Text { text: @tr("Bu adda bir widget yok"); color: Theme.muted; font-size: 13px; height: shelf.height; width: 100%; horizontal-alignment: center; }
             for item[i] in root.items: Rectangle {
                 accessible-role: button;
                 accessible-label: item.name;
                 accessible-description: item.hint;
                 visible: item.place >= 0;
-                x: mod(max(item.place, 0), 4) * 231px;
-                y: floor(max(item.place, 0) / 4) * 76px;
+                x: mod(max(item.place, 0), root.across) * 231px;
+                y: floor(max(item.place, 0) / root.across) * 76px;
                 width: 223px;
                 height: 68px;
                 border-radius: 18px;
@@ -276,20 +284,23 @@ export component Studio inherits Window {
         if root.page == 0: Trail { x: parent.width - 13px; top: shelf.y; view: shelf.height; full: shelf.content-height; at: shelf.content-y; }
 
         // Görünüm: solda küçük birer bar olarak temalar, sağda ince ayar.
-        if root.page == 1: Rectangle {
+        if root.page == 1: Flickable {
             x: 20px;
             y: 66px;
-            width: parent.width - 40px;
-            height: 344px;
+            width: root.width - 40px;
+            height: root.height - 108px;
+            interactive: false;
+            content-width: self.width;
+            content-height: max(self.height, 344px);
             for theme[i] in root.themes: Rectangle {
                 accessible-role: button;
                 accessible-label: theme.name;
                 accessible-checkable: true;
                 accessible-checked: i == root.theme;
                 accessible-action-default => { root.pick-theme(i); }
-                x: mod(i, 4) * 150px;
+                x: mod(i, 4) * root.theme-step;
                 y: floor(i / 4) * 69px;
-                width: 142px;
+                width: root.theme-step - 8px;
                 height: 62px;
                 border-radius: 16px;
                 background: theme.glass ? @linear-gradient(120deg, theme.accent.mix(theme.board, 70%) 0%, theme.board 55%, theme.accent.mix(theme.board, 45%) 100%) : theme.board;
@@ -317,16 +328,16 @@ export component Studio inherits Window {
                     border-width: 1px;
                     border-color: theme.light ? #0b0d1418 : #ffffff1c;
                     Rectangle { x: 7px; width: 26px; height: 10px; border-radius: 5px; background: theme.accent; }
-                    for dot in 3: Rectangle { x: 48px + dot * 14px; width: 9px; height: 9px; border-radius: 3px; background: theme.light ? #1a1b2059 : #ffffff59; }
+                    for dot in parent.width >= 114px ? 3 : 0: Rectangle { x: 48px + dot * 14px; width: 9px; height: 9px; border-radius: 3px; background: theme.light ? #1a1b2059 : #ffffff59; }
                     Rectangle { x: parent.width - 29px; width: 22px; height: 6px; border-radius: 3px; background: theme.light ? #1a1b20a6 : #ffffffa6; }
                 }
                 theme-touch := TouchArea { clicked => { root.pick-theme(i); } }
             }
             // Temaların son sırasında boş kalan iki yer.
             VerticalLayout {
-                x: 300px;
+                x: 2 * root.theme-step;
                 y: 4 * 69px;
-                width: 292px;
+                width: 2 * root.theme-step - 8px;
                 height: 62px;
                 alignment: center;
                 spacing: 7px;
@@ -335,8 +346,9 @@ export component Studio inherits Window {
             }
 
             VerticalLayout {
-                x: 618px;
-                width: parent.width - 618px;
+                x: 4 * root.theme-step + 18px;
+                width: parent.width - self.x;
+                height: 344px;
                 alignment: space-between;
                 VerticalLayout {
                     spacing: 7px;
@@ -352,7 +364,7 @@ export component Studio inherits Window {
                             accessible-checkable: true;
                             accessible-checked: i == root.accent;
                             accessible-action-default => { root.pick-accent(i); }
-                            x: i * 30.6px;
+                            x: i * min(30.6px, (parent.width - 26px) / max(1, root.accents.length - 1));
                             width: 26px;
                             height: 26px;
                             border-radius: 13px;
@@ -398,11 +410,14 @@ export component Studio inherits Window {
         }
 
         // Davranış.
-        if root.page == 2: Rectangle {
+        if root.page == 2: Flickable {
             x: 20px;
             y: 66px;
-            width: parent.width - 40px;
-            height: 344px;
+            width: root.width - 40px;
+            height: root.height - 108px;
+            interactive: false;
+            content-width: self.width;
+            content-height: max(self.height, 344px);
             for card[i] in root.switches: Rectangle {
                 accessible-role: switch;
                 accessible-label: card.name;
@@ -410,9 +425,9 @@ export component Studio inherits Window {
                 accessible-checkable: true;
                 accessible-checked: card.on;
                 accessible-action-default => { root.flip(i); }
-                x: mod(i + 1, 2) * 464px;
+                x: mod(i + 1, 2) * (parent.width + 8px) / 2;
                 y: floor((i + 1) / 2) * 43px;
-                width: 456px;
+                width: (parent.width - 8px) / 2;
                 height: 39px;
                 border-radius: 13px;
                 background: switch-touch.has-hover ? Theme.hover : Theme.pill;
@@ -431,15 +446,15 @@ export component Studio inherits Window {
             Rectangle {
                 x: 0;
                 y: 0;
-                width: 456px;
+                width: (parent.width - 8px) / 2;
                 height: 39px;
                 border-radius: 13px;
                 background: Theme.pill;
                 Badge { x: 8px; size: 26px; glyph: "\u{E7C2}"; }
-                Text { x: 44px; text: @tr("Barın yeri"); color: Theme.text; font-size: 12px; font-weight: 600; }
+                Text { x: 44px; width: 82px; horizontal-alignment: left; overflow: elide; text: @tr("Barın yeri"); color: Theme.text; font-size: 12px; font-weight: 600; }
                 Segments {
                     x: parent.width - self.width - 4px;
-                    width: 270px;
+                    width: min(270px, parent.width - 130px);
                     names: root.edges;
                     selected: root.edge;
                     picked(i) => { root.pick-edge(i); }
@@ -447,17 +462,17 @@ export component Studio inherits Window {
             }
             // Dil, düğmelerin son sırasındaki boş yerde.
             Rectangle {
-                x: 464px;
+                x: (parent.width + 8px) / 2;
                 y: 6 * 43px;
-                width: 456px;
+                width: (parent.width - 8px) / 2;
                 height: 39px;
                 border-radius: 13px;
                 background: Theme.pill;
                 Badge { x: 8px; size: 26px; glyph: "\u{E774}"; }
-                Text { x: 44px; text: @tr("Dil"); color: Theme.text; font-size: 12px; font-weight: 600; }
+                Text { x: 44px; width: 82px; horizontal-alignment: left; overflow: elide; text: @tr("Dil"); color: Theme.text; font-size: 12px; font-weight: 600; }
                 Segments {
                     x: parent.width - self.width - 4px;
-                    width: 270px;
+                    width: min(270px, parent.width - 130px);
                     names: root.languages;
                     selected: root.language;
                     picked(i) => { root.pick-language(i); }
@@ -465,7 +480,7 @@ export component Studio inherits Window {
             }
             Rectangle {
                 y: 7 * 43px;
-                width: 920px;
+                width: parent.width;
                 height: 43px;
                 border-radius: 13px;
                 background: Theme.pill;

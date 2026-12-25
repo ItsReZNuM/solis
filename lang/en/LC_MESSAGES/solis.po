@@ -3145,3 +3145,15 @@ msgstr "DeepSeek has no limit that fills up, so your remaining API balance is sh
 
 msgid "Açılamadı"
 msgstr "Could not open"
+
+msgid "Solis'e hoş geldin"
+msgstr "Welcome to Solis"
+
+msgid "Windows'un hangi işlerini Solis yapsın?"
+msgstr "What should Solis take over from Windows?"
+
+msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "You can change all of this later in Edit > Behavior."
+
+msgid "Başla"
+msgstr "Start"

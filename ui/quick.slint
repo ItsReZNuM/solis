@@ -164,6 +164,9 @@ component Voice inherits Rectangle {
 
 // Hızlı ayarlar. Her kutu yerinde çalışır; Windows ayarı sağ tıkta.
 export component Quick inherits Window {
+    // Pencerenin boyu; küçük ekranda daha azı verilir.
+    in property <length> space-width: 364px;
+    in property <length> space-height: 620px;
     in property <bool> open;
     in property <bool> at-top;
     // Düzenlerken bütün kutular, yoksa seçili olanlar.
@@ -217,14 +220,16 @@ export component Quick inherits Window {
     callback shaped(length, length);
 
     property <int> levels: (root.volume-present ? 1 : 0) + (root.microphone-present ? 1 : 0) + (root.brightness-present ? 1 : 0);
-    property <int> lines: min(root.editing ? 8 : 5, ceil(root.tiles.length / 2));
+    property <length> levels-height: root.levels > 0 && !root.editing ? 8px + root.levels * 40px : 0px;
+    // Sığmayan sıralar kaydırılır.
+    property <int> lines: max(1, min(min(root.editing ? 8 : 5, ceil(root.tiles.length / 2)), floor((root.space-height - 76px - root.levels-height) / 64px)));
     property <length> tiles-height: root.lines * 64px - 8px;
     // Sayfa içeriği kadar uzar; parola istenirken en uzun haline gelir.
     property <length> page-height: root.asking ? 440px
         : 74px + (root.page-status != "" ? 42px : 0px) + root.rows.length * 50px + (root.page-action != "" ? 42px : 0px)
             + (root.page-mixes ? 42px + max(34px, root.mixer.length * 60px) : 0px);
-    property <length> full-height: root.page != "" ? clamp(root.page-height, 176px, 464px)
-        : 32px + root.tiles-height + (root.levels > 0 && !root.editing ? 14px + root.levels * 40px - 6px : 0px) + 52px;
+    property <length> natural: root.page != "" ? clamp(root.page-height, 176px, 464px) : 32px + root.tiles-height + root.levels-height + 52px;
+    property <length> full-height: min(root.natural, root.space-height);
     public function report-shape() {
         root.shaped(root.at-top ? 0px : root.height - root.full-height, root.full-height);
     }
@@ -235,8 +240,8 @@ export component Quick inherits Window {
     no-frame: true;
     background: transparent;
     default-font-family: Theme.font;
-    width: 364px;
-    height: 620px;
+    width: root.space-width;
+    height: root.space-height;
 
     keys := FocusScope {
         key-pressed(event) => {
@@ -262,74 +267,80 @@ export component Quick inherits Window {
         animate y { duration: root.open ? 340ms : 200ms; easing: Motion.soft; }
         animate opacity { duration: 120ms; }
 
-        if root.page == "": VerticalLayout {
-            padding: 16px;
-            padding-bottom: 10px;
-            spacing: 14px;
-            alignment: start;
+        if root.page == "": Flickable {
+            interactive: false;
+            content-width: self.width;
+            content-height: root.natural;
+            VerticalLayout {
+                height: root.natural;
+                padding: 16px;
+                padding-bottom: 10px;
+                spacing: 14px;
+                alignment: start;
 
-            Flickable {
-                height: root.tiles-height;
-                interactive: false;
-                content-height: max(self.height, ceil(root.tiles.length / 2) * 64px - 8px);
-                for tile[i] in root.tiles: Switch {
-                    x: mod(i, 2) * 170px;
-                    y: floor(i / 2) * 64px;
-                    width: 162px;
-                    tile: tile;
-                    editing: root.editing;
-                    clicked => { root.tile-clicked(i); }
-                    expanded => { root.tile-expanded(i); }
-                    menu => { root.tile-menu(i); }
+                Flickable {
+                    height: root.tiles-height;
+                    interactive: false;
+                    content-height: max(self.height, ceil(root.tiles.length / 2) * 64px - 8px);
+                    for tile[i] in root.tiles: Switch {
+                        x: mod(i, 2) * 170px;
+                        y: floor(i / 2) * 64px;
+                        width: 162px;
+                        tile: tile;
+                        editing: root.editing;
+                        clicked => { root.tile-clicked(i); }
+                        expanded => { root.tile-expanded(i); }
+                        menu => { root.tile-menu(i); }
+                    }
                 }
-            }
 
-            if root.levels > 0 && !root.editing: VerticalLayout {
-                spacing: 6px;
-                if root.volume-present: Level {
-                    glyph: Data.volume-glyph;
-                    label: @tr("Ses");
-                    value: root.volume;
-                    muted: root.volume-muted;
-                    mute => { root.mute-volume(); }
-                    moved(to) => { root.set-volume(to); }
+                if root.levels > 0 && !root.editing: VerticalLayout {
+                    spacing: 6px;
+                    if root.volume-present: Level {
+                        glyph: Data.volume-glyph;
+                        label: @tr("Ses");
+                        value: root.volume;
+                        muted: root.volume-muted;
+                        mute => { root.mute-volume(); }
+                        moved(to) => { root.set-volume(to); }
+                    }
+                    if root.microphone-present: Level {
+                        glyph: root.microphone-muted ? "\u{F781}" : "\u{E720}";
+                        value: root.microphone;
+                        label: @tr("Mikrofon");
+                        muted: root.microphone-muted;
+                        mute => { root.mute-microphone(); }
+                        moved(to) => { root.set-microphone(to); }
+                    }
+                    if root.brightness-present: Level {
+                        glyph: "\u{E706}";
+                        can-mute: false;
+                        value: root.brightness;
+                        label: @tr("Parlaklık");
+                        moved(to) => { root.set-brightness(to); }
+                    }
                 }
-                if root.microphone-present: Level {
-                    glyph: root.microphone-muted ? "\u{F781}" : "\u{E720}";
-                    value: root.microphone;
-                    label: @tr("Mikrofon");
-                    muted: root.microphone-muted;
-                    mute => { root.mute-microphone(); }
-                    moved(to) => { root.set-microphone(to); }
-                }
-                if root.brightness-present: Level {
-                    glyph: "\u{E706}";
-                    can-mute: false;
-                    value: root.brightness;
-                    label: @tr("Parlaklık");
-                    moved(to) => { root.set-brightness(to); }
-                }
-            }
 
-            HorizontalLayout {
-                height: 34px;
-                spacing: 4px;
-                Text {
-                    horizontal-stretch: 1;
-                    text: root.editing ? @tr("Göstermek istediklerini seç")
-                        : Data.battery-present ? (Data.battery-charging ? @tr("Pil %{}, şarj oluyor", Data.battery-percent) : @tr("Pil %{}", Data.battery-percent)) : Data.long-date;
-                    color: Theme.muted;
-                    font-size: 12px;
-                    vertical-alignment: center;
-                    overflow: elide;
+                HorizontalLayout {
+                    height: 34px;
+                    spacing: 4px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.editing ? @tr("Göstermek istediklerini seç")
+                            : Data.battery-present ? (Data.battery-charging ? @tr("Pil %{}, şarj oluyor", Data.battery-percent) : @tr("Pil %{}", Data.battery-percent)) : Data.long-date;
+                        color: Theme.muted;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    if root.editing: VerticalLayout {
+                        alignment: center;
+                        Chip { text: @tr("Bitti"); filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.edit-toggled(); } }
+                    }
+                    if !root.editing: IconButton { size: 34px; glyph: "\u{E72E}"; clicked => { root.lock(); } }
+                    if !root.editing: IconButton { size: 34px; glyph: "\u{E70F}"; clicked => { root.edit-toggled(); } }
+                    if !root.editing: IconButton { size: 34px; glyph: "\u{E713}"; clicked => { root.open-settings(); } }
                 }
-                if root.editing: VerticalLayout {
-                    alignment: center;
-                    Chip { text: @tr("Bitti"); filled: true; accent: Theme.accent; on-accent: Theme.on-accent; clicked => { root.edit-toggled(); } }
-                }
-                if !root.editing: IconButton { size: 34px; glyph: "\u{E72E}"; clicked => { root.lock(); } }
-                if !root.editing: IconButton { size: 34px; glyph: "\u{E70F}"; clicked => { root.edit-toggled(); } }
-                if !root.editing: IconButton { size: 34px; glyph: "\u{E713}"; clicked => { root.open-settings(); } }
             }
         }
 

@@ -1,0 +1,84 @@
+import { Theme, Glass, WinLogo, Badge, Toggle, Chip } from "theme.slint";
+import { SwitchCard } from "studio.slint";
+
+// İlk açılışta bir kez sorulur: Windows'un hangi işleri Solis'e geçsin?
+export component Welcome inherits Window {
+    // Pencerenin boyu; küçük ekranda daha azı verilir.
+    in property <length> space-width: 460px;
+    in property <length> space-height: 444px;
+    in property <[SwitchCard]> switches;
+    callback flip(int);
+    callback done();
+
+    title: "Solis'e hoş geldin";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: root.space-width;
+    height: root.space-height;
+
+    Rectangle {
+        border-radius: 28px;
+        background: Theme.ground;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        Glass { }
+        WinLogo { x: 24px; y: 24px; size: 44px; shown: true; }
+        Text { x: 82px; y: 24px; text: @tr("Solis'e hoş geldin"); color: Theme.text; font-size: 20px; font-weight: 700; }
+        Text { x: 82px; y: 51px; text: @tr("Windows'un hangi işlerini Solis yapsın?"); color: Theme.muted; font-size: 13px; }
+
+        Flickable {
+            x: 20px;
+            y: 90px;
+            width: parent.width - 40px;
+            height: parent.height - 160px;
+            interactive: false;
+            content-width: self.width;
+            content-height: max(self.height, root.switches.length * 56px - 6px);
+            for card[i] in root.switches: Rectangle {
+                accessible-role: switch;
+                accessible-label: card.name;
+                accessible-description: card.detail;
+                accessible-checkable: true;
+                accessible-checked: card.on;
+                accessible-action-default => { root.flip(i); }
+                y: i * 56px;
+                height: 50px;
+                border-radius: 16px;
+                background: touch.has-hover ? Theme.hover : Theme.pill;
+                Badge { x: 9px; size: 32px; glyph: card.glyph; tint: card.on ? Theme.accent : Theme.muted; }
+                VerticalLayout {
+                    x: 52px;
+                    width: parent.width - 112px;
+                    alignment: center;
+                    spacing: 1px;
+                    Text { text: card.name; color: Theme.text; font-size: 13px; font-weight: 600; overflow: elide; }
+                    Text { text: card.detail; color: Theme.muted; font-size: 11px; overflow: elide; }
+                }
+                Toggle { x: parent.width - 52px; on: card.on; }
+                touch := TouchArea { clicked => { root.flip(i); } }
+            }
+        }
+
+        Text {
+            x: 24px;
+            y: parent.height - 58px;
+            width: parent.width - 150px;
+            height: 38px;
+            text: @tr("Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin.");
+            color: Theme.muted;
+            font-size: 12px;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-alignment: left;
+        }
+        Rectangle {
+            x: parent.width - 114px;
+            y: parent.height - 58px;
+            width: 94px;
+            height: 38px;
+            VerticalLayout { alignment: center; Chip { text: @tr("Başla"); filled: true; clicked => { root.done(); } } }
+        }
+    }
+}

@@ -203,7 +203,7 @@ impl MenuBox {
         app.close_popups();
         self.ui.set_folder_name(name.into());
         self.ui.set_foldered(true);
-        self.open_at(items, columns, app.beside(center, (width, HEIGHT), GAP));
+        self.open_at(items, columns, app.beside(center, (width, self.height(app)), GAP));
         self.folder.replace(Some(folder.to_owned()));
     }
 
@@ -246,7 +246,7 @@ impl MenuBox {
         let columns = columns(items.len());
         let width = columns as f32 * CELL + FRAME;
         self.ui.set_foldered(false);
-        self.open_at(items, columns, app.beside(center, (width, HEIGHT), GAP));
+        self.open_at(items, columns, app.beside(center, (width, self.height(app)), GAP));
     }
 
     /// Izgara açıkken simgeler değişti. Sayısı aynıysa seçim yerinde kalır.
@@ -270,14 +270,14 @@ impl MenuBox {
         // Yatay barda menünün sol kenarı farenin biraz solundan başlar.
         let center = if app.here().config().edge.is_upright() { at } else { at - POINTER + WIDTH / 2.0 };
         self.ui.set_foldered(false);
-        self.open_at(items, 0, app.beside(center, (WIDTH, HEIGHT), GAP));
+        self.open_at(items, 0, app.beside(center, (WIDTH, self.height(app)), GAP));
     }
 
     /// Bir panelin içinden, farenin tam yanında açılır.
     pub fn open_here(&self, app: &App, items: Vec<Item>) {
         let (bar, scale) = (app.here().rect(), app.scale());
         let screen = app.here().monitor().map_or(bar, |m| m.area);
-        let [width, height, gap] = [WIDTH, HEIGHT, GAP].map(|v| (v * scale) as i32);
+        let [width, height, gap] = [WIDTH, self.height(app), GAP].map(|v| (v * scale) as i32);
         let (x, y) = app.here().cursor().map_or((bar.left, bar.top), |(x, y)| (bar.left + x, bar.top + y));
         let from_top = match app.here().config().edge {
             Edge::Top => true,
@@ -289,6 +289,11 @@ impl MenuBox {
         // Boş yer içeriğin öbür ucundadır; pencere yine de ekranda kalsın.
         let y = if from_top { y.min(screen.bottom - height) } else { (y - height).max(screen.top) };
         self.open_at(items, 0, Spot { x, y, from_top });
+    }
+
+    /// Pencerenin boyu; küçük ekranda menü kısalır, içi kayar.
+    fn height(&self, app: &App) -> f32 {
+        fit!(app, self.ui, (WIDTH, HEIGHT), GAP).1
     }
 
     /// `columns` sıfırsa alt alta satırlar, değilse simge ızgarası.

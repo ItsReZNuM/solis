@@ -20,9 +20,9 @@ const SIZE: (f32, f32) = (960.0, 452.0);
 const STEPS: usize = 60;
 
 /// Aç kapa ayarları: simge, ad, açıklama, şimdiki hali, değiştiren.
-type Switch = (&'static str, &'static str, &'static str, fn(&Config) -> bool, fn(&mut Config));
+pub type Switch = (&'static str, &'static str, &'static str, fn(&Config) -> bool, fn(&mut Config));
 
-const SWITCHES: [Switch; 12] = [
+pub const SWITCHES: [Switch; 12] = [
     ("\u{E90E}", "Windows görev çubuğunu gizle", "Solis kapanınca kendiliğinden geri gelir", |c| c.hide_windows_taskbar, |c| {
         c.hide_windows_taskbar = !c.hide_windows_taskbar
     }),
@@ -101,6 +101,10 @@ pub fn beads() -> Vec<Bead> {
     GROUPS.iter().enumerate().map(|(i, name)| Bead { name: tr(name).into(), glyph: first(i).map_or("", |f| f.glyph).into(), hue: first(i).map_or(0.0, |f| f.hue) }).collect()
 }
 
+pub fn switch_card((glyph, name, detail, on, _): &Switch, config: &Config) -> SwitchCard {
+    SwitchCard { glyph: (*glyph).into(), name: tr(name).into(), detail: tr(detail).into(), on: on(config) }
+}
+
 /// Ayarların ekrandaki karşılığı.
 pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: bool) {
     let cards = Theme::ALL.iter().map(|theme| {
@@ -130,7 +134,7 @@ pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: boo
     ui.set_language(place(Language::ALL, config.language));
     ui.set_version(crate::update::VERSION.into());
     ui.set_switches(list(
-        SWITCHES.iter().map(|(glyph, name, detail, on, _)| SwitchCard { glyph: (*glyph).into(), name: tr(name).into(), detail: tr(detail).into(), on: on(config) }).collect(),
+        SWITCHES.iter().map(|switch| switch_card(switch, config)).collect(),
     ));
 }
 
@@ -204,7 +208,7 @@ impl StudioBox {
     }
 
     pub fn place(&self, app: &App) {
-        let spot = app.beside_middle(app.bar_length() / 2.0, SIZE, 12.0);
+        let spot = app.beside_middle(app.bar_length() / 2.0, fit!(app, self.ui, SIZE, 12.0), 12.0);
         popup::place(self.hwnd, spot.x, spot.y);
     }
 

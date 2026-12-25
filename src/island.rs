@@ -67,6 +67,8 @@ pub struct Island {
     forecast: RefCell<Option<Forecast>>,
     /// Panel penceresinin yüksekliği: barın üstünde kalan yer.
     room: Cell<f32>,
+    /// Pencerenin eni; dar ekranda kartlar daralır.
+    wide: Cell<f32>,
     ringing: Cell<bool>,
 
     /// Adanın ortası, bara göre mantıksal piksel, ve genişliği.
@@ -162,6 +164,7 @@ impl Island {
             unreachable: Cell::default(),
             forecast: RefCell::default(),
             room: Cell::new(700.0),
+            wide: Cell::new(WIDTH),
             ringing: Cell::default(),
             anchor: Cell::default(),
             over_island: Cell::default(),
@@ -347,9 +350,11 @@ impl Island {
                 }
             };
             let room = (free - EDGE).clamp(300.0, 1000.0);
-            if self.room.replace(room) != room {
+            let wide = app.fit((WIDTH, room), EDGE).0;
+            if self.room.replace(room) != room || self.wide.replace(wide) != wide {
                 self.panel.set_room(room);
-                self.panel.window().set_size(slint::LogicalSize::new(WIDTH, room));
+                self.panel.set_wide(wide);
+                self.panel.window().set_size(slint::LogicalSize::new(wide, room));
             }
         }
         let spot = self.spot(app);
@@ -360,7 +365,7 @@ impl Island {
         // Dik barda panel bara bitişik kenarından büyür.
         self.panel.set_anchor(match app.here().config().edge {
             Edge::Left => 0.0,
-            Edge::Right => WIDTH,
+            Edge::Right => self.wide.get(),
             _ => self.anchor.get().0 - (spot.x - rect.left) as f32 / scale,
         });
         popup::place(self.hwnd, spot.x, spot.y);
@@ -393,7 +398,7 @@ impl Island {
     }
 
     fn spot(&self, app: &App) -> Spot {
-        app.place_beside(self.anchor.get().0, (WIDTH, self.room.get()), GAP, EDGE, Some(crate::REACH))
+        app.place_beside(self.anchor.get().0, (self.wide.get(), self.room.get()), GAP, EDGE, Some(crate::REACH))
     }
 
     /// Tıklanan widget'ın kartını üstünde açar, zaten açıksa kapatır.
