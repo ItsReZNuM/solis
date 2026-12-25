@@ -99,12 +99,12 @@ pub fn process_path(pid: u32) -> Option<String> {
     }
 }
 
-fn header(size: i32) -> BITMAPINFO {
+pub fn header(width: i32, height: i32) -> BITMAPINFO {
     BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
             biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: size,
-            biHeight: -size, // Satırlar yukarıdan aşağı.
+            biWidth: width,
+            biHeight: -height, // Satırlar yukarıdan aşağı.
             biPlanes: 1,
             biBitCount: 32,
             ..Default::default()
@@ -136,7 +136,7 @@ fn square(name: &str, size: i32, flags: SIIGBF) -> Option<Pixels> {
         let bitmap = factory.GetImage(SIZE { cx: size, cy: size }, flags).ok()?;
         let dc = CreateCompatibleDC(None);
         let mut pixels = vec![0u8; (size * size * 4) as usize];
-        let mut info = header(size);
+        let mut info = header(size, size);
         let rows = GetDIBits(dc, bitmap, 0, size as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
         let _ = DeleteDC(dc);
         let _ = DeleteObject(bitmap.into());
@@ -166,7 +166,7 @@ unsafe fn draw_on(icon: HICON, background: u8) -> Option<Vec<u8>> {
     unsafe {
         let dc = CreateCompatibleDC(None);
         let mut bits: *mut c_void = std::ptr::null_mut();
-        let pixels = CreateDIBSection(Some(dc), &header(SIZE_PX), DIB_RGB_COLORS, &mut bits, None, 0).ok().and_then(|bitmap| {
+        let pixels = CreateDIBSection(Some(dc), &header(SIZE_PX, SIZE_PX), DIB_RGB_COLORS, &mut bits, None, 0).ok().and_then(|bitmap| {
             let old = SelectObject(dc, bitmap.into());
             std::ptr::write_bytes(bits.cast::<u8>(), background, BYTES);
             let drawn = DrawIconEx(dc, 0, 0, icon, SIZE_PX, SIZE_PX, 0, None, DI_NORMAL);

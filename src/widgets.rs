@@ -227,6 +227,13 @@ kinds! {
     Coin Tile 9 80 () "\u{E8C7}" "Yazı tura" "Tıklayınca para atar.";
     Decide Tile 9 320 () "\u{E897}" "Karar ver" "Kararsızsan tıkla: evet mi, hayır mı?";
 
+    Profiles Tile 9 285 (Profiles) "\u{E748}" "Profiller" "İş, oyun, okul: her birine ayrı bar. Tekerlekle geç, tıkla listeyi aç.";
+    Scenes Button 9 205 (Scenes) "\u{E90D}" "Pencere düzenleri" "Pencerelerin yerini sakla, tek tıkla geri getir.";
+    Shelf Tile 9 35 (Shelf) "\u{E7B8}" "Dosya rafı" "Dosyaları bara bırak, burada beklesinler. Sonra istediğin yere sürükle.";
+    Snippets Button 9 135 (Snippets) "\u{E7BC}" "Hazır metinler" "Sık yazdığın metinler. Tıklayınca yazdığın yere yapışır.";
+    Picker Tile 9 340 () "\u{EF3C}" "Renk seçici" "Ekrandaki bir rengin kodunu kopyalar.";
+    ReadText Button 9 170 () "\u{E8D2}" "Ekrandan yazı kopyala" "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz.";
+
     Claude Tile 10 40 (Chat) CLAUDE "Claude'a sor" "Claude'a hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
     ChatGpt Tile 10 165 (Chat) OPENAI "ChatGPT'ye sor" "ChatGPT'ye hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
     Gemini Tile 10 265 (Chat) GEMINI "Gemini'ye sor" "Gemini'ye hızlı soru. Kopyaladığın yazıyı da kullanabilir.";
@@ -297,6 +304,10 @@ cards! {
     Whatsapp WHATSAPP 150 1 "WhatsApp";
     X X 230 1 "X";
     Google GOOGLE 260 1 "Google";
+    Profiles "\u{E748}" 285 1 "Profiller";
+    Scenes "\u{E90D}" 205 1 "Pencere düzenleri";
+    Shelf "\u{E7B8}" 35 1 "Dosya rafı";
+    Snippets "\u{E7BC}" 135 1 "Hazır metinler";
 }
 
 #[cfg(test)]

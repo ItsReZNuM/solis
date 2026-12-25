@@ -11,7 +11,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::config::Edge;
-use crate::widgets::Kind;
+use crate::widgets::{Card, Kind};
 use crate::{App, Menu, MenuRow, apps, launch, popup, search, with_app};
 
 const WIDTH: f32 = 268.0;
@@ -438,6 +438,30 @@ fn settings_of(kind: Kind) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// Ad yazmak için kart açılır.
+fn add_item(text: &str, card: Card) -> Item {
+    item("\u{E710}", text, move |app| {
+        let center = app.bar_width() / 2.0;
+        app.island.toggle_card(app, card, center);
+    })
+}
+
+fn profile_items(app: &App) -> Vec<Item> {
+    let names = app.profiles.names().into_iter().enumerate();
+    let mut items = vec![header(Image::default(), "\u{E748}", "Profiller")];
+    items.extend(names.map(|(row, (name, on))| item("\u{E748}", name, move |app| app.profiles.switch(app, row)).check(on)));
+    items.push(add_item("Profil ekle veya sil", Card::Profiles));
+    items
+}
+
+fn scene_items(app: &App) -> Vec<Item> {
+    let names = app.scenes.names().into_iter().enumerate();
+    let mut items = vec![header(Image::default(), "\u{E90D}", "Pencere düzenleri")];
+    items.extend(names.map(|(row, (name, _))| item("\u{E90D}", name, move |app| app.scenes.apply(app, row))));
+    items.push(add_item("Düzen kaydet veya sil", Card::Scenes));
+    items
+}
+
 /// Barın kendi menüsü.
 fn general_items(app: &App) -> Vec<Item> {
     vec![
@@ -450,6 +474,8 @@ fn general_items(app: &App) -> Vec<Item> {
             app.set_editing(true);
         }),
         item("\u{E8B7}", "Yeni klasör", crate::folders::create),
+        item("\u{E748}", "Profiller", |app| app.menu.show_page(Some(general_items), profile_items(app))).page(),
+        item("\u{E90D}", "Pencere düzenleri", |app| app.menu.show_page(Some(general_items), scene_items(app))).page(),
         item("\u{E9D9}", "Görev Yöneticisi", |_| launch("taskmgr.exe")),
         separator(),
         item("\u{E7E8}", "Solis'i kapat", |_| {

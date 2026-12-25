@@ -37,6 +37,7 @@ mod icon;
 mod island;
 mod keys;
 mod layout;
+mod lens;
 mod limits;
 mod marks;
 mod matching;
@@ -50,14 +51,20 @@ mod news;
 mod notice;
 mod palette;
 mod popup;
+mod preview;
 mod privilege;
+mod profiles;
 mod quick;
 mod recent;
 mod registry;
+mod scenes;
 mod screen;
 mod search;
 mod services;
+mod shelf;
 mod shortcuts;
+mod snippets;
+mod store;
 mod studio;
 mod switcher;
 mod system;
@@ -96,12 +103,18 @@ use facts::Facts;
 use feeds::Feeds;
 use island::Island;
 use layout::Kind;
+use lens::LensBox;
 use menu::MenuBox;
 use mixer::Mixer;
 use notice::{News, NoticeBox};
 use palette::Tone;
+use preview::PreviewBox;
+use profiles::Profiles;
 use quick::QuickBox;
+use scenes::Scenes;
 use search::SearchBox;
+use shelf::Shelf;
+use snippets::Snippets;
 use studio::StudioBox;
 use switcher::WindowSwitcher;
 use tiles::Tiles;
@@ -142,6 +155,12 @@ struct App {
     tone: Cell<Tone>,
     tooltip: Tooltip,
     tooltip_hwnd: HWND,
+    preview: PreviewBox,
+    lens: LensBox,
+    profiles: Profiles,
+    scenes: Scenes,
+    shelf: Shelf,
+    snippets: Snippets,
     studio: StudioBox,
     clock_timer: Timer,
     appearance_timer: Timer,
@@ -268,11 +287,14 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let hwnd = popup::hwnd(ui.window()).await?;
     let bar = AppBar::attach(hwnd, config, Box::new(on_event));
 
+    shelf::accept(hwnd);
     keys::stop_raw_input();
 
     let tooltip = Tooltip::new()?;
     let tooltip_hwnd = popup::hwnd(tooltip.window()).await?;
     popup::prepare(tooltip_hwnd, true);
+    let preview = PreviewBox::new().await?;
+    let lens = LensBox::new().await?;
     let studio = StudioBox::new().await?;
 
     let apps = Apps::start(&dir);
@@ -361,6 +383,12 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
         tone: Cell::default(),
         tooltip,
         tooltip_hwnd,
+        preview,
+        lens,
+        profiles: Profiles::new(&dir),
+        scenes: Scenes::new(&dir),
+        shelf: Shelf::new(&dir),
+        snippets: Snippets::new(&dir),
         studio,
         clock_timer: Timer::default(),
         appearance_timer: Timer::default(),
@@ -428,6 +456,11 @@ impl App {
         self.tiles.reload(self);
         self.tiles.update_note();
         self.island.reload_todos();
+        if self.profiles.reload() | self.scenes.reload() | self.shelf.reload() | self.snippets.reload() {
+            self.tiles.show_profile(self);
+            self.tiles.show_shelf(self);
+            self.cards.refresh(self);
+        }
     }
 
     /// Windows görev çubuğunu ayara ve bekçinin durumuna uydurur.
@@ -487,6 +520,7 @@ impl App {
 
     fn close_boxes(&self, give_back: bool) {
         self.armed.set(false);
+        self.lens.close(give_back);
         self.switcher.dismiss(give_back);
         // Menü hızlı ayarların içinden de açılır, önce o kapanmalı.
         self.menu.close(give_back);
@@ -572,6 +606,8 @@ impl App {
         for theme in [
             Theme::get(&self.ui),
             Theme::get(&self.tooltip),
+            Theme::get(&self.preview.ui),
+            Theme::get(&self.lens.ui),
             Theme::get(&self.studio.ui),
             Theme::get(self.island.panel()),
             Theme::get(self.search.ui()),
@@ -631,14 +667,23 @@ impl App {
             self.bar.hover_center.set(center);
             self.bar.hover_row.set(row.unwrap_or_default());
         }
-        self.hide_tooltip();
-        let Some(row) = row else { return };
+        self.tooltip_timer.stop();
+        let _ = self.tooltip.hide();
+        let Some(row) = row else { return self.preview.leave() };
+        // Bir önizleme açıkken yandaki simgeninki beklemeden gelir.
+        if self.preview.is_open() {
+            return self.show_tooltip(row, center);
+        }
         self.tooltip_timer.start(TimerMode::SingleShot, TOOLTIP_DELAY, move || {
             with_app(|app| app.show_tooltip(row, center));
         });
     }
 
     fn show_tooltip(&self, row: usize, center: f32) {
+        if self.apps.hwnd(row).is_some_and(|hwnd| self.preview.show(self, hwnd, center)) {
+            return;
+        }
+        self.preview.close();
         if let Some(title) = self.apps.title(row) {
             self.show_label(title, center);
         }
@@ -663,6 +708,7 @@ impl App {
     fn hide_tooltip(&self) {
         self.tooltip_timer.stop();
         let _ = self.tooltip.hide();
+        self.preview.close();
     }
 
     fn scale(&self) -> f32 {

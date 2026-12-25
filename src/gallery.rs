@@ -279,6 +279,26 @@ fn state(card: Card) -> CardState {
                 line("", "Fatura", "Muhasebe", "", -1.0),
             ]);
         }
+        Card::Profiles => {
+            state = CardState { value: -1.0, ask: "Barı yeni adla kaydet, Enter".into(), ..Default::default() };
+            state.lines = rows(vec![Line { on: true, ..line("\u{E748}", "İş", "Açık", "", -1.0) }, line("\u{E748}", "Oyun", "", "", -1.0), line("\u{E748}", "Okul", "", "", -1.0)]);
+        }
+        Card::Scenes => {
+            state = CardState { value: -1.0, ask: "Düzene ad ver, Enter'a bas".into(), ..Default::default() };
+            state.lines = rows(vec![line("\u{E90D}", "Ders çalışma", "3 pencere", "", -1.0), line("\u{E90D}", "Yayın", "5 pencere", "", -1.0)]);
+        }
+        Card::Shelf => {
+            state = CardState { value: -1.0, actions: words(&["Kopyala", "Boşalt"]), ..Default::default() };
+            state.lines = rows(vec![
+                Line { icon: icon(90, 160, 240), ..line("", "Sunum son hali.pptx", "Masaüstü", "", -1.0) },
+                Line { icon: icon(240, 170, 60), ..line("", "Çok uzun adı olan bir fotoğraf dosyası.png", "İndirilenler", "", -1.0) },
+                line("\u{E8A5}", "notlar.txt", "Belgeler", "", -1.0),
+            ]);
+        }
+        Card::Snippets => {
+            state = CardState { value: -1.0, ask: "Yeni metin, Enter'a bas".into(), actions: words(&["Panodakini ekle"]), ..Default::default() };
+            state.lines = rows(vec![line("\u{E8C8}", "Merhaba, ilginiz için teşekkürler.", "4 satır", "", -1.0), line("\u{E8C8}", "ornek@ornek.com", "", "", -1.0)]);
+        }
         Card::Notes => state.note = "Proje notları\n- tasarımı bitir\n- ölçümü yaz".into(),
         Card::Sun => {
             state.big = "9 sa 12 dk".into();
@@ -612,4 +632,28 @@ fn gallery() {
             .collect(),
     ));
     shoot("switcher", 700, 230, || switcher.show().unwrap());
+
+    let preview = Preview::new().unwrap();
+    tint(Theme::get(&preview));
+    preview.set_board_width(260.0);
+    preview.set_board_height(198.0);
+    preview.set_picture(icon(90, 160, 240));
+    preview.set_name("Uzunca bir pencere başlığı burada".into());
+    shoot("preview", 260, 198, || preview.show().unwrap());
+
+    let lens = Lens::new().unwrap();
+    tint(Theme::get(&lens));
+    lens.set_board_width(900.0);
+    lens.set_board_height(420.0);
+    lens.set_shot(icon(90, 160, 240));
+    lens.set_zoom(icon(240, 90, 60));
+    lens.set_code("#F05A3C".into());
+    lens.set_shade(slint::Color::from_rgb_u8(240, 90, 60));
+    for (name, picking) in [("renk", true), ("yazi", false)] {
+        lens.set_picking(picking);
+        shoot(name, 900, 420, || {
+            lens.show().unwrap();
+            lens.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(300.0, 200.0) });
+        });
+    }
 }

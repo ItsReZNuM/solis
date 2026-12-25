@@ -69,6 +69,8 @@ pub struct Island {
     surface: Cell<Rect>,
     /// Klavye paneldeyse, ondan önce kimde olduğu.
     keyboard_from: Cell<Option<HWND>>,
+    /// Karttan dosya sürükleniyor; fare uzaklaşsa da panel kapanmasın.
+    held: Cell<bool>,
     hover_timer: Timer,
     hide_timer: Timer,
     countdown_timer: Timer,
@@ -81,6 +83,7 @@ impl Island {
         let panel = Panel::new()?;
         let hwnd = popup::hwnd(panel.window()).await?;
         popup::prepare(hwnd, false);
+        crate::shelf::accept(hwnd);
         popup::on_leave(hwnd, || {
             with_app(|app| app.island.keyboard_left());
         });
@@ -117,6 +120,7 @@ impl Island {
             over_island: Cell::default(),
             surface: Cell::default(),
             keyboard_from: Cell::default(),
+            held: Cell::default(),
             hover_timer: Timer::default(),
             hide_timer: Timer::default(),
             countdown_timer: Timer::default(),
@@ -125,6 +129,10 @@ impl Island {
         };
         island.connect(bar);
         Ok(island)
+    }
+
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
     }
 
     pub fn panel(&self) -> &Panel {
@@ -279,7 +287,7 @@ impl Island {
     }
 
     fn close_if_left(&self) {
-        if !self.over_island.get() && !self.cursor_inside() && self.keyboard_from.get().is_none() && !self.panel.get_editing() {
+        if !self.held.get() && !self.over_island.get() && !self.cursor_inside() && self.keyboard_from.get().is_none() && !self.panel.get_editing() {
             self.close();
         }
     }
@@ -415,6 +423,21 @@ impl Island {
     /// açık paneli kapatmamalı.
     pub fn holds_keyboard(&self) -> bool {
         self.keyboard_from.get().is_some() && !self.over_island.get()
+    }
+
+    /// Bırakınca panel, fare dışarıdaysa birazdan kapanır.
+    pub fn hold_open(&self, on: bool) {
+        self.held.set(on);
+        if !on {
+            self.hover_timer.start(TimerMode::SingleShot, CLOSE_DELAY, || {
+                with_app(|app| app.island.close_if_left());
+            });
+        }
+    }
+
+    /// Kullanıcının yazdığı pencere; panel klavyeyi aldıysa ondan önceki.
+    pub fn typing_into(&self) -> HWND {
+        self.keyboard_from.get().unwrap_or_else(crate::apps::foreground)
     }
 
     /// Klavye artık yeni açılan pencerenin.

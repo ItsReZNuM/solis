@@ -1,7 +1,7 @@
 //! Hazır temalar, vurgu renkleri ve barın biçimi. Kullanıcı bunları düzenleme
 //! ekranından ya da `config.toml` içinden seçer.
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::palette::{Colors, Tone};
 
@@ -9,7 +9,7 @@ use crate::palette::{Colors, Tone};
 macro_rules! choices {
     ($(#[$doc:meta])* $name:ident { $($kind:ident $id:literal $title:literal;)* }) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
         #[serde(rename_all = "kebab-case")]
         pub enum $name { $($kind),* }
 

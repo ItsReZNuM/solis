@@ -1,0 +1,67 @@
+import { Theme, Icon } from "theme.slint";
+
+// Bardaki simgenin üstünde duran kart. Ortasındaki boşluğa pencerenin canlı
+// görüntüsünü Windows çizer.
+export component Preview inherits Window {
+    in property <length> board-width: 260px;
+    in property <length> board-height: 200px;
+    in property <image> picture;
+    in property <string> name;
+    out property <bool> has-hover: area.has-hover || close.has-hover;
+    callback hovered(bool);
+    callback chosen();
+    callback closed();
+
+    title: "Solis önizlemesi";
+    no-frame: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: root.board-width;
+    height: root.board-height;
+
+    changed has-hover => { root.hovered(root.has-hover); }
+
+    Rectangle {
+        border-radius: 14px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: root.has-hover ? Theme.accent : Theme.line;
+
+        area := TouchArea {
+            clicked => { root.chosen(); }
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.middle && event.kind == PointerEventKind.up) { root.closed(); }
+            }
+        }
+        if root.picture.width > 0: Image {
+            x: 11px;
+            y: 9px;
+            width: 22px;
+            height: 22px;
+            source: root.picture;
+            image-rendering: smooth;
+        }
+        Text {
+            x: root.picture.width > 0 ? 41px : 12px;
+            y: 10px;
+            width: parent.width - self.x - 40px;
+            height: 20px;
+            vertical-alignment: center;
+            text: root.name;
+            color: Theme.text;
+            font-size: 12px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        Rectangle {
+            x: parent.width - 34px;
+            y: 6px;
+            width: 28px;
+            height: 28px;
+            border-radius: 9px;
+            background: close.has-hover ? Theme.warning : transparent;
+            Icon { text: "\u{E8BB}"; font-size: 10px; color: close.has-hover ? Theme.panel : Theme.muted; }
+            close := TouchArea { clicked => { root.closed(); } }
+        }
+    }
+}

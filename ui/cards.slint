@@ -3,7 +3,7 @@ import { SkyIcon } from "sky.slint";
 import { Data, TodoItem, DayCell, ForecastDay, PlaceItem, CardState, Line, Setting } from "data.slint";
 
 export enum CardKind { clock, world, calendar, sun, moon, year, hourly, weather, air, todos, timer, pomodoro, habits, notes, water, system, processes, disks, network, devices, markets, asset, convert, news, favorites, recent, music, alarm, workend, break, counter, stopwatch, agenda,
-    chat, limits, cursor, gmail, events, github, linear, stripe, shopify, youtube, instagram, tiktok, whatsapp, x, google }
+    chat, limits, cursor, gmail, events, github, linear, stripe, shopify, youtube, instagram, tiktok, whatsapp, x, google, profiles, scenes, shelf, snippets }
 
 export global PanelData {
     in property <string> weather-city;
@@ -40,6 +40,8 @@ export global PanelData {
     callback card-action(int, int);
     callback card-text(int, string);
     callback card-scrolled(int, int);
+    // Satır tutulup sürüklenmeye başladı.
+    callback card-dragged(int, int);
     // Kart, ayar sırası, artı veya eksi bir.
     callback setting-changed(int, int, int);
 
@@ -1056,11 +1058,16 @@ component DialCard inherits StateCard {
     }
 }
 
-component HabitsCard inherits StateCard {
-    Header { title: root.name; sub: root.state.sub; tint: root.tint; }
-    entry := Field {
+// Kullanıcının biriktirdiği bir liste: ekle, tıkla, üstüne gelince sil.
+component KeepCard inherits StateCard {
+    // Satırlar tutulup başka pencereye sürüklenebilir.
+    in property <bool> drags;
+    // Her satırda işaret kutusu durur.
+    in property <bool> boxes;
+    Header { title: root.name; sub: root.state.sub != "" ? root.state.sub : root.state.lines.length > 0 ? root.state.lines.length : ""; tint: root.tint; }
+    if root.state.ask != "": entry := Field {
         accent: root.tint;
-        placeholder: "Yeni alışkanlık, Enter'a bas";
+        placeholder: root.state.ask;
         wants-keyboard => { PanelData.wants-keyboard(); }
         escaped => { PanelData.escaped(); }
         accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
@@ -1068,38 +1075,58 @@ component HabitsCard inherits StateCard {
     Rectangle {
         vertical-stretch: 1;
         clip: true;
-        if root.state.lines.length == 0: Soft { width: 100%; text: "Kitap oku, spor yap… Her gün işaretle, seri uzasın."; wrap: word-wrap; horizontal-alignment: center; }
-        Flickable {
+        if root.state.lines.length == 0: Soft { width: 100%; text: root.state.note; wrap: word-wrap; horizontal-alignment: center; }
+        Trail { x: parent.width - 3px; view: flick.height; full: flick.content-height; at: flick.content-y; }
+        flick := Flickable {
             interactive: false;
             content-height: max(self.height, list.preferred-height);
             list := VerticalLayout {
                 alignment: start;
                 spacing: 4px;
                 for line[i] in root.state.lines: Rectangle {
-                    height: 42px;
+                    height: line.detail != "" ? 42px : 34px;
                     border-radius: 10px;
-                    background: line.on ? root.tint.with-alpha(20%) : line-hover.has-hover ? Theme.hover : Theme.pill;
+                    background: line.on ? root.tint.with-alpha(20%) : touch.has-hover ? Theme.hover : Theme.pill;
                     animate background { duration: 140ms; }
-                    line-hover := TouchArea { clicked => { PanelData.line-clicked(root.index, i); } }
+                    touch := TouchArea {
+                        property <bool> away;
+                        mouse-cursor: root.drags ? MouseCursor.grab : MouseCursor.default;
+                        moved => {
+                            if (root.drags && !self.away && (abs(self.mouse-x - self.pressed-x) > 6px || abs(self.mouse-y - self.pressed-y) > 6px)) {
+                                self.away = true;
+                                PanelData.card-dragged(root.index, i);
+                            }
+                        }
+                        pointer-event(event) => { if (event.kind == PointerEventKind.down) { self.away = false; } }
+                        clicked => { if (!self.away) { PanelData.line-clicked(root.index, i); } }
+                    }
                     HorizontalLayout {
                         padding-left: 10px;
-                        padding-right: 8px;
+                        padding-right: 6px;
                         spacing: 9px;
-                        Icon { text: line.on ? "\u{E73D}" : "\u{E739}"; font-size: 16px; color: line.on ? root.tint : Theme.muted; }
+                        if line.icon.width > 0: VerticalLayout {
+                            alignment: center;
+                            Image { width: 20px; height: 20px; source: line.icon; }
+                        }
+                        if line.icon.width == 0: Icon { width: 16px; text: root.boxes ? (line.on ? "\u{E73D}" : "\u{E739}") : line.on ? "\u{E73E}" : line.glyph; font-size: root.boxes ? 16px : 14px; color: line.on ? root.tint : Theme.muted; }
                         VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
                             Text { text: line.title; color: Theme.text; font-size: 12px; overflow: elide; }
-                            Soft { text: line.detail; font-size: 10px; }
+                            if line.detail != "": Soft { text: line.detail; font-size: 10px; }
                         }
                         VerticalLayout {
                             alignment: center;
-                            remove := IconButton { visible: line-hover.has-hover || self.has-hover; size: 22px; glyph-size: 10px; glyph: "\u{E711}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, i); } }
+                            remove := IconButton { visible: touch.has-hover || self.has-hover; size: 22px; glyph-size: 10px; glyph: "\u{E711}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, i); } }
                         }
                     }
                 }
             }
         }
+    }
+    if root.state.actions.length > 0: HorizontalLayout {
+        spacing: 6px;
+        for action[i] in root.state.actions: Chip { horizontal-stretch: 1; text: action; clicked => { PanelData.card-action(root.index, 1000 + i); } }
     }
 }
 
@@ -1360,7 +1387,7 @@ export component CardBody inherits Rectangle {
     if root.kind == CardKind.air: GaugeCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.pomodoro || root.kind == CardKind.timer || root.kind == CardKind.alarm || root.kind == CardKind.workend
         || root.kind == CardKind.break || root.kind == CardKind.counter || root.kind == CardKind.stopwatch: DialCard { index: root.index; hue: root.hue; name: root.name; }
-    if root.kind == CardKind.habits: HabitsCard { index: root.index; hue: root.hue; name: root.name; }
+    if root.kind == CardKind.habits || root.kind == CardKind.profiles || root.kind == CardKind.scenes || root.kind == CardKind.shelf || root.kind == CardKind.snippets: KeepCard { index: root.index; hue: root.hue; name: root.name; drags: root.kind == CardKind.shelf; boxes: root.kind == CardKind.habits; }
     if root.kind == CardKind.notes: NotesCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.water: WaterCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.system: SystemCard { index: root.index; hue: root.hue; name: root.name; }

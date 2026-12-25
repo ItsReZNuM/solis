@@ -6,11 +6,13 @@ import { Search, SearchRow, Letter } from "search.slint";
 import { Tooltip, Notice } from "popups.slint";
 import { Studio, PaletteItem, Bead, ThemeCard, SwitchCard } from "studio.slint";
 import { Switcher, SwitchItem } from "switcher.slint";
+import { Lens } from "lens.slint";
+import { Preview } from "preview.slint";
 import { Quick, QuickTile, QuickRow } from "quick.slint";
 import { Menu, MenuRow } from "menu.slint";
 
 export { Panel, PanelData, CardKind, CardItem, TodoItem, DayCell, ForecastDay, PlaceItem, Line, CardState, Setting, Hour }
-export { Search, SearchRow, Letter, Switcher, SwitchItem, Quick, QuickTile, QuickRow, Menu, MenuRow }
+export { Search, SearchRow, Letter, Switcher, SwitchItem, Preview, Lens, Quick, QuickTile, QuickRow, Menu, MenuRow }
 export { Theme, Data, Tile, WidgetItem, WidgetStyle, PillItem, AppItem, Tooltip, Notice, Studio, PaletteItem, Bead, ThemeCard, SwitchCard }
 
 // Tahta. Üstünde ne olacağını ve nerede duracağını kullanıcı belirler.
@@ -53,6 +55,18 @@ export component Bar inherits Window {
     if root.editing: Rectangle {
         background: Theme.board.with-alpha(75%);
         Rectangle { y: root.at-top ? parent.height - self.height : 0; height: 2px; background: Theme.accent; }
+    }
+
+    // Sürüklenen dosya barın üstünde: bırakılınca rafa gider.
+    if Data.files-over: Rectangle {
+        x: 6px;
+        width: parent.width - 12px;
+        y: 2px;
+        height: parent.height - 4px;
+        border-radius: Theme.corner;
+        background: Theme.accent.with-alpha(22%);
+        border-width: 1px;
+        border-color: Theme.accent;
     }
 
     if Theme.strip: Rectangle {

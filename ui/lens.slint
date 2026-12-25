@@ -1,0 +1,119 @@
+import { Theme, Icon } from "theme.slint";
+
+// Ekranın donmuş görüntüsü üstünde renk seçme ve yazı alanı seçme.
+export component Lens inherits Window {
+    in property <length> board-width: 800px;
+    in property <length> board-height: 500px;
+    in property <image> shot;
+    // Renk seçiliyor; değilse yazı alanı.
+    in property <bool> picking;
+    in property <image> zoom;
+    in property <string> code;
+    in property <color> shade;
+    // İpucu, farenin olduğu ekranda görünür.
+    in property <length> hint-x: root.board-width / 2;
+    in property <length> hint-y: 24px;
+    callback moved(length, length);
+    callback picked(length, length);
+    callback grabbed(length, length, length, length);
+    callback cancelled();
+    public function start() { keys.focus(); }
+
+    title: "Solis merceği";
+    no-frame: true;
+    background: black;
+    default-font-family: Theme.font;
+    width: root.board-width;
+    height: root.board-height;
+
+    property <length> left: min(area.pressed-x, area.mouse-x).max(0px);
+    property <length> top: min(area.pressed-y, area.mouse-y).max(0px);
+    property <length> right: max(area.pressed-x, area.mouse-x).min(root.width);
+    property <length> bottom: max(area.pressed-y, area.mouse-y).min(root.height);
+    property <bool> selecting: !root.picking && area.pressed;
+    property <color> dim: #00000066;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) { root.cancelled(); }
+            accept
+        }
+    }
+    Image { width: 100%; height: 100%; source: root.shot; }
+
+    if !root.picking && !root.selecting: Rectangle { background: root.dim; }
+    if root.selecting: Rectangle {
+        Rectangle { y: 0; height: root.top; background: root.dim; }
+        Rectangle { y: root.bottom; height: parent.height - root.bottom; background: root.dim; }
+        Rectangle { x: 0; y: root.top; width: root.left; height: root.bottom - root.top; background: root.dim; }
+        Rectangle { x: root.right; y: root.top; width: parent.width - root.right; height: root.bottom - root.top; background: root.dim; }
+        Rectangle {
+            x: root.left - 2px;
+            y: root.top - 2px;
+            width: root.right - root.left + 4px;
+            height: root.bottom - root.top + 4px;
+            border-width: 2px;
+            border-radius: 4px;
+            border-color: Theme.accent;
+        }
+    }
+
+    area := TouchArea {
+        mouse-cursor: MouseCursor.crosshair;
+        changed mouse-x => { root.moved(self.mouse-x, self.mouse-y); }
+        changed mouse-y => { root.moved(self.mouse-x, self.mouse-y); }
+        clicked => { if (root.picking) { root.picked(self.mouse-x, self.mouse-y); } }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) { root.cancelled(); }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up && !root.picking) {
+                root.grabbed(root.left, root.top, root.right - root.left, root.bottom - root.top);
+            }
+        }
+    }
+
+    // Fare yaklaşınca çekilir, altındaki de seçilebilsin.
+    if !root.selecting && !(area.has-hover && abs(area.mouse-x - root.hint-x) < 200px && abs(area.mouse-y - root.hint-y - 20px) < 50px): Rectangle {
+        x: root.hint-x - self.width / 2;
+        y: root.hint-y;
+        width: hint.preferred-width + 60px;
+        height: 40px;
+        border-radius: 20px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        Icon { x: 18px; width: 16px; text: root.picking ? "\u{EF3C}" : "\u{E8D2}"; font-size: 16px; color: Theme.accent; }
+        hint := Text {
+            x: 44px;
+            text: root.picking ? "Rengi kopyalamak için tıkla. Esc vazgeçer." : "Yazının üstünü sürükleyerek seç. Esc vazgeçer.";
+            color: Theme.text;
+            font-size: 13px;
+        }
+    }
+
+    // Büyüteç farenin yanında durur, kenarda öbür yana geçer.
+    if root.picking && area.has-hover: Rectangle {
+        x: area.mouse-x + 24px + self.width > root.width ? area.mouse-x - 24px - self.width : area.mouse-x + 24px;
+        y: area.mouse-y + 24px + self.height > root.height ? area.mouse-y - 24px - self.height : area.mouse-y + 24px;
+        width: 148px;
+        height: 186px;
+        border-radius: 18px;
+        background: Theme.panel;
+        border-width: 1px;
+        border-color: Theme.line;
+        Rectangle {
+            x: 8px;
+            y: 8px;
+            // Her piksel 12 birim.
+            width: 132px;
+            height: 132px;
+            border-radius: 11px;
+            clip: true;
+            Image { width: 100%; height: 100%; source: root.zoom; image-rendering: pixelated; }
+            // Tam ortadaki piksel.
+            Rectangle { width: 12px; height: 12px; border-width: 1px; border-color: black; }
+            Rectangle { width: 14px; height: 14px; border-width: 1px; border-color: white; }
+        }
+        Rectangle { x: 12px; y: 151px; width: 24px; height: 24px; border-radius: 8px; background: root.shade; border-width: 1px; border-color: Theme.line; }
+        Text { x: 46px; y: 151px; height: 24px; vertical-alignment: center; text: root.code; color: Theme.text; font-size: 14px; font-weight: 600; }
+    }
+}

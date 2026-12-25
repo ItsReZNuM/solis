@@ -4,6 +4,8 @@ Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun b
 
 - Açık pencereler, klasörler, sabitlenen uygulamalar ve 100'den fazla widget
 - Arama ve uygulama ekranı, hızlı ayarlar, pencere değiştirici, ada ve paneli
+- Kullanıma göre profiller, pencere düzenleri, simge üstünde canlı önizleme
+- Dosya rafı, hazır metinler, renk seçici ve ekrandan yazı kopyalama
 - Temalar, vurgu renkleri, köşe ve yüzey seçenekleri
 - Yapay zekâ sohbet kartları ve hesap kartları (Gmail, Google Takvim, GitHub, Linear, Stripe, Shopify, YouTube)
 - Uygulama kapanınca ya da çökünce Windows'un kendi görev çubuğu geri gelir

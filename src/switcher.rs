@@ -26,17 +26,17 @@ const PAD: f32 = 16.0;
 const MIN_WIDTH: f32 = 340.0;
 const GAP: f32 = 8.0;
 /// Kartın içinde görüntünün çevresi: yanlar ve alt 10, üstte başlık 38.
-const SIDE: f32 = 10.0;
-const HEADER: f32 = 38.0;
+pub const SIDE: f32 = 10.0;
+pub const HEADER: f32 = 38.0;
 /// Pencere sayısı arttıkça görüntüler küçülür.
 const HEIGHTS: [f32; 5] = [190.0, 150.0, 120.0, 95.0, 75.0];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Place {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
+pub struct Place {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 /// Seçilince öne gelecek pencere ya da açılacak uygulama.
@@ -47,10 +47,10 @@ enum Target {
 }
 
 /// Bir pencerenin canlı görüntüsü. Bırakılınca kaldırılır.
-struct Thumbnail {
+pub struct Thumbnail {
     id: isize,
-    width: f32,
-    height: f32,
+    pub width: f32,
+    pub height: f32,
 }
 
 impl Drop for Thumbnail {
@@ -392,7 +392,7 @@ impl WindowSwitcher {
 
 impl Thumbnail {
     /// Simge durumundaki pencerenin de son görüntüsü alınabilir.
-    fn of(board: HWND, source: HWND, scale: f32) -> Option<Self> {
+    pub fn of(board: HWND, source: HWND, scale: f32) -> Option<Self> {
         unsafe {
             let id = DwmRegisterThumbnail(board, source).ok()?;
             let mut preview = Self { id, width: 0.0, height: 0.0 };
@@ -403,7 +403,7 @@ impl Thumbnail {
     }
 
     /// Oranı bozmadan karta sığdırır ve ortalar.
-    fn draw(&self, place: Place, scale: f32) {
+    pub fn draw(&self, place: Place, scale: f32) {
         let (width, height) = (place.width - 2.0 * SIDE, place.height - HEADER - SIDE);
         let fit = (width / self.width).min(height / self.height);
         let (w, h) = (self.width * fit, self.height * fit);
@@ -446,7 +446,7 @@ fn ratio(hwnd: HWND) -> f32 {
 }
 
 /// Aşırı uzun ve geniş pencereler sınırlanır.
-fn limit(width: f32, height: f32) -> f32 {
+pub fn limit(width: f32, height: f32) -> f32 {
     (width / height).clamp(0.7, 2.2)
 }
 

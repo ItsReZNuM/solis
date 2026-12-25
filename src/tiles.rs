@@ -25,6 +25,7 @@ use crate::cards::{self, clock as hm};
 use crate::catalog;
 use crate::countdown::Countdown;
 use crate::finance::{self, Asset, Range};
+use crate::lens::Job;
 use crate::meters;
 use crate::services::Service;
 use crate::weather::Forecast;
@@ -321,6 +322,8 @@ impl Tiles {
             self.clipboard_changed(app);
             self.windows_changed(app);
             self.update_note();
+            self.show_profile(app);
+            self.show_shelf(app);
             app.island.show_weather(app);
             if tray_changed {
                 self.sync_tray(app);
@@ -1147,6 +1150,24 @@ impl Tiles {
         });
     }
 
+    /// İş bitti: simge kısa süre onay işaretine döner.
+    pub fn done(&self, kind: Kind, text: &str) {
+        self.flash(kind, Tile { on: true, ..tile("\u{E73E}", text) });
+    }
+
+    pub fn show_color(&self, code: &str) {
+        self.set(Kind::Picker, tile("\u{EF3C}", code));
+    }
+
+    pub fn show_profile(&self, app: &App) {
+        self.set(Kind::Profiles, tile("\u{E748}", app.profiles.active().unwrap_or_default()));
+    }
+
+    pub fn show_shelf(&self, app: &App) {
+        let count = app.shelf.count();
+        self.set(Kind::Shelf, tile("\u{E7B8}", if count == 0 { String::new() } else { count.to_string() }));
+    }
+
     fn clicked(&self, app: &App, kind: Kind) {
         app.hide_tooltip();
         match kind {
@@ -1193,8 +1214,10 @@ impl Tiles {
             Kind::Recycle => launch("shell:RecycleBinFolder"),
             Kind::Lock => crate::lock(),
             Kind::Snip => launch("ms-screenclip:"),
+            Kind::Picker => app.lens.start(app, Job::Color),
+            Kind::ReadText => app.lens.start(app, Job::Text),
             Kind::Password => match clipboard::set_secret(&password()) {
-                Ok(()) => self.flash(kind, Tile { on: true, ..tile("\u{E73E}", "Kopyalandı") }),
+                Ok(()) => self.done(kind, "Kopyalandı"),
                 Err(e) => crate::log(&format!("şifre kopyalanamadı: {e}")),
             },
             Kind::Dice => {
@@ -1255,6 +1278,7 @@ impl Tiles {
     fn scrolled(&self, app: &App, kind: Kind, by: i32) {
         match kind {
             Kind::Volume | Kind::Status | Kind::QuickPanel => app.quick.change_volume(Device::Speaker, by as f32 * 0.02),
+            Kind::Profiles => app.profiles.step(app, -by),
             Kind::Mic => app.quick.change_volume(Device::Microphone, by as f32 * 0.02),
             Kind::Brightness => {
                 if let Some(level) = app.quick.screen() {

@@ -252,7 +252,12 @@ impl Apps {
         if slot.hwnd.is_invalid() {
             return self.pins.borrow().iter().find(|p| p.program == slot.program).map(|p| p.name.as_str().into());
         }
-        self.windows.borrow().iter().find(|w| w.hwnd == slot.hwnd).map(|w| w.title.clone())
+        self.title_of(slot.hwnd)
+    }
+
+    /// Pencere listeden çıktıysa yoktur.
+    pub fn title_of(&self, hwnd: HWND) -> Option<SharedString> {
+        self.windows.borrow().iter().find(|w| w.hwnd == hwnd).map(|w| w.title.clone())
     }
 
     pub fn hwnd(&self, index: usize) -> Option<HWND> {
@@ -548,6 +553,7 @@ impl Apps {
                 Window { hwnd, title: title(hwnd), icon, icon_number, program: program_of(hwnd, &processes), menu_name }
             })
             .collect();
+        let fresh: Vec<HWND> = new.iter().map(|w| w.hwnd).collect();
         {
             let mut windows = self.windows.borrow_mut();
             windows.retain(|w| open.contains(&w.hwnd));
@@ -561,6 +567,8 @@ impl Apps {
         self.publish();
         crate::with_app(|app| {
             app.tiles.windows_changed(app);
+            app.preview.windows_changed(app);
+            app.scenes.opened(app, &fresh);
             crate::folders::refresh(app);
         });
     }
@@ -680,6 +688,7 @@ impl Apps {
             window.title = title(hwnd);
         }
         self.publish();
+        crate::with_app(|app| app.preview.windows_changed(app));
     }
 }
 
@@ -809,7 +818,7 @@ fn is_above(parent: &str, child: &str) -> bool {
 }
 
 /// Sürüm klasörü silinmişse aynı programın en yeni sürümü.
-fn newest(program: &str) -> String {
+pub fn newest(program: &str) -> String {
     let path = std::path::Path::new(program);
     let found = || {
         let (name, version) = (path.file_name()?, path.parent()?);

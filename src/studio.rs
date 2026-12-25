@@ -171,6 +171,16 @@ impl StudioBox {
         self.place(app);
     }
 
+    /// Buraya kadarki adımlar unutulur, şu anki hal ilk adım olur.
+    pub fn forget_steps(&self) {
+        {
+            let mut history = self.history.borrow_mut();
+            let last = history.states.get(history.at).cloned();
+            *history = History { states: last.into_iter().collect(), at: 0 };
+        }
+        self.show_steps();
+    }
+
     pub fn closed(&self) {
         self.leave_keyboard();
         self.history.take();

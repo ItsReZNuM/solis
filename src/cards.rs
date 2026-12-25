@@ -20,11 +20,13 @@ use crate::widgets::{Card, Kind};
 use crate::{App, CardState, Line, PanelData, Setting, apps, clipboard, launch, limits, moment, recent, shortcuts, with_app};
 
 /// Kartta yeri olmayan hatalar bildirim olarak görünür.
-fn tell(app: &App, name: &'static str, detail: String) {
+pub fn tell(app: &App, name: &'static str, detail: String) {
     crate::log(&format!("{name}: {detail}"));
     app.notice.show(app, crate::notice::News { glyph: "\u{E7BA}", name: name.into(), detail, ..Default::default() });
 }
 
+/// Satır silme düğmeleri 0'dan başlar, kartın altındaki düğmeler buradan.
+const BUTTONS: usize = 1000;
 /// Grafik kartının çizim alanı.
 const CHART: (f64, f64) = (434.0, 160.0);
 /// Çeviricinin para birimleri.
@@ -147,6 +149,12 @@ impl Cards {
         data.on_card_text(|card, text| {
             with_app(|app| app.cards.text(app, Card::ALL[card as usize], &text));
         });
+        // Sürükleme bırakılana kadar dönmez; kartın kendi olayının içinde beklemesin.
+        data.on_card_dragged(|card, row| {
+            if Card::ALL[card as usize] == Card::Shelf {
+                crate::on_app(move |app| app.shelf.drag(app, row as usize));
+            }
+        });
         data.on_card_scrolled(|card, by| {
             with_app(|app| app.cards.scrolled(app, Card::ALL[card as usize], by));
         });
@@ -219,7 +227,7 @@ impl Cards {
             crate::on_app(move |app| {
                 if let Some(pixels) = pixels {
                     app.cards.icons.borrow_mut().insert(name, crate::icon::fit(&Image::from_rgba8_premultiplied(pixels), 20.0));
-                    app.cards.refresh_only(app, &[Card::Favorites, Card::Recent, Card::Processes]);
+                    app.cards.refresh_only(app, &[Card::Favorites, Card::Recent, Card::Processes, Card::Shelf]);
                     app.mixer.show(app);
                 }
             });
@@ -429,7 +437,13 @@ impl Cards {
                     })
                     .collect();
                 let done = lines.iter().filter(|l| l.on).count();
-                (CardState { sub: if lines.is_empty() { String::new() } else { format!("{done}/{}", lines.len()) }.into(), ..none }, lines)
+                let state = CardState {
+                    sub: if lines.is_empty() { String::new() } else { format!("{done}/{}", lines.len()) }.into(),
+                    ask: "Yeni alışkanlık, Enter'a bas".into(),
+                    note: "Kitap oku, spor yap… Her gün işaretle, seri uzasın.".into(),
+                    ..none
+                };
+                (state, lines)
             }
             Card::Notes => (CardState { note: app.tiles.note().into(), ..none }, vec![]),
             Card::Water => {
@@ -613,6 +627,10 @@ impl Cards {
                 (CardState { title: title.into(), note: "Henüz dosya yok".into(), ..none }, lines)
             }
             Card::Chat => self.chat.state(app),
+            Card::Profiles => app.profiles.card(),
+            Card::Scenes => app.scenes.card(),
+            Card::Shelf => app.shelf.card(app),
+            Card::Snippets => app.snippets.card(),
             Card::Limits => self.limits(app),
             Card::Cursor => match app.feeds.projects() {
                 Some(Ok(projects)) => {
@@ -633,6 +651,10 @@ impl Cards {
     fn line_clicked(&self, app: &App, card: Card, row: usize) {
         match card {
             Card::World => app.tiles.change_saved(|s| s.city = row),
+            Card::Profiles => app.profiles.switch(app, row),
+            Card::Scenes => app.scenes.apply(app, row),
+            Card::Shelf => app.shelf.open(app, row),
+            Card::Snippets => app.snippets.paste(app, row),
             Card::Agenda => {
                 if let Some(index) = self.agenda_index(app, row) {
                     app.island.change_todos(|todos| todos.toggle(index));
@@ -766,6 +788,13 @@ impl Cards {
                 self.asset.replace(all[step(at, if which == 0 { -1 } else { 1 }, all.len())].clone());
             }
             Card::Chat => self.chat.action(app, which),
+            Card::Profiles => app.profiles.remove(app, which),
+            Card::Scenes => app.scenes.remove(app, which),
+            Card::Shelf if which == BUTTONS => app.shelf.copy_all(app),
+            Card::Shelf if which > BUTTONS => app.shelf.clear(app),
+            Card::Shelf => app.shelf.remove(app, which),
+            Card::Snippets if which >= BUTTONS => app.snippets.add_copied(app),
+            Card::Snippets => app.snippets.remove(which),
             Card::Cursor => self.leave_to(app, Some("https://cursor.com/".into())),
             Card::Limits if which == 0 => {
                 let linked = app.feeds.limits().and_then(|l| l.1);
@@ -798,6 +827,9 @@ impl Cards {
             Card::Notes => return app.tiles.save_note(text),
             Card::Convert => *self.amount.borrow_mut() = text.into(),
             Card::Chat => self.chat.text(app, text),
+            Card::Profiles => app.profiles.add(app, text),
+            Card::Scenes => app.scenes.save(app, text),
+            Card::Snippets => app.snippets.add(text),
             _ if let Some(service) = Service::of(card) => self.link(app, service, text),
             _ => self.leave_to(app, shortcuts::asked(card, text)),
         }
@@ -1080,6 +1112,9 @@ pub fn prepare(app: &App, kind: Kind) {
     }
     app.cards.downloads.set(kind == Kind::LatestDownload);
     app.cards.sure.set(None);
+    if kind == Kind::Shelf {
+        app.shelf.tidy();
+    }
     if let Some(ai) = chat::ai_of(kind) {
         app.cards.chat.opened(Some(ai));
     }

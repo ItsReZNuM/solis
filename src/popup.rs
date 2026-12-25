@@ -6,6 +6,7 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::WinitWindowAccessor;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::{CreateRectRgn, RDW_INTERNALPAINT, RedrawWindow, SetWindowRgn};
+use windows::Win32::System::Ole::RevokeDragDrop;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -28,6 +29,8 @@ pub fn prepare(hwnd: HWND, click_through: bool) {
         if !SetWindowSubclass(hwnd, Some(subclass), 2, style.0 as usize).as_bool() {
             crate::log("açılır pencere bağlanamadı");
         }
+        // winit her pencereye dosya bırakmayı açar; bırakılanı kullanmıyoruz.
+        let _ = RevokeDragDrop(hwnd);
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE));
     }
 }
