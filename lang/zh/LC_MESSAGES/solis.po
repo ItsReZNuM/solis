@@ -2585,6 +2585,9 @@ msgstr "{} 像素"
 msgid "Dil"
 msgstr "语言"
 
+msgid "Güncellemeler Microsoft Store'dan gelir."
+msgstr "更新来自 Microsoft Store。"
+
 msgid "Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez."
 msgstr "仅在你点击时检查新版本，不发送任何信息。"
 

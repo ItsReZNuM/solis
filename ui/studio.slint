@@ -99,6 +99,8 @@ export component Studio inherits Window {
     in property <int> language;
     in-out property <bool> choosing-language;
     in property <string> version;
+    // Programı Microsoft Store güncelliyor.
+    in property <bool> from-store;
     in property <string> update-note;
     in property <bool> update-busy;
     in property <bool> update-ready;
@@ -491,13 +493,13 @@ export component Studio inherits Window {
                     alignment: center;
                     Text { text: "Solis " + root.version; color: Theme.text; font-size: 12px; font-weight: 600; }
                     Text {
-                        text: root.update-note != "" ? root.update-note : @tr("Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez.");
+                        text: root.from-store ? @tr("Güncellemeler Microsoft Store'dan gelir.") : root.update-note != "" ? root.update-note : @tr("Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez.");
                         color: root.update-ready ? Theme.accent : Theme.muted;
                         font-size: 10px;
                         overflow: elide;
                     }
                 }
-                Chip {
+                if !root.from-store: Chip {
                     x: parent.width - self.width - 7px;
                     width: 128px;
                     filled: root.update-ready;

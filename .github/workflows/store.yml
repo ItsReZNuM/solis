@@ -1,0 +1,52 @@
+# Microsoft Store paketini yapar, geçici makinede kurup açar ve kaldırır.
+# Store'a yüklenecek paket elle çalıştırılınca, Partner Center'daki kimlikle çıkar.
+name: Store
+
+on:
+  push:
+    branches: [main]
+    paths: ["store/**", "src/packaged.rs", ".github/workflows/store.yml", ".github/actions/build/**"]
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Package/Identity/Name
+        required: true
+      publisher:
+        description: Package/Identity/Publisher (CN=...)
+        required: true
+      publisher_name:
+        description: PublisherDisplayName
+        required: true
+      title:
+        description: Store'da ayrılan ad
+        default: Solis
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build
+      - name: Deneme paketini yap
+        shell: bash
+        run: bash store/paketle.sh
+      - name: Kur, aç, kaldır
+        shell: pwsh
+        run: ./store/dene.ps1
+      - name: Store paketini yap
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          STORE_NAME: ${{ inputs.name }}
+          STORE_PUBLISHER: ${{ inputs.publisher }}
+          STORE_PUBLISHER_NAME: ${{ inputs.publisher_name }}
+          STORE_TITLE: ${{ inputs.title }}
+        run: bash store/paketle.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: solis-msix
+          path: target/store/solis.msix

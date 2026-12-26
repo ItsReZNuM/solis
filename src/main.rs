@@ -67,6 +67,7 @@ mod monitors;
 mod network;
 mod news;
 mod notice;
+mod packaged;
 mod palette;
 mod pins;
 mod popup;

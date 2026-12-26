@@ -152,6 +152,12 @@ fn stamp() -> String {
 }
 
 fn folder() -> PathBuf {
+    // Store paketinin geçici klasörünü öteki programlar göremez.
+    if crate::packaged::on()
+        && let Ok(dir) = crate::config::dir()
+    {
+        return dir.join("captures");
+    }
     std::env::temp_dir().join("Solis")
 }
 

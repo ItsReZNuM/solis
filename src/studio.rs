@@ -133,6 +133,7 @@ pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: boo
     ui.set_languages(names(Language::ALL, Language::title));
     ui.set_language(place(Language::ALL, config.language));
     ui.set_version(crate::update::VERSION.into());
+    ui.set_from_store(crate::packaged::on());
     ui.set_switches(list(
         SWITCHES.iter().map(|switch| switch_card(switch, config)).collect(),
     ));

@@ -2585,6 +2585,9 @@ msgstr "‏{} بكسل"
 msgid "Dil"
 msgstr "اللغة"
 
+msgid "Güncellemeler Microsoft Store'dan gelir."
+msgstr "تصل التحديثات من Microsoft Store."
+
 msgid "Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez."
 msgstr "لا يُبحث عن إصدارات جديدة إلا عند نقرك، ولا تُرسل أي معلومات."
 

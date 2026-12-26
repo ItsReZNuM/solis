@@ -2585,6 +2585,9 @@ msgstr "{} пикс."
 msgid "Dil"
 msgstr "Язык"
 
+msgid "Güncellemeler Microsoft Store'dan gelir."
+msgstr "Обновления приходят из Microsoft Store."
+
 msgid "Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez."
 msgstr "Новые версии проверяются только по вашему нажатию. Никакие данные не отправляются."
 

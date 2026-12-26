@@ -2585,6 +2585,9 @@ msgstr "{} pixels"
 msgid "Dil"
 msgstr "Langue"
 
+msgid "Güncellemeler Microsoft Store'dan gelir."
+msgstr "Les mises à jour viennent du Microsoft Store."
+
 msgid "Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez."
 msgstr "Les nouvelles versions ne sont recherchées que lorsque vous cliquez. Aucune information n'est envoyée."
 

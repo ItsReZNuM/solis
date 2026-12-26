@@ -738,6 +738,10 @@ pub fn is_dark() -> bool {
 
 /// Windows Ayarlar > Kişiselleştirme > Renkler'deki seçimin aynısı.
 pub fn toggle_dark() {
+    // Store paketinin yazdığı kayıt Windows'a ulaşmaz; seçim orada yapılır.
+    if crate::packaged::on() {
+        return crate::launch("ms-settings:colors");
+    }
     let light = is_dark() as u32;
     for name in ["AppsUseLightTheme", "SystemUsesLightTheme"] {
         if let Err(e) = registry::set_number(PERSONALIZE, name, light) {

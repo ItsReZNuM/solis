@@ -19,7 +19,7 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::System::Variant::VARIANT;
 use windows::core::{BSTR, PWSTR};
 
-use crate::registry;
+use crate::{packaged, registry};
 
 const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 /// Görev Yöneticisi'nin başlangıç listesinden kapatılanlar.
@@ -59,6 +59,12 @@ pub fn sync(on: bool) {
     // Art arda iki değişiklik aynı dosyayı aynı anda kopyalamasın.
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if packaged::on() {
+        if let Err(e) = packaged::start_with_windows(on) {
+            crate::log(&format!("açılışta başlama ayarlanamadı: {e}"));
+        }
+        return;
+    }
     for name in [NAME, OLD_NAME] {
         let _ = registry::remove(LAST, name);
     }

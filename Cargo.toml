@@ -27,6 +27,7 @@ slint = { version = "1.19", default-features = false, features = [
 toml = "1"
 windows = { version = "0.101", features = [
     "Data_Xml_Dom",
+    "ApplicationModel",
     "Devices_Bluetooth",
     "Devices_Enumeration",
     "Devices_Radios",
