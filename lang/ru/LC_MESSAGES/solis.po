@@ -2108,8 +2108,8 @@ msgstr "Сетевой адрес этого компьютера. Щелчок 
 msgid "Kulaklık şarjı"
 msgstr "Заряд наушников"
 
-msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
-msgstr "Заряд ваших Bluetooth-наушников или Arctis Nova 5."
+msgid "Kablosuz veya Bluetooth kulaklığının şarjı."
+msgstr "Заряд ваших беспроводных или Bluetooth-наушников."
 
 msgid "Pil yüzdesi."
 msgstr "Заряд батареи в процентах."

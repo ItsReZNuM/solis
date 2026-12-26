@@ -166,10 +166,10 @@ impl Bluetooth {
     fn headset_read(&self, app: &App, state: Option<headset::State>) {
         let device = state.map(|state| Device {
             id: "usb".into(),
-            name: "Arctis Nova 5".into(),
+            name: state.name.into(),
             address: String::new(),
             connected: state.on,
-            battery: state.on.then_some(state.battery),
+            battery: state.battery,
             kind: Class::Audio,
         });
         let before = self.usb.replace(device.clone());
@@ -374,7 +374,11 @@ fn low_energy(id: &HSTRING) -> Result<Device> {
         address: hex(device.BluetoothAddress()?),
         connected: device.ConnectionStatus()? == BluetoothConnectionStatus::Connected,
         battery: None,
-        kind: Class::Other,
+        // LE Audio kulaklıklar yalnızca burada görünür.
+        kind: match device.Appearance()?.Category()? {
+            0x21 | 0x22 | 0x25 | 0x29 => Class::Audio,
+            _ => Class::Other,
+        },
     })
 }
 

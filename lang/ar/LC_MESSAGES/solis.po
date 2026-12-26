@@ -2108,8 +2108,8 @@ msgstr "عنوان هذا الحاسوب في الشبكة. انقر للتفا�
 msgid "Kulaklık şarjı"
 msgstr "شحن السماعة"
 
-msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
-msgstr "شحن سماعة Bluetooth أو Arctis Nova 5."
+msgid "Kablosuz veya Bluetooth kulaklığının şarjı."
+msgstr "شحن سماعتك اللاسلكية أو سماعة Bluetooth."
 
 msgid "Pil yüzdesi."
 msgstr "نسبة البطارية."

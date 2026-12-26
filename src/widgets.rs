@@ -172,7 +172,7 @@ kinds! {
     Connection Tile 4 245 (Network) "\u{E839}" "Bağlantı" "Bağlı olduğun ağın adı.";
     Ping Tile 4 140 (Network) "\u{E701}" "Gecikme" "İnternete gidiş dönüş süresi.";
     LocalIp Tile 4 230 (Network) "\u{E968}" "Yerel IP" "Bilgisayarın ağdaki adresi. Tıklayınca ayrıntılar açılır.";
-    Headset Tile 4 300 (Devices) "\u{E7F6}" "Kulaklık şarjı" "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı.";
+    Headset Tile 4 300 (Devices) "\u{E7F6}" "Kulaklık şarjı" "Kablosuz veya Bluetooth kulaklığının şarjı.";
     Battery Battery 4 145 () "\u{E83F}" "Pil" "Pil yüzdesi.";
     Uptime Tile 4 195 (System) "\u{E7E8}" "Açık kalma süresi" "Bilgisayar ne kadar süredir açık.";
 

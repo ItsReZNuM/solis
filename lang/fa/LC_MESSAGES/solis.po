@@ -2108,8 +2108,8 @@ msgstr "نشانی این رایانه در شبکه. برای جزئیات کل
 msgid "Kulaklık şarjı"
 msgstr "شارژ هدفون"
 
-msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
-msgstr "شارژ هدفون بلوتوثی یا Arctis Nova 5 شما."
+msgid "Kablosuz veya Bluetooth kulaklığının şarjı."
+msgstr "شارژ هدفون بی‌سیم یا بلوتوثی شما."
 
 msgid "Pil yüzdesi."
 msgstr "درصد باتری."

@@ -30,12 +30,24 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v5
+        with:
+          path: &paths |
+            ~/.cargo/registry
+            target
+          key: &key store-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: store-
       - uses: ./.github/actions/build
+      - uses: actions/cache/save@v5
+        with:
+          path: *paths
+          key: *key
       - name: Deneme paketini yap
         shell: bash
         run: bash store/paketle.sh
       - name: Kur, aç, kaldır
-        shell: pwsh
+        # Paket komutları yeni PowerShell'de çalışmıyor.
+        shell: powershell
         run: ./store/dene.ps1
       - name: Store paketini yap
         if: github.event_name == 'workflow_dispatch'

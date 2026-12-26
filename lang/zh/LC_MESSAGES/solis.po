@@ -2108,8 +2108,8 @@ msgstr "此电脑的网络地址。点击查看详情。"
 msgid "Kulaklık şarjı"
 msgstr "耳机电量"
 
-msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
-msgstr "蓝牙耳机或 Arctis Nova 5 的电量。"
+msgid "Kablosuz veya Bluetooth kulaklığının şarjı."
+msgstr "无线或蓝牙耳机的电量。"
 
 msgid "Pil yüzdesi."
 msgstr "电池百分比。"

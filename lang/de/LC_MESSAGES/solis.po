@@ -2108,8 +2108,8 @@ msgstr "Die Netzwerkadresse dieses Computers. Klick für Details."
 msgid "Kulaklık şarjı"
 msgstr "Kopfhörer-Akku"
 
-msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
-msgstr "Akkustand deiner Bluetooth-Kopfhörer oder des Arctis Nova 5."
+msgid "Kablosuz veya Bluetooth kulaklığının şarjı."
+msgstr "Akkustand deiner Funk- oder Bluetooth-Kopfhörer."
 
 msgid "Pil yüzdesi."
 msgstr "Akkustand in Prozent."

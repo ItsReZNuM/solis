@@ -2,6 +2,11 @@
 
 **Türkçe:** `solis.exe` dosyasını indirip çalıştır. Dosya henüz imzalı olmadığı için Windows SmartScreen uyarısı gösterebilir: *Ek bilgi > Yine de çalıştır*.
 
+### New in 1.0.3
+
+- The headphone battery widget now also reads wireless headsets that use a USB receiver: SteelSeries Arctis, Logitech G, HyperX Cloud, Corsair and Sony INZONE models, next to Bluetooth ones. Tested on an Arctis Nova 5; the others follow the notes of the [HeadsetControl](https://github.com/Sapd/HeadsetControl) project, so please report a model that shows nothing
+- Bluetooth LE Audio headphones are recognized as headphones
+
 ### New in 1.0.2
 
 - Opening the panel uses about half the CPU it did. The accessibility tree is now built only while a screen reader, magnifier or voice control is running
