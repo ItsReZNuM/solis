@@ -32,6 +32,8 @@ jobs:
           echo "add1edf984ce4d473cfeb7c52e0ab38db73a855bba6c7f564d5e16648eb2896a  w64devkit.exe" | sha256sum -c -
           7z x -y w64devkit.exe > /dev/null
           test -f w64devkit/bin/dlltool.exe
+          # Rust libgcc_eh ister, w64devkit onu libgcc'nin içinde verir.
+          for lib in w64devkit/lib/gcc/*/*/libgcc.a; do cp "$lib" "${lib%.a}_eh.a"; done
           cygpath -w "$PWD/w64devkit/bin" >> "$GITHUB_PATH"
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --no-self-update
       - name: Derle
