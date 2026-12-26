@@ -4,7 +4,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::lang::tr;
-use crate::marks::*;
 use crate::{CardKind, WidgetStyle};
 
 pub struct Info {
@@ -29,7 +28,7 @@ pub struct CardInfo {
     pub title: &'static str,
 }
 
-pub const GROUPS: [&str; 12] = ["Temel", "Saatler", "Hava durumu", "Üretkenlik", "Sistem", "Finans", "Haber", "Uygulama ve dosya", "Ses ve ekran", "Araçlar", "Yapay zekâ", "Hesapların"];
+pub const GROUPS: [&str; 10] = ["Temel", "Saatler", "Hava durumu", "Üretkenlik", "Sistem", "Finans", "Haber", "Uygulama ve dosya", "Ses ve ekran", "Araçlar"];
 
 macro_rules! kinds {
     ($($kind:ident $style:ident $group:literal $hue:literal ($($card:ident)?) $glyph:tt $title:literal $hint:literal;)*) => {
@@ -235,21 +234,6 @@ kinds! {
     Snippets Button 9 135 (Snippets) "\u{E7BC}" "Hazır metinler" "Sık yazdığın metinler. Tıklayınca yazdığın yere yapışır.";
     Picker Tile 9 340 () "\u{EF3C}" "Renk seçici" "Ekrandaki bir rengin kodunu kopyalar.";
     ReadText Button 9 170 () "\u{E8D2}" "Ekrandan yazı kopyala" "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz.";
-
-    Claude Tile 10 40 (Limits) CLAUDE "Claude limiti" "Claude kullanım limitinin ne kadarı doldu.";
-    ChatGpt Tile 10 165 (Limits) OPENAI "ChatGPT limiti" "ChatGPT (Codex) kullanım limitinin ne kadarı doldu.";
-    Gemini Tile 10 265 (Limits) GEMINI "Gemini limiti" "Gemini (Antigravity) kullanım limitinin ne kadarı doldu.";
-    DeepSeek Tile 10 250 (Limits) DEEPSEEK "DeepSeek bakiyesi" "DeepSeek API bakiyenden kalan.";
-    Limits Ring 10 25 (Limits) "\u{EC4A}" "Yapay zekâ limitleri" "Claude, ChatGPT ve Gemini limitlerinden dolmaya en yakını, tıklayınca hepsi.";
-    Cursor Button 10 -1 (Cursor) CURSOR "Cursor" "Cursor'da son açtığın projeler.";
-
-    Gmail Tile 11 20 (Gmail) GMAIL "Gmail" "Okunmamış postaların sayısı, tıklayınca listesi.";
-    GoogleCalendar Tile 11 250 (Events) CALENDAR "Google Takvim" "Sıradaki etkinlik, tıklayınca iki haftalık liste.";
-    GitHub Tile 11 295 (Github) GITHUB "GitHub" "İncelemeni bekleyen istekler ve bildirimler.";
-    Linear Tile 11 275 (Linear) LINEAR "Linear" "Üstündeki açık işler, önemlisi başta.";
-    Stripe Tile 11 285 (Stripe) STRIPE "Stripe" "Bugünün ödemeleri ve bakiyen.";
-    Shopify Tile 11 135 (Shopify) SHOPIFY "Shopify" "Bugünün siparişleri ve cirosu.";
-    YouTube Tile 11 25 (Youtube) YOUTUBE "YouTube" "Kanalının son videolarının izlenmesi.";
 }
 
 cards! {
@@ -286,17 +270,6 @@ cards! {
     Counter "\u{E8EF}" 315 1 "Sayaç";
     Stopwatch "\u{E916}" 45 1 "Kronometre";
     Agenda "\u{E787}" 12 2 "Ajanda";
-    // Kaldırılan soru kartının yeri, eski dosyalar açılsın.
-    #[serde(alias = "chat")]
-    Limits "\u{EC4A}" 25 1 "Yapay zekâ limitleri";
-    Cursor CURSOR 230 1 "Cursor projeleri";
-    Gmail GMAIL 20 1 "Gmail";
-    Events CALENDAR 250 1 "Google Takvim";
-    Github GITHUB 295 1 "GitHub";
-    Linear LINEAR 275 1 "Linear";
-    Stripe STRIPE 285 1 "Stripe";
-    Shopify SHOPIFY 135 1 "Shopify";
-    Youtube YOUTUBE 25 1 "YouTube";
     Profiles "\u{E748}" 285 1 "Profiller";
     Scenes "\u{E90D}" 205 1 "Pencere düzenleri";
     Shelf "\u{E7B8}" 35 1 "Dosya rafı";

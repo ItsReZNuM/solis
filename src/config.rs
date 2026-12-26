@@ -357,11 +357,15 @@ pub fn write(path: &Path, text: &str) -> io::Result<()> {
 
 pub fn write_bytes(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let draft = path.with_extension("yeni");
-    let mut file = fs::File::create(&draft)?;
-    file.write_all(bytes)?;
-    file.sync_data()?;
-    drop(file);
-    fs::rename(&draft, path)
+    let put = || {
+        let mut file = fs::File::create(&draft)?;
+        file.write_all(bytes)?;
+        file.sync_data()?;
+        drop(file);
+        fs::rename(&draft, path)
+    };
+    // Taslak yarıda kalmasın.
+    put().inspect_err(|_| _ = fs::remove_file(&draft))
 }
 
 /// Bir kaydı dosyasına yazar; yazılamazsa `what` adıyla günlüğe düşer.

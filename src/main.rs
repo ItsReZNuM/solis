@@ -47,26 +47,22 @@ mod gallery;
 mod gauges;
 mod geometry;
 mod glass;
-mod gmail;
 mod guard;
 mod headset;
 mod habits;
 mod http;
-mod ical;
 mod icon;
 mod island;
 mod jumps;
 mod keys;
 mod layout;
 mod lens;
-mod limits;
-mod marks;
+mod leftovers;
 mod matching;
 mod media;
 mod menu;
 mod meters;
 mod mixer;
-mod moment;
 mod monitors;
 mod network;
 mod news;
@@ -78,13 +74,11 @@ mod preview;
 mod privilege;
 mod profiles;
 mod quick;
-mod projects;
 mod recent;
 mod registry;
 mod scenes;
 mod screen;
 mod search;
-mod services;
 mod shelf;
 mod shot;
 mod snippets;
@@ -101,7 +95,6 @@ mod trayhost;
 mod tuck;
 mod twins;
 mod update;
-mod vault;
 mod watch;
 mod weather;
 mod welcome;
@@ -282,7 +275,7 @@ fn main() {
 }
 
 fn run() -> Result<(), Box<dyn Error>> {
-    if limits::run_if_requested() || guard::run_if_requested()? || autostart::is_refused() {
+    if leftovers::is_status_line() || guard::run_if_requested()? || autostart::is_refused() {
         return Ok(());
     }
 
@@ -302,6 +295,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     {
         log(&format!("eski ayarlar taşınamadı: {e}"));
     }
+    std::thread::spawn(leftovers::clean);
     slint::BackendSelector::new().backend_name("winit".into()).select()?;
 
     let setup_dir = dir.clone();

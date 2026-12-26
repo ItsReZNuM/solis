@@ -323,14 +323,14 @@ pub fn adapter() -> Option<Adapter> {
     unsafe {
         let mut size = 32 * 1024u32;
         let mut buffer = vec![0u64; size as usize / 8];
-        let mut read = |buffer: &mut Vec<u64>| {
-            GetAdaptersAddresses(AF_INET.0 as u32, GAA_FLAG_INCLUDE_GATEWAYS, None, Some(buffer.as_mut_ptr().cast()), &mut size)
+        let read = |buffer: &mut Vec<u64>, size: &mut u32| {
+            GetAdaptersAddresses(AF_INET.0 as u32, GAA_FLAG_INCLUDE_GATEWAYS, None, Some(buffer.as_mut_ptr().cast()), size)
         };
-        let mut result = read(&mut buffer);
+        let mut result = read(&mut buffer, &mut size);
         // Sanal ağ kartı çok olan bilgisayarda daha büyük yer gerekir.
         if result == ERROR_BUFFER_OVERFLOW.0 {
-            buffer = vec![0u64; 32 * 1024];
-            result = read(&mut buffer);
+            buffer = vec![0u64; (size as usize).div_ceil(8)];
+            result = read(&mut buffer, &mut size);
         }
         if result != 0 {
             return None;

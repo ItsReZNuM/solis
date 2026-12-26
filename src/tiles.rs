@@ -18,8 +18,6 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::{SHQUERYRBINFO, SHQueryRecycleBinW};
 use windows::core::{PCWSTR, w};
 
-use crate::feeds::SLOW_LIMITS;
-use crate::limits::{Ai, Limit};
 use crate::lang::tr;
 use crate::almanac::{self, CITIES};
 use crate::audio::Device;
@@ -30,7 +28,6 @@ use crate::countdown::Countdown;
 use crate::finance::{self, Asset, Range};
 use crate::lens::Job;
 use crate::meters;
-use crate::services::Service;
 use crate::weather::Forecast;
 use crate::widgets::{Card, Kind};
 use crate::trayhost::Click;
@@ -550,49 +547,6 @@ impl Tiles {
             let title = items.get(at % items.len().max(1)).map_or(missing, |item| item.title.as_str());
             self.set(kind, tile(kind.info().glyph, title));
         }
-        for service in Service::ALL.into_iter().filter(|s| app.board.shows(s.kind())) {
-            let mark = service.kind().info().glyph;
-            self.set(service.kind(), match (app.feeds.is_linked(service), app.feeds.report(service)) {
-                (false, _) => Tile { sub: tr("Bağla").into(), ..tile(mark, "") },
-                (_, Some(report)) => tile(mark, report.badge),
-                (_, None) if app.feeds.problem(service).is_some() => Tile { warn: true, ..tile(mark, "!") },
-                _ => tile(mark, "…"),
-            });
-        }
-        let all = app.board.shows(Kind::Limits);
-        let wanted: Vec<Ai> = Ai::ALL.into_iter().filter(|ai| all || app.board.shows(ai.kind())).collect();
-        if wanted.is_empty() {
-            return;
-        }
-        app.feeds.want_limits(&wanted, SLOW_LIMITS);
-        let limits = app.feeds.limits().unwrap_or_default();
-        // Dolmaya en yakın olan gösterilir.
-        let fullest = |of: &dyn Fn(&Limit) -> bool| limits.iter().filter(|l| of(l)).max_by(|a, b| a.used.total_cmp(&b.used));
-        for ai in wanted {
-            let mark = ai.kind().info().glyph;
-            let unlinked = match ai {
-                Ai::Claude => app.feeds.claude_link() == Some(false),
-                Ai::DeepSeek => !app.feeds.has_deepseek(),
-                _ => false,
-            };
-            self.set(ai.kind(), match fullest(&|l| l.ai == ai) {
-                Some(limit) => Tile { warn: limit.is_low(), ..tile(mark, limit.text()) },
-                None if unlinked => Tile { sub: tr("Bağla").into(), ..tile(mark, "") },
-                None => tile(mark, "–"),
-            });
-        }
-        if all {
-            let most = fullest(&|l| l.left.is_empty());
-            self.set(Kind::Limits, match most {
-                Some(limit) => Tile {
-                    sub: limit.ai.name().into(),
-                    warn: limit.is_low(),
-                    chars: 4,
-                    ..ring(limit.used, limit.text())
-                },
-                None => ring(0.0, tr("Limitler").into()),
-            });
-        }
     }
 
     /// Bardaki fiyat ve haberler eskidiyse yenilerini ister.
@@ -602,9 +556,6 @@ impl Tiles {
         }
         for topic in STORIES.into_iter().filter(|k| app.board.shows(*k)).filter_map(cards::topic_of) {
             app.feeds.want_news(topic);
-        }
-        for service in Service::ALL.into_iter().filter(|s| app.board.shows(s.kind())) {
-            app.feeds.want_report(service);
         }
         self.feeds_changed(app);
     }

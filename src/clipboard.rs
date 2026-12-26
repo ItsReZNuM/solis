@@ -207,7 +207,7 @@ fn is_mail(text: &str) -> bool {
 }
 
 /// Parolaya ya da anahtara benziyor mu? Harfle rakamı veya işareti karıştıran
-/// tek parça yazı ekranda gösterilmez, yapay zekâya önerilmez.
+/// tek parça yazı ekranda gösterilmez.
 pub fn looks_secret(text: &str) -> bool {
     let text = text.trim();
     if holds_key(text) {

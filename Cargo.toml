@@ -5,6 +5,8 @@ edition = "2024"
 build = "build.rs"
 
 [dependencies]
+# Albüm kapakları ve tepsi simgeleri için Slint'in açabildiği biçimler.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "webp"] }
 # Slint zaten bunu kullanıyor; kopyalanan resimleri bellekte sıkıştırmak için.
 png = "0.18"
 raw-window-handle = "0.6"
@@ -16,7 +18,6 @@ slint = { version = "1.19", default-features = false, features = [
     "backend-winit",
     "renderer-software",
     "accessibility",
-    "image-default-formats",
     "raw-window-handle-06",
     "unstable-winit-030",
 ] }
@@ -28,18 +29,13 @@ windows = { version = "0.101", features = [
     "Devices_Radios",
     "Devices_WiFi",
     "Foundation",
-    "Foundation_Collections",
-    "Globalization",
     "Graphics_Imaging",
     "Media_Control",
     "Media_Ocr",
-    "Networking",
     "Networking_Connectivity",
-    "Networking_Sockets",
     "Security_Credentials",
     "Storage_Streams",
     "Wdk_Graphics_Direct3D",
-    "Web_Syndication",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Display",
     "Win32_Devices_HumanInterfaceDevice",
@@ -112,6 +108,7 @@ slint-build = "1.19"
 
 [profile.release]
 lto = "thin"
+codegen-units = 1
 strip = true
 
 # Denemeler için hızlı derlenen sürüm.

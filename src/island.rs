@@ -80,8 +80,6 @@ pub struct Island {
     keyboard_from: Cell<Option<HWND>>,
     /// Karttan dosya sürükleniyor; fare uzaklaşsa da panel kapanmasın.
     held: Cell<bool>,
-    /// Kullanıcı tarayıcıdan anahtar alıp dönecek: fare ve klavye gitse de kapanmaz.
-    waiting: Cell<bool>,
     hover_timer: Timer,
     hide_timer: Timer,
     countdown_timer: Timer,
@@ -171,7 +169,6 @@ impl Island {
             surface: Cell::default(),
             keyboard_from: Cell::default(),
             held: Cell::default(),
-            waiting: Cell::default(),
             hover_timer: Timer::default(),
             hide_timer: Timer::default(),
             countdown_timer: Timer::default(),
@@ -217,14 +214,7 @@ impl Island {
             })
         });
         data.on_escaped(|| {
-            call(|i, app| {
-                // Bir yapay zekânın sayfasından önce limitlere dönülür.
-                if i.visible_cards(app) == [Card::Limits] && app.cards.leave_limit(app) {
-                    app.cards.refresh_only(app, &[Card::Limits]);
-                } else {
-                    i.close();
-                }
-            })
+            call(|i, _| i.close())
         });
         data.on_card_moved(|row, column, line| call(|_, app| app.board.card_dropped(row as usize, column, line)));
         data.on_card_removed(|row| call(|_, app| app.board.card_removed(row as usize)));
@@ -321,7 +311,7 @@ impl Island {
     }
 
     fn close_if_left(&self) {
-        if !self.held.get() && !self.waiting.get() && !self.over_island.get() && !self.cursor_inside() && self.keyboard_from.get().is_none() && !self.panel.get_editing() {
+        if !self.held.get() && !self.over_island.get() && !self.cursor_inside() && self.keyboard_from.get().is_none() && !self.panel.get_editing() {
             self.close();
         }
     }
@@ -332,7 +322,6 @@ impl Island {
 
     fn open_with(&self, app: &App, solo: Option<Card>) {
         app.close_popups();
-        self.waiting.set(false);
         // Açık olan panel az önce kapandıysa gecikmeli gizleme yenisini götürmesin.
         self.hide_timer.stop();
         let rect = app.here().rect();
@@ -446,7 +435,6 @@ impl Island {
     }
 
     pub fn close(&self) {
-        self.waiting.set(false);
         self.hover_timer.stop();
         self.media_timer.stop();
         if let Some(before) = self.keyboard_from.take() {
@@ -474,11 +462,6 @@ impl Island {
         self.keyboard_from.get().is_some() && !self.over_island.get()
     }
 
-    /// Kart, `false` denene, kapatılana ya da yerine başkası açılana kadar durur.
-    pub fn wait(&self, on: bool) {
-        self.waiting.set(on);
-    }
-
     /// Bırakınca panel, fare dışarıdaysa birazdan kapanır.
     pub fn hold_open(&self, on: bool) {
         self.held.set(on);
@@ -501,7 +484,7 @@ impl Island {
 
     /// Kullanıcı yazarken başka pencereye geçti.
     fn keyboard_left(&self) {
-        if self.keyboard_from.take().is_some() && !self.waiting.get() && !self.over_island.get() && !self.cursor_inside() {
+        if self.keyboard_from.take().is_some() && !self.over_island.get() && !self.cursor_inside() {
             self.close();
         }
     }

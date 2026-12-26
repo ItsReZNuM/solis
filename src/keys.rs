@@ -14,7 +14,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Kendi gönderdiğimiz tuşların işareti: "SOLI".
-const MARK: usize = 0x4645_5441;
+const MARK: usize = 0x534F_4C49;
 /// Hiçbir işe atanmamış tuş. Win veya Alt'ın "tek başına basıldı" sayılmasını önler.
 const DUMMY: VIRTUAL_KEY = VIRTUAL_KEY(0xE8);
 

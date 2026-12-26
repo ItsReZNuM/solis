@@ -554,9 +554,9 @@ mod tests {
 
     #[test]
     fn widgets_that_no_longer_exist_are_skipped() {
-        let old = "left = [\"whatsapp\", \"clock\", \"instagram\"]\npanel = [\"x\", \"chat\", \"limits\", \"todos\"]\nquick = [\"yok\", \"dark\"]\n[widths]\ngoogle = 90\nclock = 96";
+        let old = "left = [\"gemini\", \"clock\", \"instagram\"]\npanel = [\"x\", \"limits\", \"calendar\", \"todos\"]\nquick = [\"yok\", \"dark\"]\n[widths]\ngoogle = 90\nclock = 96";
         let layout = Layout::parse(old).unwrap();
-        assert_eq!((layout.left, layout.panel, layout.quick), (vec![Clock], vec![Card::Limits, Card::Todos], vec![Switch::Dark]));
+        assert_eq!((layout.left, layout.panel, layout.quick), (vec![Clock], vec![Card::Calendar, Card::Todos], vec![Switch::Dark]));
         assert_eq!(layout.widths, BTreeMap::from([(Clock, 96)]));
     }
 

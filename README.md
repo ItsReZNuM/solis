@@ -18,12 +18,11 @@ Windows 11 görev çubuğunun yerine geçen, düzenini tamamen senin kurduğun b
 - Önizlemesi sürüklenen pencere bırakıldığı yere taşınır
 - Türkçe ve İngilizce arayüz, ekran okuyucu etiketleri
 - Temalar, vurgu renkleri, köşe ve yüzey seçenekleri. "Cam" temasında arkası görünür, açılan pencerelerde çok hafif bulanıktır; bunun için pencere açılırken ekrana bir kez bakılır, görüntü yalnızca bellekte durur ve pencere kapanınca silinir
-- Yapay zekâ limitleri: Claude (terminaldeki Claude Code'dan), ChatGPT (Codex'in dosyalarından), Gemini (Antigravity'nin `agy` aracından) ve DeepSeek API bakiyesi. Hesap kartları (Gmail, Google Takvim, GitHub, Linear, Stripe, Shopify, YouTube)
 - Uygulama kapanınca ya da çökünce Windows'un kendi görev çubuğu geri gelir
 
 ## Gizlilik
 
-Solis'in sunucusu yoktur ve hiçbir bilgi toplamaz. Widget'lar doğrudan ilgili servisle konuşur, anahtarlar Windows Kimlik Bilgisi Yöneticisi'nde durur. Yeni sürüm yalnızca Studio'daki "Denetle" düğmesine basınca sorulur.
+Solis'in sunucusu yoktur ve hiçbir bilgi toplamaz. Hesap, şifre ya da anahtar istemez. İnternete yalnızca kullandığın widget'lar için, doğrudan kaynağına çıkar: hava durumu Open-Meteo'dan, haberler TRT Haber'den, fiyatlar Yahoo Finance'ten gelir, gecikme ölçümü 1.1.1.1 adresine sorulur. Yeni sürüm yalnızca Düzenle > Davranış'taki "Denetle" düğmesine basınca GitHub'a sorulur.
 
 ## Derleme
 
@@ -40,3 +39,7 @@ cargo test
 ```
 
 `vendor/softbuffer`, saydam pencereler için değiştirilmiş bir [softbuffer](https://github.com/rust-windowing/softbuffer) kopyasıdır ve kendi lisansını taşır.
+
+Arayüz [Slint](https://slint.dev) ile yapıldı. Lisansı gereği aşağıdaki işaret, programın indirildiği sayfada görünür durmalı:
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)

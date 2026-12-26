@@ -146,18 +146,6 @@ fn tile(kind: Kind) -> Tile {
     if kind == Kind::Agenda {
         return Tile { text: "25".into(), sub: "CUM".into(), value: 0.42, more: list(vec![0.38, 0.6, 0.75]), names: words(&["Toplantı", "14:30, 2 sa sonra"]), ..Default::default() };
     }
-    let short = match kind {
-        Kind::Claude | Kind::ChatGpt | Kind::Gemini => "%42",
-        Kind::DeepSeek => "$12,40",
-        Kind::GoogleCalendar => "14:30 Toplantı",
-        Kind::Stripe | Kind::Shopify => "₺4.280,00",
-        Kind::YouTube => "12.480",
-        Kind::Gmail | Kind::GitHub => "3",
-        _ => "",
-    };
-    if !short.is_empty() {
-        return Tile { glyph: info.glyph.into(), text: short.into(), ..Default::default() };
-    }
     Tile {
         glyph: info.glyph.into(),
         text: "%42".into(),
@@ -268,38 +256,6 @@ fn state(card: Card) -> CardState {
                 line("", "Toplantı", "", "14:30", 0.604),
                 line("", "Spor", "", "18:00", 0.75),
                 Line { on: true, ..line("", "Kahvaltı", "", "09:00", 0.375) },
-            ]);
-        }
-        Card::Limits => {
-            state = CardState { value: -1.0, ..Default::default() };
-            state.lines = rows(vec![
-                line("", "Claude, 5 saat", "2 sa 10 dk sonra sıfırlanır", "%42", 0.42),
-                Line { warn: true, ..line("", "Claude, hafta", "3 gün sonra sıfırlanır", "%93", 0.93) },
-                line("", "ChatGPT", "Codex kullanınca görünür", "", -1.0),
-                line("", "Gemini, 5 saat", "1 sa 14 dk sonra sıfırlanır", "%44", 0.44),
-                line("", "Gemini, hafta", "6 gün sonra sıfırlanır", "%31", 0.31),
-                line("", "DeepSeek, bakiye", "Kalan API bakiyen", "$12,40", -1.0),
-            ]);
-        }
-        Card::Github | Card::Linear => {
-            state = CardState {
-                value: -1.0,
-                mode: 1,
-                note: "GitHub'dan bir erişim anahtarı al. Bildirimleri ve çekme isteklerini okuma izni yeter.".into(),
-                ask: "ghp_… veya github_pat_…".into(),
-                secret: true,
-                actions: words(&["Sayfasını aç"]),
-                ..Default::default()
-            };
-        }
-        Card::Gmail | Card::Events | Card::Stripe | Card::Shopify | Card::Youtube | Card::Cursor => {
-            let big = if matches!(card, Card::Stripe | Card::Shopify) { "₺4.280,00" } else { "" };
-            state = CardState { value: -1.0, big: big.into(), sub: "3 okunmamış".into(), actions: words(&["Aç", "Bağlantıyı kes"]), ..Default::default() };
-            state.lines = rows(vec![
-                line("", "Siparişin yola çıktı", "Örnek Mağaza", "", -1.0),
-                line("", "Haftalık özetin ve biraz uzun bir konu", "Bülten", "18:20", -1.0),
-                Line { warn: true, ..line("", "Toplantı notları", "Ada", "Bugün", -1.0) },
-                line("", "Fatura", "Muhasebe", "", -1.0),
             ]);
         }
         Card::Profiles => {
@@ -524,43 +480,6 @@ fn gallery() {
             panel.set_wide(840.0);
             shoot("kucuk-panel", 840, 1100, || panel.show().unwrap());
         }
-    }
-
-    for mode in 0..3 {
-        let panel = Panel::new().unwrap();
-        tint(Theme::get(&panel));
-        let mut states: Vec<CardState> = Card::ALL.iter().map(|c| state(*c)).collect();
-        let page = CardState { value: -1.0, mode: 1, secret: true, ..Default::default() };
-        match mode {
-            1 => {
-                states[Card::Limits as usize] = CardState {
-                    title: "Claude".into(),
-                    note: tr("Limiti yalnızca terminaldeki Claude Code yazıyor, masaüstü uygulaması yazmıyor. Terminalde aç, istenirse giriş yap ve bir şey sor; limitin buraya gelir ve orada her cevapta yenilenir.").into(),
-                    actions: words(&["Terminalde aç", "Bağlantıyı kes"]),
-                    ..page
-                }
-            }
-            2 => {
-                states[Card::Limits as usize] = CardState {
-                    title: "DeepSeek".into(),
-                    note: tr("DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir. API anahtarın Windows'un şifreli kasasında durur, yalnızca DeepSeek'e gider.").into(),
-                    ask: "sk-…".into(),
-                    actions: words(&["Sayfasını aç"]),
-                    ..page
-                }
-            }
-            _ => {}
-        }
-        PanelData::get(&panel).set_states(list(states));
-        panel.set_cards(list(Card::ALL.iter().map(|card| {
-            let info = card.info();
-            CardItem { kind: info.kind, name: info.title.into(), glyph: info.glyph.into(), hue: info.hue, span: info.span as i32, ..Default::default() }
-        }).collect()));
-        panel.set_solo(Card::Limits as i32);
-        panel.set_room(320.0);
-        panel.set_anchor(488.0);
-        panel.set_open(true);
-        shoot(&format!("limitler{mode}"), 976, 320, || panel.show().unwrap());
     }
 
     let quick = Quick::new().unwrap();

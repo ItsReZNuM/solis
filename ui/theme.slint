@@ -231,23 +231,14 @@ export component Icon inherits Text {
     vertical-alignment: center;
 }
 
-// Yazı tipinden tek harf ya da bir uygulamanın kendi işareti (çizgi yolu).
+// Yerleşimdeki yeri kare kalan simge.
 export component Mark inherits Rectangle {
     in property <string> glyph;
     in property <length> size: 14px;
     in property <color> tint: Theme.text;
-    property <bool> drawn: root.glyph.character-count > 2;
     width: root.size;
     height: root.size;
-    if !root.drawn: Icon { text: root.glyph; font-size: root.size; color: root.tint; }
-    if root.drawn: Path {
-        width: 100%;
-        height: 100%;
-        viewbox-width: 24;
-        viewbox-height: 24;
-        commands: root.glyph;
-        fill: root.tint;
-    }
+    Icon { text: root.glyph; font-size: root.size; color: root.tint; }
 }
 
 // Renkli küçük karo içinde simge. Widget ve kartların ortak işareti.
@@ -315,9 +306,6 @@ export global Spoken {
             : glyph == "\u{E76C}" ? @tr("Sonraki")
             : glyph == "\u{E892}" ? @tr("Önceki")
             : glyph == "\u{E893}" ? @tr("Sonraki")
-            : glyph == "\u{E8D7}" ? @tr("API anahtarı")
-            : glyph == "\u{E73E}" ? @tr("Tamam")
-            : glyph == "\u{E74A}" ? @tr("Gönder")
             : glyph == "\u{E769}" ? @tr("Duraklat")
             : glyph == "\u{E768}" ? @tr("Oynat")
             : glyph == "\u{E74D}" ? @tr("Sil")

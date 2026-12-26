@@ -332,50 +332,8 @@ msgstr "Recent files"
 msgid "Henüz dosya yok"
 msgstr "No files yet"
 
-msgid "Henüz açılmış proje yok"
-msgstr "No projects opened yet"
-
-msgid "Cursor bu bilgisayarda kurulu değil."
-msgstr "Cursor is not installed on this computer."
-
-msgid "Cursor'ın sayfasını aç"
-msgstr "Open the Cursor website"
-
-msgid "{} sonra sıfırlanır"
-msgstr "Resets in {}"
-
-msgid "Yeni sıfırlandı"
-msgstr "Just reset"
-
-msgid "Claude limitini görmek için Claude Code'un ayar dosyasına tek satır eklenir. Bilgi bu bilgisayardan çıkmaz."
-msgstr "To show your Claude limit, one line is added to the Claude Code settings file. The information never leaves this computer."
-
-msgid "Claude Code'u bağla"
-msgstr "Connect Claude Code"
-
-msgid "Sayfasını aç"
-msgstr "Open its page"
-
 msgid "Aç"
 msgstr "Open"
-
-msgid "Kesilsin mi?"
-msgstr "Disconnect?"
-
-msgid "Bağlantıyı kes"
-msgstr "Disconnect"
-
-msgid "{}. Birazdan yeniden denenecek."
-msgstr "{}. It will be tried again shortly."
-
-msgid "Yenilenemedi: {}"
-msgstr "Could not refresh: {}"
-
-msgid "Bağlantı kesilemedi"
-msgstr "Could not disconnect"
-
-msgid "Hesap bağlanamadı"
-msgstr "Could not connect the account"
 
 msgid "Hepsi bitti"
 msgstr "All done"
@@ -644,12 +602,6 @@ msgstr "Recovery"
 msgid "sıfırla format recovery"
 msgstr "reset format"
 
-msgid "Çevir"
-msgstr "Translate"
-
-msgid "API anahtarı"
-msgstr "API key"
-
 msgid "Kopyala"
 msgstr "Copy"
 
@@ -722,29 +674,8 @@ msgstr "Which folder?"
 msgid "Yeni klasör"
 msgstr "New folder"
 
-msgid "Gmail isteği kabul etmedi"
-msgstr "Gmail rejected the request"
-
-msgid "Gmail bağlantısı kesildi"
-msgstr "The Gmail connection was lost"
-
-msgid "Gmail'e bağlanılamadı: {}"
-msgstr "Could not connect to Gmail: {}"
-
-msgid "Gmail adresi veya uygulama şifresi kabul edilmedi"
-msgstr "The Gmail address or app password was rejected"
-
-msgid "Adreste veya şifrede kullanılamayan bir harf var"
-msgstr "The address or password contains a character that cannot be used"
-
-msgid "(Konu yok)"
-msgstr "(No subject)"
-
 msgid "Cevap çok büyük"
 msgstr "The answer is too large"
-
-msgid "(Adsız)"
-msgstr "(Untitled)"
 
 msgid "{} iş seni bekliyor"
 msgstr "{} task{s} are waiting"
@@ -799,36 +730,6 @@ msgstr "No text recognition language is installed in Windows"
 
 msgid "Seçilen alan çok büyük"
 msgstr "The selected area is too large"
-
-msgid "Claude, 5 saat"
-msgstr "Claude, 5 hours"
-
-msgid "Claude, hafta"
-msgstr "Claude, week"
-
-msgid "ChatGPT, hafta"
-msgstr "ChatGPT, week"
-
-msgid "ChatGPT, {} saat"
-msgstr "ChatGPT, {} hour{s}"
-
-msgid "ChatGPT, {} gün"
-msgstr "ChatGPT, {} day{s}"
-
-msgid "Kullanıcı klasörü bulunamadı"
-msgstr "The user folder was not found"
-
-msgid "Programın yeri bulunamadı"
-msgstr "The program location was not found"
-
-msgid "Ayar elle değiştirilmiş, dosyadan silmen gerekiyor"
-msgstr "The setting was changed by hand, please remove it from the file"
-
-msgid "Claude Code'un ayar dosyası okunamadı"
-msgstr "Could not read the Claude Code settings file"
-
-msgid "Claude Code'da zaten başka bir durum satırın var, ona dokunmadım"
-msgstr "Claude Code already has another status line, so it was left alone"
 
 msgid "Şarj oluyor"
 msgstr "Charging"
@@ -1361,158 +1262,8 @@ msgstr "Add to to-dos: {}"
 msgid "Adanın panelindeki listeye"
 msgstr "To the list in the island panel"
 
-msgid "Önce Gmail adresini yaz."
-msgstr "First enter your Gmail address."
-
-msgid "16 harfli uygulama şifresi"
-msgstr "16-letter app password"
-
-msgid "Google'dan bir uygulama şifresi al ve buraya yapıştır; sen dönene kadar bu kart açık kalır. Hesabında iki adımlı doğrulama açık olmalı. Asıl şifreni yazma."
-msgstr "Get an app password from Google and paste it here; this card stays open until you return. Your account needs two-step verification. Don't enter your real password."
-
-msgid "Google Takvim ayarlarında takvimini seç, \"iCal biçiminde gizli adres\" satırını kopyalayıp buraya yapıştır."
-msgstr "In Google Calendar settings choose your calendar, copy the \"Secret address in iCal format\" line and paste it here."
-
-msgid "ghp_… veya github_pat_…"
-msgstr "ghp_… or github_pat_…"
-
-msgid "GitHub'dan bir erişim anahtarı al. Bildirimleri ve çekme isteklerini okuma izni yeter."
-msgstr "Get an access token from GitHub. Permission to read notifications and pull requests is enough."
-
-msgid "Linear'da güvenlik ayarlarından kişisel bir API anahtarı al."
-msgstr "Get a personal API key from the security settings in Linear."
-
-msgid "Stripe'tan kısıtlı bir anahtar al: Balance ve Charges için yalnızca okuma izni ver."
-msgstr "Get a restricted key from Stripe: give it read-only access to Balance and Charges."
-
-msgid "Mağazanın myshopify adresini yaz."
-msgstr "Enter the myshopify address of your store."
-
-msgid "Shopify Dev Dashboard'da siparişleri okuyan bir uygulama oluşturup mağazana kur, Client ID'sini yaz."
-msgstr "In the Shopify Dev Dashboard create an app that reads orders, install it on your store and enter its Client ID."
-
-msgid "Aynı uygulamanın gizli anahtarını yaz."
-msgstr "Enter the client secret of the same app."
-
-msgid "Kanalının adını veya adresini yaz. Şifre gerekmez, yalnızca herkese açık bilgiler okunur."
-msgstr "Enter the name or address of your channel. No password is needed, only public information is read."
-
-msgid "Anlaşılmayan bir cevap geldi"
-msgstr "The answer could not be understood"
-
-msgid "Servis biraz beklememizi istiyor"
-msgstr "The service asks us to wait a little"
-
-msgid "Anahtar kabul edilmedi ya da izni eksik"
-msgstr "The key was rejected or lacks permission"
-
-msgid "Bulunamadı, yazdığın bilgileri kontrol et"
-msgstr "Not found, check what you entered"
-
-msgid "Servis {} döndürdü"
-msgstr "The service returned {}"
-
-msgid "{} okunmamış"
-msgstr "{} unread"
-
-msgid "Okunmamış posta yok"
-msgstr "No unread mail"
-
-msgid "Bu bir Google Takvim adresi değil"
-msgstr "This is not a Google Calendar address"
-
-msgid "Takvim adresi açılamadı: {}"
-msgstr "Could not open the calendar address: {}"
-
-msgid "Takvim adresi açılamadı"
-msgstr "Could not open the calendar address"
-
-msgid "Bu adreste takvim yok. Gizli iCal adresini kopyaladığından emin ol."
-msgstr "There is no calendar at this address. Make sure you copied the secret iCal address."
-
 msgid "Bugün boş"
 msgstr "Nothing today"
-
-msgid "Önümüzdeki iki hafta boş"
-msgstr "Nothing in the next two weeks"
-
-msgid "İncelemeni bekliyor"
-msgstr "Waiting for your review"
-
-msgid "Senin"
-msgstr "Yours"
-
-msgid "{} bildirim"
-msgstr "{} notification{s}"
-
-msgid "{} inceleme"
-msgstr "{} review{s}"
-
-msgid "Bekleyen bir şey yok"
-msgstr "Nothing is waiting"
-
-msgid "Linear isteği kabul etmedi, anahtarı kontrol et"
-msgstr "Linear rejected the request, check the key"
-
-msgid "{} açık iş"
-msgstr "{} open issue{s}"
-
-msgid "Üstünde açık iş yok"
-msgstr "No open issues assigned to you"
-
-msgid "Ödeme"
-msgstr "Payment"
-
-msgid "Başarısız, {}"
-msgstr "Failed, {}"
-
-msgid "Bugün {}{} ödeme"
-msgstr "Today {}{} payment{s}"
-
-msgid "Bakiye {}"
-msgstr "Balance {}"
-
-msgid "Henüz ödeme yok"
-msgstr "No payments yet"
-
-msgid "Mağaza adresi magazam.myshopify.com biçiminde olmalı"
-msgstr "The store address must look like mystore.myshopify.com"
-
-msgid "Shopify erişim vermedi"
-msgstr "Shopify denied access"
-
-msgid "Siparişler okunamadı: uygulamanın read_orders izni olmalı"
-msgstr "Could not read orders: the app needs the read_orders permission"
-
-msgid "İptal"
-msgstr "Cancelled"
-
-msgid "Hazırlanacak"
-msgstr "To fulfill"
-
-msgid "Gönderildi"
-msgstr "Shipped"
-
-msgid "Bugün {}{}, bekleyen {}"
-msgstr "Today {}{}, {} pending"
-
-msgid "Henüz sipariş yok"
-msgstr "No orders yet"
-
-msgid "Bu adda bir kanal bulunamadı"
-msgstr "No channel found with this name"
-
-msgid "Kanal bulunamadı"
-msgstr "Channel not found"
-
-msgid "Kanalın videoları okunamadı"
-msgstr "Could not read the videos of the channel"
-
-msgid "Video yok"
-msgstr "No videos"
-
-msgid "Kanalda video yok"
-msgstr "The channel has no videos"
 
 msgid "Dosyaları bara sürükleyip bırak, burada beklesinler. Sonra istediğin yere sürükle."
 msgstr "Drop files on the bar and they wait here. Then drag them wherever you like."
@@ -1805,12 +1556,6 @@ msgstr "No files"
 msgid "Habere ulaşılamadı"
 msgstr "News unavailable"
 
-msgid "Bağla"
-msgstr "Connect"
-
-msgid "Limitler"
-msgstr "Limits"
-
 msgid "Yazı yok"
 msgstr "No text"
 
@@ -1867,9 +1612,6 @@ msgstr "sunset"
 
 msgid "Süre doldu"
 msgstr "Time is up"
-
-msgid "sayaç"
-msgstr "counter"
 
 msgid "Not ekle"
 msgstr "Add a note"
@@ -1930,9 +1672,6 @@ msgstr "The downloaded file is damaged, it was not installed"
 
 msgid "Yeni sürüm yerine konamadı"
 msgstr "Could not put the new version in place"
-
-msgid "Yazı çok uzun"
-msgstr "The text is too long"
 
 msgid "İyi"
 msgstr "Good"
@@ -2008,12 +1747,6 @@ msgstr "Sound & display"
 
 msgid "Araçlar"
 msgstr "Tools"
-
-msgid "Yapay zekâ"
-msgstr "AI"
-
-msgid "Hesapların"
-msgstr "Your accounts"
 
 msgid "Açık pencereler"
 msgstr "Open windows"
@@ -2627,36 +2360,6 @@ msgstr "Copy text from screen"
 msgid "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz."
 msgstr "Reads the text in the area you select and copies it. The image never leaves your computer."
 
-msgid "Yapay zekâ limitleri"
-msgstr "AI limits"
-
-msgid "Cursor'da son açtığın projeler."
-msgstr "Projects you opened recently in Cursor."
-
-msgid "Okunmamış postaların sayısı, tıklayınca listesi."
-msgstr "The number of unread mails, click for the list."
-
-msgid "Google Takvim"
-msgstr "Google Calendar"
-
-msgid "Sıradaki etkinlik, tıklayınca iki haftalık liste."
-msgstr "The next event, click for the next two weeks."
-
-msgid "İncelemeni bekleyen istekler ve bildirimler."
-msgstr "Requests waiting for your review and notifications."
-
-msgid "Üstündeki açık işler, önemlisi başta."
-msgstr "Open issues assigned to you, most important first."
-
-msgid "Bugünün ödemeleri ve bakiyen."
-msgstr "Today's payments and your balance."
-
-msgid "Bugünün siparişleri ve cirosu."
-msgstr "Today's orders and revenue."
-
-msgid "Kanalının son videolarının izlenmesi."
-msgstr "Views of the latest videos on your channel."
-
 msgid "Dünya saatleri"
 msgstr "World clocks"
 
@@ -2686,9 +2389,6 @@ msgstr "News"
 
 msgid "Müzik"
 msgstr "Music"
-
-msgid "Cursor projeleri"
-msgstr "Cursor projects"
 
 msgid "Ağlar okunamadı. Windows'ta konum iznini açman gerekebilir."
 msgstr "Could not read the networks. You may need to allow location access in Windows."
@@ -2743,9 +2443,6 @@ msgstr "Nothing on this day. Write below, start with a time if you like."
 
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "New task. With a time: 14:30 meeting"
-
-msgid "Kopyaladığın yazı"
-msgstr "The text you copied"
 
 msgid "Şehir seçilmedi"
 msgstr "No city chosen"
@@ -2921,9 +2618,6 @@ msgstr "No music"
 msgid "Açık pencere yok"
 msgstr "No open windows"
 
-msgid "Gönder"
-msgstr "Send"
-
 msgid "Önceki"
 msgstr "Previous"
 
@@ -2990,9 +2684,6 @@ msgstr "Alarm"
 msgid "Kuruldu, yeniden başlatılıyor"
 msgstr "Installed, restarting"
 
-msgid "Pencere önizlemesi"
-msgstr "Window preview"
-
 msgid "Ekran görüntüsü"
 msgstr "Screenshot"
 
@@ -3046,102 +2737,6 @@ msgstr "Clear all but pinned"
 
 msgid "Parolaya benzeyen yazılar diske kaydedilmez"
 msgstr "Text that looks like a password is not saved to disk"
-
-msgid "Devam"
-msgstr "Continue"
-
-msgid "Baştan başla"
-msgstr "Start over"
-
-msgid "Claude limiti"
-msgstr "Claude limit"
-
-msgid "Claude kullanım limitinin ne kadarı doldu."
-msgstr "How much of your Claude usage limit is used."
-
-msgid "ChatGPT limiti"
-msgstr "ChatGPT limit"
-
-msgid "ChatGPT (Codex) kullanım limitinin ne kadarı doldu."
-msgstr "How much of your ChatGPT (Codex) usage limit is used."
-
-msgid "Gemini limiti"
-msgstr "Gemini limit"
-
-msgid "Gemini (Antigravity) kullanım limitinin ne kadarı doldu."
-msgstr "How much of your Gemini (Antigravity) usage limit is used."
-
-msgid "DeepSeek bakiyesi"
-msgstr "DeepSeek balance"
-
-msgid "DeepSeek API bakiyenden kalan."
-msgstr "What is left of your DeepSeek API balance."
-
-msgid "Claude, ChatGPT ve Gemini limitlerinden dolmaya en yakını, tıklayınca hepsi."
-msgstr "The Claude, ChatGPT or Gemini limit closest to full. Click to see them all."
-
-msgid "Antigravity (agy) kurulu değil"
-msgstr "Antigravity (agy) is not installed"
-
-msgid "Antigravity cevap vermedi"
-msgstr "Antigravity did not answer"
-
-msgid "Antigravity'ye giriş yap (agy login)"
-msgstr "Sign in to Antigravity (agy login)"
-
-msgid "Gemini, 5 saat"
-msgstr "Gemini, 5 hours"
-
-msgid "Gemini, hafta"
-msgstr "Gemini, week"
-
-msgid "Anahtar kabul edilmedi"
-msgstr "The key was rejected"
-
-msgid "DeepSeek, bakiye"
-msgstr "DeepSeek, balance"
-
-msgid "Bakiye bitmiş"
-msgstr "Balance used up"
-
-msgid "Kalan API bakiyen"
-msgstr "Your remaining API balance"
-
-msgid "Claude Code kurulu değil"
-msgstr "Claude Code is not installed"
-
-msgid "Bağlamak için tıkla"
-msgstr "Click to connect"
-
-msgid "Terminalde bir şey sorunca gelir, tıkla"
-msgstr "Shows up once you ask something in the terminal, click"
-
-msgid "Codex kullanınca görünür"
-msgstr "Appears once you use Codex"
-
-msgid "Soruluyor…"
-msgstr "Asking…"
-
-msgid "Claude limitini Claude Code verir, o da bu bilgisayarda kurulu değil."
-msgstr "The Claude limit comes from Claude Code, which is not installed on this computer."
-
-msgid "Limiti yalnızca terminaldeki Claude Code yazıyor, masaüstü uygulaması yazmıyor. Terminalde aç, istenirse giriş yap ve bir şey sor; limitin buraya gelir ve orada her cevapta yenilenir."
-msgstr "Only Claude Code in the terminal reports the limit; the desktop app does not. Open it in the terminal, sign in if asked and ask something. Your limit appears here and refreshes with every answer there."
-
-msgid "Terminalde aç"
-msgstr "Open in terminal"
-
-msgid "Codex limitini kendi oturum dosyalarına yazar, oradan okunur. Bağlaman gereken bir şey yok."
-msgstr "Codex writes its limit to its own session files and it is read from there. There is nothing to connect."
-
-msgid "Limit, Google'ın bu bilgisayardaki Antigravity aracına (agy) sorulur. Gemini uygulamasının ayrı limitini Google dışarıya vermiyor."
-msgstr "The limit is asked from Google's Antigravity tool (agy) on this computer. Google does not share the separate limit of the Gemini app."
-
-msgid "DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir."
-msgstr "DeepSeek has no limit that fills up, so your remaining API balance is shown."
-
-msgid "DeepSeek'te dolan bir limit yok, API bakiyenden kalan gösterilir. API anahtarın Windows'un şifreli kasasında durur, yalnızca DeepSeek'e gider."
-msgstr "DeepSeek has no limit that fills up, so your remaining API balance is shown. Your API key stays in the encrypted Windows vault and goes only to DeepSeek."
 
 msgid "Açılamadı"
 msgstr "Could not open"

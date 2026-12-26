@@ -9,7 +9,7 @@ use std::ffi::c_void;
 use std::thread;
 use std::time::Duration;
 
-use windows::Win32::Foundation::{E_FAIL, E_INVALIDARG};
+use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::Networking::WinHttp::*;
 use windows::core::{Error, HSTRING, PCWSTR, Result, w};
 
@@ -51,14 +51,9 @@ fn try_get(host: &str, path: &str) -> std::result::Result<String, String> {
 pub struct Call<'a> {
     pub host: &'a str,
     pub path: &'a str,
-    pub headers: &'a [(&'a str, &'a str)],
-    /// Varsa POST olur.
-    pub body: Option<&'a str>,
     /// Yeni sürümü indirmek gibi uzun süren işler.
     pub patient: bool,
-    /// Adresin kendisi gizli: başka bir adrese yönlendirilmez.
-    pub private: bool,
-    /// Büyük takvim dosyaları gibi uzun cevaplar.
+    /// Yeni sürümün dosyası gibi uzun cevaplar.
     pub large: bool,
 }
 
@@ -75,10 +70,6 @@ impl Call<'_> {
 }
 
 fn request(call: &Call) -> Result<(u32, Vec<u8>)> {
-    // Satır sonu taşıyan bir anahtar başlıkların arasına başka başlık sokamasın.
-    if call.headers.iter().any(|(_, value)| value.contains(['\r', '\n'])) {
-        return Err(E_INVALIDARG.into());
-    }
     unsafe {
         let session = Handle::new(WinHttpOpen(
             w!("Solis"),
@@ -91,25 +82,14 @@ fn request(call: &Call) -> Result<(u32, Vec<u8>)> {
         let connection = Handle::new(WinHttpConnect(session.0, &HSTRING::from(call.host), INTERNET_DEFAULT_HTTPS_PORT, 0))?;
         let request = Handle::new(WinHttpOpenRequest(
             connection.0,
-            if call.body.is_some() { w!("POST") } else { w!("GET") },
+            w!("GET"),
             &HSTRING::from(call.path),
             PCWSTR::null(),
             PCWSTR::null(),
             std::ptr::null(),
             WINHTTP_FLAG_SECURE,
         ))?;
-        // Anahtar taşıyan istek başka bir adrese yönlendirilmesin.
-        if call.private || !call.headers.is_empty() {
-            WinHttpSetOption(Some(request.0), WINHTTP_OPTION_REDIRECT_POLICY, Some(&WINHTTP_OPTION_REDIRECT_POLICY_NEVER.to_ne_bytes()))?;
-        }
-        if !call.headers.is_empty() {
-            let lines: String = call.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
-            let wide: Vec<u16> = lines.encode_utf16().collect();
-            WinHttpAddRequestHeaders(request.0, &wide, WINHTTP_ADDREQ_FLAG_ADD)?;
-        }
-        let body = call.body.unwrap_or_default().as_bytes();
-        let sent = (!body.is_empty()).then_some(body.as_ptr().cast::<c_void>());
-        WinHttpSendRequest(request.0, None, sent, body.len() as u32, body.len() as u32, 0)?;
+        WinHttpSendRequest(request.0, None, None, 0, 0, 0)?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut())?;
 
         let (mut status, mut size) = (0u32, 4u32);
@@ -123,7 +103,7 @@ fn request(call: &Call) -> Result<(u32, Vec<u8>)> {
         )?;
         let mut body = Vec::new();
         let mut chunk = [0u8; 16 * 1024];
-        let limit = if call.large { LIMIT * 8 } else { LIMIT };
+        let limit = if call.large { LIMIT * 32 } else { LIMIT };
         loop {
             let mut read = 0;
             WinHttpReadData(request.0, chunk.as_mut_ptr().cast(), chunk.len() as u32, &mut read)?;

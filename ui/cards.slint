@@ -1,9 +1,9 @@
-import { Theme, Motion, Icon, Mark, IconButton, Chip, Field, Ring, Toggle, Trail, ClockFace, MoonFace, Slider, DayPath } from "theme.slint";
+import { Theme, Motion, Icon, IconButton, Chip, Field, Ring, Toggle, Trail, ClockFace, MoonFace, Slider, DayPath } from "theme.slint";
 import { SkyIcon } from "sky.slint";
 import { Data, TodoItem, DayCell, ForecastDay, PlaceItem, CardState, Line, Setting } from "data.slint";
 
 export enum CardKind { clock, world, calendar, sun, moon, year, hourly, weather, air, todos, timer, pomodoro, habits, notes, water, system, processes, disks, network, devices, markets, asset, convert, news, favorites, recent, music, alarm, workend, break, counter, stopwatch, agenda,
-    limits, cursor, gmail, events, github, linear, stripe, shopify, youtube, profiles, scenes, shelf, snippets }
+    profiles, scenes, shelf, snippets }
 
 export global PanelData {
     in property <string> weather-city;
@@ -585,99 +585,6 @@ component AgendaCard inherits StateCard {
     }
 }
 
-// Hesaplar ve hızlı sayfalar: büyük değer, liste, yazı alanı ve düğmeler.
-component ServiceCard inherits StateCard {
-    in property <string> glyph;
-    property <bool> asking: root.state.mode == 1;
-    HorizontalLayout {
-        height: 24px;
-        spacing: 8px;
-        VerticalLayout { alignment: center; Mark { glyph: root.glyph; size: 16px; tint: root.tint; } }
-        Title { horizontal-stretch: 1; text: root.kind-notes && root.asking ? root.state.title : root.name; overflow: elide; }
-        if root.state.sub != "": Text { text: root.state.sub; color: root.tint; font-size: 11px; font-weight: 600; vertical-alignment: center; }
-        if root.kind-notes && root.asking: IconButton { size: 24px; glyph: "\u{E72B}"; tint: Theme.muted; clicked => { PanelData.card-action(root.index, 9); } }
-    }
-    if root.state.big != "": Big { text: root.state.big; font-size: root.state.big.character-count > 14 ? 18px : 22px; overflow: elide; }
-    if root.asking: VerticalLayout {
-        vertical-stretch: 1;
-        alignment: center;
-        Text { text: root.state.note; color: Theme.text; font-size: 12px; wrap: word-wrap; }
-    }
-    // Hızlı sayfalar iki sütun kutu olarak durur.
-    if root.state.mode == 2: Rectangle {
-        vertical-stretch: 1;
-        property <int> rows: ceil(root.state.lines.length / 2);
-        for line[i] in root.state.lines: Rectangle {
-            property <bool> wide: i == root.state.lines.length - 1 && mod(i, 2) == 0;
-            x: mod(i, 2) * (parent.width + 8px) / 2;
-            y: floor(i / 2) * (parent.height + 8px) / parent.rows;
-            width: self.wide ? parent.width : (parent.width - 8px) / 2;
-            height: (parent.height + 8px) / parent.rows - 8px;
-            border-radius: 16px;
-            background: page-touch.has-hover ? root.tint.with-alpha(22%) : Theme.pill;
-            VerticalLayout {
-                alignment: center;
-                spacing: 8px;
-                padding: 6px;
-                Icon { text: line.glyph; font-size: 20px; color: root.tint; }
-                Text { text: line.title; color: Theme.text; font-size: 11px; font-weight: 600; horizontal-alignment: center; wrap: word-wrap; }
-            }
-            page-touch := TouchArea { clicked => { PanelData.line-clicked(root.index, i); } }
-        }
-    }
-    if root.state.mode == 0: Lines {
-        vertical-stretch: 1;
-        gap: 4px;
-        card: root.index;
-        lines: root.state.lines;
-        tint: root.tint;
-        if root.state.lines.length == 0: Text {
-            width: 100%;
-            text: root.state.note;
-            color: Theme.muted;
-            font-size: 12px;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-        }
-    }
-    if root.state.note != "" && root.state.lines.length > 0 && root.kind-notes: Soft { text: root.state.note; wrap: word-wrap; }
-    in property <bool> kind-notes;
-    if root.state.ask != "": HorizontalLayout {
-        spacing: 6px;
-        entry := Field {
-            horizontal-stretch: 1;
-            accent: root.tint;
-            placeholder: root.state.ask;
-            input-type: root.state.secret ? InputType.password : InputType.text;
-            wants-keyboard => { PanelData.wants-keyboard(); }
-            escaped => { PanelData.escaped(); }
-            accepted(text) => { PanelData.card-text(root.index, text); entry.text = ""; }
-        }
-        // Enter'ı bilmeyen de ilerleyebilsin.
-        IconButton {
-            size: 34px;
-            filled: true;
-            accent: root.tint;
-            on-accent: root.on-tint;
-            enabled: entry.text != "";
-            glyph: root.state.secret ? "\u{E73E}" : "\u{E72A}";
-            label: root.state.secret ? @tr("Bağla") : @tr("Devam");
-            clicked => { PanelData.card-text(root.index, entry.text); entry.text = ""; }
-        }
-    }
-    if root.state.actions.length > 0: HorizontalLayout {
-        spacing: 6px;
-        for action[i] in root.state.actions: Chip {
-            accent: root.tint;
-            on-accent: root.on-tint;
-            horizontal-stretch: i == 0 ? 1 : 0;
-            filled: i == 0 && !(root.kind-notes && root.state.lines.length > 0);
-            text: action;
-            clicked => { PanelData.card-action(root.index, i); }
-        }
-    }
-}
-
 component ClockCard inherits StateCard {
     spacing: 10px;
     alignment: center;
@@ -1255,10 +1162,6 @@ export component CardBody inherits Rectangle {
     in property <int> index;
     in property <float> hue;
     in property <string> name;
-    in property <string> glyph;
-    property <bool> serves: root.kind == CardKind.limits || root.kind == CardKind.cursor || root.kind == CardKind.gmail || root.kind == CardKind.events
-        || root.kind == CardKind.github || root.kind == CardKind.linear || root.kind == CardKind.stripe || root.kind == CardKind.shopify
-        || root.kind == CardKind.youtube;
     if root.kind == CardKind.clock: ClockCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.sun: SunCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.moon: MoonCard { index: root.index; hue: root.hue; name: root.name; }
@@ -1279,7 +1182,6 @@ export component CardBody inherits Rectangle {
         || root.kind == CardKind.markets || root.kind == CardKind.favorites || root.kind == CardKind.recent: ListCard { index: root.index; hue: root.hue; name: root.name; }
     if root.kind == CardKind.news: ListCard { index: root.index; hue: root.hue; name: root.name; wrap: true; browse: true; }
     if root.kind == CardKind.agenda: AgendaCard { index: root.index; hue: root.hue; name: root.name; }
-    if root.serves: ServiceCard { index: root.index; hue: root.hue; name: root.name; glyph: root.glyph; kind-notes: root.kind == CardKind.limits; }
     if root.kind == CardKind.calendar: CalendarCard { hue: root.hue; }
     if root.kind == CardKind.weather: WeatherCard { hue: root.hue; }
     if root.kind == CardKind.todos: TodosCard { hue: root.hue; }
