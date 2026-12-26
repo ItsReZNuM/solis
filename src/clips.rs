@@ -111,7 +111,7 @@ fn describe(item: &Copied) -> (String, String) {
     match item {
         Copied::Text(text) if clipboard::looks_secret(text) => ("••••••••".into(), tr("Parola olabilir, gizlendi").into()),
         Copied::Text(text) => {
-            let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(160).collect();
+            let line: String = crate::matching::one_line(&text).chars().take(160).collect();
             let count = text.lines().filter(|l| !l.trim().is_empty()).count();
             let more = if count > 1 { trf!("{} satır", count) } else { String::new() };
             (line, more)

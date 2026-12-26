@@ -5,7 +5,7 @@ use std::error::Error;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use slint::winit_030::WinitWindowAccessor;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::Graphics::Gdi::{CreateRectRgn, RDW_INTERNALPAINT, RedrawWindow, SetWindowRgn};
+use windows::Win32::Graphics::Gdi::{CreateRectRgn, CreateRoundRectRgn, RDW_INTERNALPAINT, RedrawWindow, SetWindowRgn};
 use windows::Win32::System::Ole::RevokeDragDrop;
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -44,6 +44,11 @@ pub fn prepare(hwnd: HWND, click_through: bool) {
 pub fn clip(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) {
     // Bölge Windows'a geçer, silinmez.
     unsafe { SetWindowRgn(hwnd, Some(CreateRectRgn(x, y, x + width, y + height)), true) };
+}
+
+/// `clip` gibi, ama iki ucu yarım daire.
+pub fn clip_round(hwnd: HWND, x: i32, y: i32, width: i32, height: i32) {
+    unsafe { SetWindowRgn(hwnd, Some(CreateRoundRectRgn(x, y, x + width, y + height, height, height)), true) };
 }
 
 /// Windows, katmanlı bir pencere yeniden görününce çizim istemez. Gizliyken

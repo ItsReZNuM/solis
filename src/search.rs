@@ -762,7 +762,7 @@ fn always(text: &str) -> [Entry; ALWAYS] {
         },
         Entry {
             title: trf!("Yapılacaklara ekle: {}", text),
-            detail: tr("Adanın panelindeki listeye").into(),
+            detail: tr("Dinamik adanın listesine").into(),
             glyph: "\u{E73A}",
             icon: None,
             letter: String::new(),

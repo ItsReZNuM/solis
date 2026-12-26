@@ -7,9 +7,9 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Bu betik yalnızca GitHub Actions i
 function Say($text) { Write-Host "::notice title=Paket::$text" }
 $sdk = (Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' | Sort-Object FullName | Select-Object -Last 1).FullName
 $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Solis Deneme' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-Export-Certificate $cert -FilePath target\store\deneme.cer | Out-Null
+Export-Certificate -Cert $cert -FilePath target\store\deneme.cer | Out-Null
 Say 'sertifika hazır'
-Import-Certificate target\store\deneme.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Import-Certificate -FilePath target\store\deneme.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 Copy-Item target\store\solis.msix target\store\deneme.msix
 & $sdk sign /fd SHA256 /sha1 $cert.Thumbprint target\store\deneme.msix
 if ($LASTEXITCODE) { throw 'imzalanamadı' }

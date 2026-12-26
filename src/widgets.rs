@@ -102,11 +102,10 @@ macro_rules! cards {
 
 kinds! {
     Apps Apps 0 -1 (Favorites) "\u{E737}" "Açık pencereler" "Açık pencerelerin simgeleri.";
-    Island Island 0 285 () "\u{E8D6}" "Ada" "Saat, müzik ve sayaç. Üstüne gelince panel açılır.";
+    Island Island 0 285 () "\u{E8D6}" "Dinamik ada" "Saat, müzik ve sayaç. Üstüne gelince panel açılır.";
     Start Start 0 255 () "\u{E71D}" "Başlat" "Uygulama aramasını açar.";
     SearchBox Search 0 -1 () "\u{E721}" "Arama kutusu" "Uygulama, dosya ve ayar arar.";
-    Status Status 0 55 () "\u{E713}" "Hızlı ayarlar" "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır.";
-    QuickPanel Quick 0 255 () "\u{E9E9}" "Hızlı panel" "Hızlı ayarları açar. Tekerlekle sesi değiştirir.";
+    QuickPanel Quick 0 255 () "\u{E9E9}" "Hızlı panel" "Ağ, Bluetooth, ses ve parlaklık. Tekerlekle sesi değiştirir.";
     Tray Tray 0 -1 () "\u{E70E}" "Tepsi" "Arka planda çalışan uygulamalar.";
     Edit Button 0 -1 () "\u{E70F}" "Düzenle" "Barı düzenlemeyi açar.";
     Separator Separator 0 -1 () "\u{E784}" "Ayraç" "İki widget'ın arasına ince çizgi.";

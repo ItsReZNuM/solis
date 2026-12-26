@@ -290,8 +290,8 @@ msgstr "Заряд {}%"
 msgid "Bu bilgisayarda Bluetooth yok."
 msgstr "На этом компьютере нет Bluetooth."
 
-msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
-msgstr "Нет сопряжённых устройств. Добавьте их стрелкой на плитке Bluetooth в быстрых настройках."
+msgid "Eşleşmiş cihaz yok. Hızlı paneldeki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "Нет сопряжённых устройств. Добавьте их стрелкой на плитке Bluetooth в быстрой панели."
 
 msgid "Gecikmeli"
 msgstr "С задержкой"
@@ -1259,8 +1259,8 @@ msgstr "Откроется в браузере по умолчанию"
 msgid "Yapılacaklara ekle: {}"
 msgstr "Добавить в дела: {}"
 
-msgid "Adanın panelindeki listeye"
-msgstr "В список на панели острова"
+msgid "Dinamik adanın listesine"
+msgstr "В список динамического острова"
 
 msgid "Bugün boş"
 msgstr "Сегодня ничего нет"
@@ -1382,8 +1382,8 @@ msgstr "Solis открывает Win+V"
 msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
 msgstr "Копии хранятся в памяти, закреплённые остаются"
 
-msgid "Ekran görüntüsü adada belirsin"
-msgstr "Показывать снимки экрана у острова"
+msgid "Ekran görüntüsü dinamik adada belirsin"
+msgstr "Показывать снимки экрана в динамическом острове"
 
 msgid "Oradan istediğin yere sürüklenir"
 msgstr "Оттуда их можно перетащить куда угодно"
@@ -1757,8 +1757,8 @@ msgstr "Значки открытых окон."
 msgid "Uygulamalar"
 msgstr "Приложения"
 
-msgid "Ada"
-msgstr "Остров"
+msgid "Dinamik ada"
+msgstr "Динамический остров"
 
 msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
 msgstr "Часы, музыка и таймер. Наведите мышь, чтобы открыть панель."
@@ -1772,17 +1772,11 @@ msgstr "Поле поиска"
 msgid "Uygulama, dosya ve ayar arar."
 msgstr "Находит приложения, файлы и параметры."
 
-msgid "Hızlı ayarlar"
-msgstr "Быстрые настройки"
-
-msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
-msgstr "Сеть, звук и батарея. Колесо меняет громкость, щелчок открывает быстрые настройки."
-
 msgid "Hızlı panel"
 msgstr "Быстрая панель"
 
-msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
-msgstr "Открывает быстрые настройки. Колесо меняет громкость."
+msgid "Ağ, Bluetooth, ses ve parlaklık. Tekerlekle sesi değiştirir."
+msgstr "Сеть, Bluetooth, звук и яркость. Колесо меняет громкость."
 
 msgid "Tepsi"
 msgstr "Область уведомлений"
@@ -2443,12 +2437,6 @@ msgstr "В этот день ничего нет. Пишите ниже, мож�
 
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "Новое дело. Со временем: 14:30 встреча"
-
-msgid "Şehir seçilmedi"
-msgstr "Город не выбран"
-
-msgid "Şehrini \"Beş günlük hava\" kartından yaz."
-msgstr "Укажите город на карточке \"Погода на пять дней\"."
 
 msgid "Aklındakini yaz, kendiliğinden kaydolur."
 msgstr "Пишите, что на уме, всё сохраняется само."

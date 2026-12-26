@@ -173,7 +173,7 @@ mod tests {
     #[test]
     fn every_profile_remembers_its_own_bar() {
         let (plain, mut busy) = (Layout::default(), Layout::default());
-        busy.left.push(Kind::Clock);
+        busy.left.push(Kind::Ram);
         let config = Config::default();
         let tall = Config { height: 60, ..config };
         let mut book = Book::default();

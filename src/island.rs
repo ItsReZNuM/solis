@@ -446,6 +446,11 @@ impl Island {
         self.panel.set_open(false);
         self.panel.set_editing(false);
         PanelData::get(&self.panel).set_weather_picking(false);
+        // Yarım kalan arama, kart yeniden açılınca karşısına çıkmasın.
+        if !self.places.borrow().is_empty() || !self.has_place() {
+            self.show_places(Ok(Vec::new()));
+            PanelData::get(&self.panel).set_weather_status("".into());
+        }
         self.hide_timer.start(TimerMode::SingleShot, FADE, || {
             with_app(|app| {
                 let _ = app.island.panel.hide();
@@ -859,6 +864,7 @@ impl Island {
         if name.trim().is_empty() {
             return;
         }
+        self.show_places(Ok(Vec::new()));
         PanelData::get(&self.panel).set_weather_status(tr("Aranıyor…").into());
         weather::find_places(
             name,

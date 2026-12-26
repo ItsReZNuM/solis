@@ -8,6 +8,9 @@ export component Tooltip inherits Window {
     // Eksi değilse yazının yerine simge, çubuk ve yüzde: ses, parlaklık.
     in property <float> level: -1;
     in property <string> glyph;
+    // Etiketin yeri; pencerenin kalanı yok sayılır.
+    out property <length> label-x: pill.x;
+    out property <length> label-width: pill.width;
 
     title: "Solis etiketi";
     no-frame: true;
@@ -16,8 +19,8 @@ export component Tooltip inherits Window {
     width: root.board-width;
     height: 36px;
 
-    Rectangle {
-        x: clamp(root.anchor - self.width / 2, 6px, root.width - self.width - 6px);
+    pill := Rectangle {
+        x: clamp(root.anchor - self.width / 2, 6px, max(6px, root.board-width - self.width - 6px));
         width: root.level >= 0 ? 198px : min(text.preferred-width + 24px, 420px);
         height: 28px;
         border-radius: 14px;

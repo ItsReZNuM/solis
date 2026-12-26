@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="../../docs/img/solis-en.png" alt="Barra do Solis, painel da ilha e configurações rápidas" width="100%">
+<img src="../../docs/img/solis-en.png" alt="Barra do Solis, ilha dinâmica e painel rápido" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 Você organiza</b><br>Mais de 100 widgets: relógio, tempo, calendário, tarefas, sistema, mercados, notícias, notas e mais. Arraste para a barra ou para fora para remover.</td>
-<td width="50%" valign="top"><b>🏝️ A ilha</b><br>Relógio, música e temporizador no meio da barra. Passe o mouse e abre um painel onde o sol ou a lua acompanha o seu dia.</td>
+<td width="50%" valign="top"><b>🏝️ Ilha dinâmica</b><br>Relógio, música e temporizador no meio da barra. Passe o mouse e abre um painel onde o sol ou a lua acompanha o seu dia.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 Encontre tudo</b><br>Aplicativos, arquivos, configurações do Windows, contas e moedas em uma só caixa. Com a tecla Win, se quiser.</td>
-<td width="50%" valign="top"><b>🎛️ Configurações rápidas</b><br>Som, rede, Bluetooth, brilho, modo de energia e volume por aplicativo.</td>
+<td width="50%" valign="top"><b>🎛️ Painel rápido</b><br>Som, rede, Bluetooth, brilho, modo de energia e volume por aplicativo.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 Histórico da área de transferência</b><br>Textos, imagens e arquivos com Win+V. Só na memória; os itens fixados são guardados com criptografia.</td>

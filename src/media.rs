@@ -14,6 +14,8 @@ use windows::Media::Control::{
 use windows::Storage::Streams::{Buffer, DataReader, InputStreamOptions};
 use windows::core::Result;
 
+use crate::matching::one_line;
+
 #[derive(Clone, Default, PartialEq)]
 pub struct Playing {
     /// Çalan uygulamanın kimliği.
@@ -199,8 +201,9 @@ fn read(session: &Session) -> Result<Playing> {
     let (position, length) = timeline(session, playing)?;
     Ok(Playing {
         app: session.SourceAppUserModelId()?.to_string_lossy(),
-        title: properties.Title()?.to_string_lossy(),
-        artist: properties.Artist()?.to_string_lossy(),
+        // Bazı siteler başlığa satır sonu koyar; barda ikinci satır yazıyı yukarı iter.
+        title: one_line(&properties.Title()?.to_string_lossy()),
+        artist: one_line(&properties.Artist()?.to_string_lossy()),
         playing,
         can_next: controls.IsNextEnabled()?,
         can_previous: controls.IsPreviousEnabled()?,

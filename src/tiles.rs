@@ -27,6 +27,7 @@ use crate::catalog;
 use crate::countdown::Countdown;
 use crate::finance::{self, Asset, Range};
 use crate::lens::Job;
+use crate::matching::one_line;
 use crate::meters;
 use crate::weather::Forecast;
 use crate::widgets::{Card, Kind};
@@ -284,7 +285,13 @@ impl Tiles {
         });
     }
 
-    fn set(&self, kind: Kind, tile: Tile) {
+    fn set(&self, kind: Kind, mut tile: Tile) {
+        for text in [&mut tile.text, &mut tile.sub] {
+            // Haber başlığı gibi dışarıdan gelen yazılar satır sonu taşıyabilir; barda tek satır var.
+            if text.contains(['\n', '\r']) {
+                *text = one_line(text).into();
+            }
+        }
         let row = kind as usize;
         if self.model.row_data(row).as_ref() != Some(&tile) {
             self.model.set_row_data(row, tile);
@@ -293,6 +300,7 @@ impl Tiles {
 
     /// Birkaç değerli görünüşler. Diziler aynıysa hiçbir şey baştan çizilmez.
     fn set_row(&self, kind: Kind, tile: Tile, values: Vec<f32>, names: Vec<slint::SharedString>) {
+        let names: Vec<slint::SharedString> = names.iter().map(|name| one_line(name).into()).collect();
         let same = self.model.row_data(kind as usize).is_some_and(|old| old.more.iter().eq(values.iter().copied()) && old.names.iter().eq(names.iter().cloned()));
         if !same {
             self.set(kind, Tile { more: ModelRc::new(VecModel::from(values)), names: ModelRc::new(VecModel::from(names)), ..tile });
@@ -589,7 +597,7 @@ impl Tiles {
     pub fn clipboard_changed(&self, app: &App) {
         if app.board.shows(Kind::Copied) {
             let text = clipboard::text(4096).unwrap_or_default();
-            let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(60).collect();
+            let line: String = one_line(&text).chars().take(60).collect();
             let shown = if line.is_empty() {
                 tr("Yazı yok").into()
             } else if clipboard::looks_secret(&text) {
@@ -1168,7 +1176,7 @@ impl Tiles {
         match kind {
             Kind::Start | Kind::SearchBox => app.search.toggle(app),
             Kind::Tray => self.toggle_tray(app),
-            Kind::Status | Kind::QuickPanel | Kind::Brightness => app.quick.toggle(app, self.center.get()),
+            Kind::QuickPanel | Kind::Brightness => app.quick.toggle(app, self.center.get()),
             Kind::Edit => app.set_editing(!app.bar.editing.get()),
             // Çalan sayaç önce susar.
             Kind::Timer if app.island.countdown().is_some_and(|(.., over)| over) => app.island.cancel_timer(),
@@ -1267,6 +1275,8 @@ impl Tiles {
 
     pub fn open_card(&self, app: &App, kind: Kind) {
         if let Some(card) = kind.info().card {
+            // Şehir daha seçilmediyse hangi hava widget'ı olursa olsun önce o sorulur.
+            let card = if WEATHER.contains(&kind) && !app.island.has_place() { Card::Hourly } else { card };
             cards::prepare(app, kind);
             let center = app.board.center_of(kind).unwrap_or_else(|| self.center.get());
             app.island.toggle_card(app, card, center);
@@ -1275,7 +1285,7 @@ impl Tiles {
 
     fn scrolled(&self, app: &App, kind: Kind, by: i32) {
         match kind {
-            Kind::Volume | Kind::Status | Kind::QuickPanel => app.quick.change_volume(app, Device::Speaker, by as f32 * 0.02),
+            Kind::Volume | Kind::QuickPanel => app.quick.change_volume(app, Device::Speaker, by as f32 * 0.02),
             Kind::Profiles => app.profiles.step(app, -by),
             Kind::Mic => app.quick.change_volume(app, Device::Microphone, by as f32 * 0.02),
             Kind::Brightness => {

@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="../../docs/img/solis-en.png" alt="Solis-Leiste, Inselbereich und Schnelleinstellungen" width="100%">
+<img src="../../docs/img/solis-en.png" alt="Solis-Leiste, dynamische Insel und Schnellzugriff" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 Deine Anordnung</b><br>Über 100 Widgets: Uhr, Wetter, Kalender, Aufgaben, System, Märkte, Nachrichten, Notizen und mehr. Auf die Leiste ziehen, zum Entfernen herunterziehen.</td>
-<td width="50%" valign="top"><b>🏝️ Die Insel</b><br>Uhr, Musik und Timer in der Mitte der Leiste. Beim Darüberfahren öffnet sich ein Bereich, in dem Sonne oder Mond durch deinen Tag wandern.</td>
+<td width="50%" valign="top"><b>🏝️ Dynamische Insel</b><br>Uhr, Musik und Timer in der Mitte der Leiste. Beim Darüberfahren öffnet sich ein Bereich, in dem Sonne oder Mond durch deinen Tag wandern.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 Alles finden</b><br>Apps, Dateien, Windows-Einstellungen, Rechnungen und Währungen in einem Feld. Auf Wunsch per Win-Taste.</td>
-<td width="50%" valign="top"><b>🎛️ Schnelleinstellungen</b><br>Ton, Netzwerk, Bluetooth, Helligkeit, Energiemodus und App-Lautstärken.</td>
+<td width="50%" valign="top"><b>🎛️ Schnellzugriff</b><br>Ton, Netzwerk, Bluetooth, Helligkeit, Energiemodus und App-Lautstärken.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 Zwischenablageverlauf</b><br>Text, Bilder und Dateien mit Win+V. Nur im Arbeitsspeicher; Angeheftetes wird verschlüsselt gespeichert.</td>

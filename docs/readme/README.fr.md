@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="../../docs/img/solis-en.png" alt="Barre Solis, panneau de l'île et réglages rapides" width="100%">
+<img src="../../docs/img/solis-en.png" alt="Barre Solis, île dynamique et panneau rapide" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 Vous l'organisez</b><br>Plus de 100 widgets : horloge, météo, calendrier, tâches, système, marchés, actualités, notes et plus. Glissez-les sur la barre, sortez-les pour les retirer.</td>
-<td width="50%" valign="top"><b>🏝️ L'île</b><br>Horloge, musique et minuteur au centre de la barre. Au survol s'ouvre un panneau où le soleil ou la lune suit votre journée.</td>
+<td width="50%" valign="top"><b>🏝️ Île dynamique</b><br>Horloge, musique et minuteur au centre de la barre. Au survol s'ouvre un panneau où le soleil ou la lune suit votre journée.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 Tout trouver</b><br>Applications, fichiers, paramètres Windows, calculs et devises dans un seul champ. Avec la touche Win si vous le souhaitez.</td>
-<td width="50%" valign="top"><b>🎛️ Réglages rapides</b><br>Son, réseau, Bluetooth, luminosité, mode d'alimentation et volume par application.</td>
+<td width="50%" valign="top"><b>🎛️ Panneau rapide</b><br>Son, réseau, Bluetooth, luminosité, mode d'alimentation et volume par application.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 Historique du presse-papiers</b><br>Textes, images et fichiers avec Win+V. En mémoire seulement ; les éléments épinglés sont chiffrés.</td>

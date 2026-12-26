@@ -38,7 +38,7 @@ pub const SWITCHES: [Switch; 12] = [
     ("\u{E7E8}", "Bilgisayarla birlikte açılsın", "Oturum açılınca bar hazır olur", |c| c.start_with_windows, |c| c.start_with_windows = !c.start_with_windows),
     ("\u{E7F4}", "Bar bütün ekranlarda dursun", "Birden çok ekran bağlıyken her birinde", |c| c.every_screen, |c| c.every_screen = !c.every_screen),
     ("\u{E77F}", "Win+V'yi Solis açsın", "Kopyaladıkların bellekte durur, sabitlediklerin kalır", |c| c.replace_clipboard, |c| c.replace_clipboard = !c.replace_clipboard),
-    ("\u{E722}", "Ekran görüntüsü adada belirsin", "Oradan istediğin yere sürüklenir", |c| c.show_captures, |c| c.show_captures = !c.show_captures),
+    ("\u{E722}", "Ekran görüntüsü dinamik adada belirsin", "Oradan istediğin yere sürüklenir", |c| c.show_captures, |c| c.show_captures = !c.show_captures),
 ];
 
 #[derive(Clone, PartialEq)]

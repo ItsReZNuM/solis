@@ -346,17 +346,17 @@ fn gallery() {
         let limit = |k: &Kind| k.widths().map_or(0.0, |(least, most)| f32::clamp(width, least as f32, most as f32));
         boards.push((format!("dar{width}"), narrow.iter().map(|k| (*k, limit(k))).collect()));
     }
-    boards.push(("edit".into(), [Headset, Tomorrow, Bars, Island, Apps, Explorer, Status, Clock, Tray, Todo].map(|k| (k, 0.0)).to_vec()));
+    boards.push(("edit".into(), [Headset, Tomorrow, Bars, Island, Apps, Explorer, QuickPanel, Clock, Tray, Todo].map(|k| (k, 0.0)).to_vec()));
     for i in 0..3 {
-        boards.push((format!("ustunde{i}"), [Apps, Start, Status, Volume, Tray].map(|k| (k, 0.0)).to_vec()));
+        boards.push((format!("ustunde{i}"), [Apps, Start, QuickPanel, Volume, Tray].map(|k| (k, 0.0)).to_vec()));
     }
     // Solda ve sağda duran bar.
     let tall = |k: &Kind| (*k, 0.0);
     boards.extend(Kind::ALL.chunks(18).enumerate().map(|(page, kinds)| (format!("dik{page}"), kinds.iter().map(tall).collect())));
     for name in ["dik-duzen", "dik-dosya"] {
-        boards.push((name.into(), [Headset, Tomorrow, Bars, Apps, Island, TaskView, Start, Explorer, QuickPanel, Status, Clock, Tray, Todo].iter().map(tall).collect()));
+        boards.push((name.into(), [Headset, Tomorrow, Bars, Apps, Island, TaskView, Start, Explorer, QuickPanel, Clock, Tray, Todo].iter().map(tall).collect()));
     }
-    boards.push(("klasik".into(), [Start, SearchBox, Apps, Tray, Status, Clock, Weather, Island].map(|k| (k, 0.0)).to_vec()));
+    boards.push(("klasik".into(), [Start, SearchBox, Apps, Tray, QuickPanel, Clock, Weather, Island].map(|k| (k, 0.0)).to_vec()));
     for (name, kinds) in boards {
         let editing = name == "edit";
         let bar = Bar::new().unwrap();
@@ -481,6 +481,29 @@ fn gallery() {
             panel.set_wide(840.0);
             shoot("kucuk-panel", 840, 1100, || panel.show().unwrap());
         }
+    }
+
+    // Şehir seçilmemişken hava kartı: önce arama kutusu, sonra bulunan yerler.
+    for (name, found) in [("sehir", 0), ("sehir-bulundu", 4)] {
+        let panel = Panel::new().unwrap();
+        tint(Theme::get(&panel));
+        data(Data::get(&panel));
+        let info = Card::Hourly.info();
+        panel.set_cards(list(
+            Card::ALL
+                .iter()
+                .map(|card| CardItem { kind: card.info().kind, name: card.info().title.into(), glyph: info.glyph.into(), hue: info.hue, span: info.span as i32, column: 0, row: 0, shown: *card == Card::Hourly })
+                .collect(),
+        ));
+        PanelData::get(&panel).set_states(list(vec![Default::default(); Card::ALL.len()]));
+        PanelData::get(&panel).set_weather_places(list((0..found).map(|i| PlaceItem { name: "Ankara".into(), region: format!("Türkiye {i}").into() }).collect()));
+        panel.set_solo(Card::Hourly as i32);
+        panel.set_columns(2);
+        panel.set_rows(1);
+        panel.set_room(320.0);
+        panel.set_anchor(488.0);
+        panel.set_open(true);
+        shoot(name, 976, 320, || panel.show().unwrap());
     }
 
     let quick = Quick::new().unwrap();

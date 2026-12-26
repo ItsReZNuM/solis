@@ -2,6 +2,15 @@
 
 **Türkçe:** `solis.exe` dosyasını indirip çalıştır. Dosya henüz imzalı olmadığı için Windows SmartScreen uyarısı gösterebilir: *Ek bilgi > Yine de çalıştır*.
 
+### New in 1.0.4
+
+- A new install starts with the basics in place: Start, search, dynamic island, open windows, tray, quick panel and clock
+- Pick your city right in the weather widget. Before, you had to find another card for it
+- Fixed a widget breaking its row when a playing video or song had a line break in its title
+- A widget you add settles straight into its place instead of flying in from the edge
+- Quick settings and quick panel opened the same thing, so they are now one widget: quick panel
+- The island is now called dynamic island in every language
+
 ### New in 1.0.3
 
 - The headphone battery widget now also reads wireless headsets that use a USB receiver: SteelSeries Arctis, Logitech G, HyperX Cloud, Corsair and Sony INZONE models, next to Bluetooth ones. Tested on an Arctis Nova 5; the others follow the notes of the [HeadsetControl](https://github.com/Sapd/HeadsetControl) project, so please report a model that shows nothing

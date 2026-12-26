@@ -290,8 +290,8 @@ msgstr "电量 {}%"
 msgid "Bu bilgisayarda Bluetooth yok."
 msgstr "此电脑没有蓝牙。"
 
-msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
-msgstr "没有已配对的设备。可在快速设置中点击蓝牙磁贴的箭头添加。"
+msgid "Eşleşmiş cihaz yok. Hızlı paneldeki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "没有已配对的设备。可在快速面板中点击蓝牙磁贴的箭头添加。"
 
 msgid "Gecikmeli"
 msgstr "延迟"
@@ -1259,8 +1259,8 @@ msgstr "在默认浏览器中打开"
 msgid "Yapılacaklara ekle: {}"
 msgstr "添加到待办：{}"
 
-msgid "Adanın panelindeki listeye"
-msgstr "添加到岛面板中的列表"
+msgid "Dinamik adanın listesine"
+msgstr "加入动态岛的列表"
 
 msgid "Bugün boş"
 msgstr "今天没有安排"
@@ -1382,8 +1382,8 @@ msgstr "由 Solis 打开 Win+V"
 msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
 msgstr "复制内容只在内存中，固定的会保留"
 
-msgid "Ekran görüntüsü adada belirsin"
-msgstr "在岛旁显示屏幕截图"
+msgid "Ekran görüntüsü dinamik adada belirsin"
+msgstr "在动态岛显示截图"
 
 msgid "Oradan istediğin yere sürüklenir"
 msgstr "可从那里拖到任何位置"
@@ -1757,8 +1757,8 @@ msgstr "已打开窗口的图标。"
 msgid "Uygulamalar"
 msgstr "应用"
 
-msgid "Ada"
-msgstr "岛"
+msgid "Dinamik ada"
+msgstr "动态岛"
 
 msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
 msgstr "时钟、音乐和计时器。悬停即可打开面板。"
@@ -1772,17 +1772,11 @@ msgstr "搜索框"
 msgid "Uygulama, dosya ve ayar arar."
 msgstr "查找应用、文件和设置。"
 
-msgid "Hızlı ayarlar"
-msgstr "快速设置"
-
-msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
-msgstr "网络、声音和电池。滚轮调节音量，点击打开快速设置。"
-
 msgid "Hızlı panel"
 msgstr "快速面板"
 
-msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
-msgstr "打开快速设置。滚轮调节音量。"
+msgid "Ağ, Bluetooth, ses ve parlaklık. Tekerlekle sesi değiştirir."
+msgstr "网络、蓝牙、声音和亮度。滚轮调节音量。"
 
 msgid "Tepsi"
 msgstr "托盘"
@@ -2443,12 +2437,6 @@ msgstr "这一天没有安排。在下方输入，可以时间开头。"
 
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "新任务。带时间：14:30 会议"
-
-msgid "Şehir seçilmedi"
-msgstr "未选择城市"
-
-msgid "Şehrini \"Beş günlük hava\" kartından yaz."
-msgstr "请在\"五日天气\"卡片中填写你的城市。"
 
 msgid "Aklındakini yaz, kendiliğinden kaydolur."
 msgstr "写下你的想法，自动保存。"

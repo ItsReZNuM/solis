@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="../../docs/img/solis-tr.png" alt="Solis barı, ada paneli ve hızlı ayarlar" width="100%">
+<img src="../../docs/img/solis-tr.png" alt="Solis barı, dinamik ada ve hızlı panel" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 Düzeni senin</b><br>100'den fazla widget: saat, hava, takvim, yapılacaklar, sistem, piyasalar, haberler, not ve daha fazlası. Bara sürükle, kaldırmak için dışarı çek.</td>
-<td width="50%" valign="top"><b>🏝️ Ada</b><br>Barın ortasında saat, müzik ve zamanlayıcı. Üstüne gelince, güneşin ve ayın gününle birlikte ilerlediği panel açılır.</td>
+<td width="50%" valign="top"><b>🏝️ Dinamik ada</b><br>Barın ortasında saat, müzik ve zamanlayıcı. Üstüne gelince, güneşin ve ayın gününle birlikte ilerlediği panel açılır.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 Her şeyi bul</b><br>Uygulamalar, dosyalar, Windows ayarları, hesaplama ve döviz tek kutuda. İstersen Win tuşuyla açılır.</td>
-<td width="50%" valign="top"><b>🎛️ Hızlı ayarlar</b><br>Ses, ağ, Bluetooth, parlaklık, güç modu ve uygulama sesleri.</td>
+<td width="50%" valign="top"><b>🎛️ Hızlı panel</b><br>Ses, ağ, Bluetooth, parlaklık, güç modu ve uygulama sesleri.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 Kopyalama geçmişi</b><br>Win+V ile yazı, resim ve dosyalar. Yalnızca bellekte durur; sabitlediklerin şifreli saklanır.</td>

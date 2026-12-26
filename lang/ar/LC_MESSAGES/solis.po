@@ -290,8 +290,8 @@ msgstr "الشحن {}%"
 msgid "Bu bilgisayarda Bluetooth yok."
 msgstr "لا يوجد Bluetooth في هذا الحاسوب."
 
-msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
-msgstr "لا توجد أجهزة مقترنة. يمكنك إضافة جهاز من سهم مربع Bluetooth في الإعدادات السريعة."
+msgid "Eşleşmiş cihaz yok. Hızlı paneldeki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "لا توجد أجهزة مقترنة. يمكنك إضافة جهاز من سهم مربع Bluetooth في اللوحة السريعة."
 
 msgid "Gecikmeli"
 msgstr "متأخر"
@@ -1259,8 +1259,8 @@ msgstr "يُفتح في متصفحك الافتراضي"
 msgid "Yapılacaklara ekle: {}"
 msgstr "إضافة إلى المهام: {}"
 
-msgid "Adanın panelindeki listeye"
-msgstr "إلى القائمة في لوحة الجزيرة"
+msgid "Dinamik adanın listesine"
+msgstr "إلى قائمة الجزيرة الديناميكية"
 
 msgid "Bugün boş"
 msgstr "لا شيء اليوم"
@@ -1382,8 +1382,8 @@ msgstr "‏Solis يفتح Win+V"
 msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
 msgstr "تبقى النسخ في الذاكرة، ويُحفظ المثبت منها"
 
-msgid "Ekran görüntüsü adada belirsin"
-msgstr "إظهار لقطات الشاشة عند الجزيرة"
+msgid "Ekran görüntüsü dinamik adada belirsin"
+msgstr "عرض لقطات الشاشة في الجزيرة الديناميكية"
 
 msgid "Oradan istediğin yere sürüklenir"
 msgstr "اسحبها من هناك إلى أي مكان"
@@ -1757,8 +1757,8 @@ msgstr "أيقونات نوافذك المفتوحة."
 msgid "Uygulamalar"
 msgstr "التطبيقات"
 
-msgid "Ada"
-msgstr "الجزيرة"
+msgid "Dinamik ada"
+msgstr "الجزيرة الديناميكية"
 
 msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
 msgstr "الساعة والموسيقى والمؤقت. مرّر الماوس لفتح اللوحة."
@@ -1772,17 +1772,11 @@ msgstr "مربع البحث"
 msgid "Uygulama, dosya ve ayar arar."
 msgstr "يجد التطبيقات والملفات والإعدادات."
 
-msgid "Hızlı ayarlar"
-msgstr "الإعدادات السريعة"
-
-msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
-msgstr "الشبكة والصوت والبطارية. العجلة للصوت، والنقر للإعدادات السريعة."
-
 msgid "Hızlı panel"
 msgstr "اللوحة السريعة"
 
-msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
-msgstr "تفتح الإعدادات السريعة. العجلة تغير الصوت."
+msgid "Ağ, Bluetooth, ses ve parlaklık. Tekerlekle sesi değiştirir."
+msgstr "الشبكة وBluetooth والصوت والسطوع. العجلة تغير الصوت."
 
 msgid "Tepsi"
 msgstr "العلبة"
@@ -2443,12 +2437,6 @@ msgstr "لا شيء في هذا اليوم. اكتب أدناه، وابدأ ب�
 
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "مهمة جديدة. مع وقت: 14:30 اجتماع"
-
-msgid "Şehir seçilmedi"
-msgstr "لم تُختر مدينة"
-
-msgid "Şehrini \"Beş günlük hava\" kartından yaz."
-msgstr "اكتب مدينتك في بطاقة \"طقس خمسة أيام\"."
 
 msgid "Aklındakini yaz, kendiliğinden kaydolur."
 msgstr "اكتب ما يدور في ذهنك، يُحفظ تلقائيًا."

@@ -540,7 +540,7 @@ fn settings_of(kind: Kind) -> Option<(&'static str, &'static str)> {
         Notifications => (tr("Bildirim ayarlarına git"), "ms-settings:notifications"),
         Clipboard | Copied => (tr("Pano ayarlarına git"), "ms-settings:clipboard"),
         Disk | Drives => (tr("Depolama ayarlarına git"), "ms-settings:storagesense"),
-        Status => (tr("Ayarlara git"), "ms-settings:"),
+        QuickPanel => (tr("Ayarlara git"), "ms-settings:"),
         Ram | Cpu | Gpu | CpuGraph | Bars | TopApp | Processes => (tr("Görev Yöneticisi'ni aç"), "taskmgr.exe"),
         _ => return None,
     })

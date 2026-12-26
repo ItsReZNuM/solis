@@ -60,6 +60,45 @@ component Title inherits Text {
     vertical-alignment: center;
 }
 
+// Şehir aranır ve bulunanlardan seçilir.
+component CityPicker inherits VerticalLayout {
+    in property <color> tint;
+    spacing: 6px;
+    alignment: start;
+    Field {
+        accent: root.tint;
+        placeholder: @tr("Şehir yaz, Enter'a bas");
+        wants-keyboard => { PanelData.wants-keyboard(); }
+        escaped => { PanelData.escaped(); }
+        accepted(text) => { PanelData.weather-search(text); }
+    }
+    for place[i] in PanelData.weather-places: Rectangle {
+        height: 38px;
+        border-radius: 9px;
+        background: pick.has-hover ? Theme.hover : transparent;
+        VerticalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            alignment: center;
+            Text { text: place.name; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
+            Text { text: place.region; color: Theme.muted; font-size: 11px; overflow: elide; }
+        }
+        pick := TouchArea { clicked => { PanelData.weather-pick(i); } }
+    }
+    if PanelData.weather-status != "": Text {
+        text: PanelData.weather-status;
+        color: Theme.muted;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+    if PanelData.weather-status == "" && PanelData.weather-city == "" && PanelData.weather-places.length == 0: Text {
+        text: @tr("Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir.");
+        color: Theme.muted;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+}
+
 component WeatherCard inherits VerticalLayout {
     in property <float> hue;
     property <color> tint: Theme.tint(root.hue);
@@ -80,42 +119,7 @@ component WeatherCard inherits VerticalLayout {
             clicked => { PanelData.weather-picking = !PanelData.weather-picking; }
         }
     }
-    if PanelData.weather-picking || PanelData.weather-city == "": VerticalLayout {
-        spacing: 6px;
-        alignment: start;
-        Field {
-            accent: root.tint;
-            placeholder: @tr("Şehir yaz, Enter'a bas");
-            wants-keyboard => { PanelData.wants-keyboard(); }
-        escaped => { PanelData.escaped(); }
-            accepted(text) => { PanelData.weather-search(text); }
-        }
-        for place[i] in PanelData.weather-places: Rectangle {
-            height: 38px;
-            border-radius: 9px;
-            background: pick.has-hover ? Theme.hover : transparent;
-            VerticalLayout {
-                padding-left: 10px;
-                padding-right: 10px;
-                alignment: center;
-                Text { text: place.name; color: Theme.text; font-size: 12px; font-weight: 600; overflow: elide; }
-                Text { text: place.region; color: Theme.muted; font-size: 11px; overflow: elide; }
-            }
-            pick := TouchArea { clicked => { PanelData.weather-pick(i); } }
-        }
-        if PanelData.weather-status != "": Text {
-            text: PanelData.weather-status;
-            color: Theme.muted;
-            font-size: 11px;
-            wrap: word-wrap;
-        }
-        if PanelData.weather-status == "" && PanelData.weather-city == "" && PanelData.weather-places.length == 0: Text {
-            text: @tr("Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir.");
-            color: Theme.muted;
-            font-size: 11px;
-            wrap: word-wrap;
-        }
-    }
+    if PanelData.weather-picking || PanelData.weather-city == "": CityPicker { tint: root.tint; }
     if !PanelData.weather-picking && PanelData.weather-city != "" && PanelData.weather-temperature == "": VerticalLayout {
         alignment: center;
         spacing: 10px;
@@ -642,7 +646,21 @@ component YearCard inherits StateCard {
 }
 
 component HourlyCard inherits StateCard {
-    HorizontalLayout {
+    // Şehir burada da seçilir; başka karta gitmek gerekmez.
+    property <bool> asking: PanelData.weather-picking || PanelData.weather-city == "";
+    if root.asking: HorizontalLayout {
+        height: 24px;
+        Title { horizontal-stretch: 1; text: @tr("Hava durumu"); }
+        if PanelData.weather-city != "": IconButton {
+            size: 24px;
+            glyph-size: 12px;
+            glyph: "\u{E711}";
+            tint: Theme.muted;
+            clicked => { PanelData.weather-picking = false; }
+        }
+    }
+    if root.asking: CityPicker { vertical-stretch: 1; tint: root.tint; }
+    if !root.asking: HorizontalLayout {
         height: 92px;
         VerticalLayout {
             horizontal-stretch: 1;
@@ -663,17 +681,18 @@ component HourlyCard inherits StateCard {
                     alignment: center;
                     spacing: 2px;
                     Text { text: PanelData.weather-text; color: Theme.text; font-size: 14px; font-weight: 600; overflow: elide; }
-                    Soft { text: PanelData.weather-city == "" ? @tr("Şehir seçilmedi") : PanelData.weather-city; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 4px;
+                        Soft { text: PanelData.weather-city; vertical-alignment: center; }
+                        IconButton { size: 20px; glyph-size: 10px; glyph: "\u{E70F}"; tint: Theme.muted; clicked => { PanelData.weather-picking = true; } }
+                    }
                 }
             }
         }
         if PanelData.weather-temperature != "": SkyIcon { sky: PanelData.weather-sky; width: 92px; height: 92px; }
     }
-    if PanelData.weather-city == "": Rectangle {
-        vertical-stretch: 1;
-        Soft { width: 100%; wrap: word-wrap; horizontal-alignment: center; text: @tr("Şehrini \"Beş günlük hava\" kartından yaz."); }
-    }
-    if PanelData.weather-city != "": HorizontalLayout {
+    if !root.asking: HorizontalLayout {
         vertical-stretch: 1;
         spacing: 4px;
         for hour[i] in Data.hours: Rectangle {
@@ -690,7 +709,7 @@ component HourlyCard inherits StateCard {
             }
         }
     }
-    HorizontalLayout {
+    if !root.asking: HorizontalLayout {
         height: 32px;
         for line in root.state.lines: HorizontalLayout {
             horizontal-stretch: 1;

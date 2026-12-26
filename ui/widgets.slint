@@ -4,7 +4,7 @@ import { SkyIcon } from "sky.slint";
 
 export enum WidgetStyle {
     apps, island, tile, button, ring, analog, date, graph, net, battery,
-    music, controls, weather, moon, separator, space, status, tray,
+    music, controls, weather, moon, separator, space, tray,
     flip, binary, hours, quote, bars, quick, agenda, start, search
 }
 
@@ -423,22 +423,16 @@ component SeparatorWidget inherits HorizontalLayout {
     VerticalLayout { alignment: center; Rectangle { width: 1px; height: 16px; background: Theme.muted.with-alpha(35%); } }
 }
 
-component StatusWidget inherits Cell {
-    gap: 12px;
-    // Farenin altındaki öne çıkar; tekerlek her yerinde sesi değiştirir.
-    VerticalLayout { alignment: center; Lift { glyph: Data.network-glyph; tint: root.tint; up: root.has-hover && root.pointer < sound.x - 6px; } }
-    sound := VerticalLayout {
-        alignment: center;
-        Lift { glyph: Data.volume-glyph; tint: root.tint; up: root.has-hover && root.pointer >= sound.x - 6px && root.pointer < sound.x + 22px; }
-    }
-    if Data.battery-present: VerticalLayout { alignment: center; BatteryGlyph { tint: root.tint; } }
-}
-
 // Hızlı panelin kendi işareti: iki sürgü, biri açık biri kapalı. Üstüne
 // gelince düğmeleri yer değiştirir.
 component QuickWidget inherits Cell {
     pad: 7px;
-    VerticalLayout {
+    gap: 12px;
+    // Klasik düzende Windows'taki gibi ağın, sesin ve pilin simgesi durur.
+    if Theme.plain: VerticalLayout { alignment: center; Lift { glyph: Data.network-glyph; tint: root.tint; up: root.has-hover; } }
+    if Theme.plain: VerticalLayout { alignment: center; Lift { glyph: Data.volume-glyph; tint: root.tint; up: root.has-hover; } }
+    if Theme.plain && Data.battery-present: VerticalLayout { alignment: center; BatteryGlyph { tint: root.tint; } }
+    if !Theme.plain: VerticalLayout {
         alignment: center;
         Rectangle {
             width: 26px;
@@ -794,7 +788,7 @@ component AppsWidget inherits Rectangle {
 // Ada: boştayken saat, müzik çalarken kapak ve kontroller, sayaç varken kalan süre.
 component IslandWidget inherits Rectangle {
     accessible-role: text;
-    accessible-label: Data.timer-active ? Data.timer-text : Data.media-active ? Data.media-title : @tr("Ada");
+    accessible-label: Data.timer-active ? Data.timer-text : Data.media-active ? Data.media-title : @tr("Dinamik ada");
     in property <color> tint: Theme.accent;
     in property <brush> surface: Theme.island;
     // Kullanıcının seçtiği en büyük genişlik, 0 ise kendi ölçüsü.
@@ -950,7 +944,7 @@ component IslandWidget inherits Rectangle {
 // Dik barın adası: üstte kapak, günün yolu ya da sayaç, altta düğme.
 component UprightIsland inherits Rectangle {
     accessible-role: text;
-    accessible-label: Data.timer-active ? Data.timer-text : Data.media-active ? Data.media-title : @tr("Ada");
+    accessible-label: Data.timer-active ? Data.timer-text : Data.media-active ? Data.media-title : @tr("Dinamik ada");
     in property <color> tint: Theme.accent;
     in property <brush> surface: Theme.island;
     property <bool> media: Data.media-active && !Data.timer-over;
@@ -1089,8 +1083,8 @@ component UprightWidget inherits VerticalLayout {
                 if root.style == WidgetStyle.moon: MoonFace { width: 20px; height: 20px; phase: tile.value; }
                 if root.style == WidgetStyle.battery: BatteryGlyph { tint: cell.tint; }
                 if root.style == WidgetStyle.tray: Lift { glyph: "\u{E70E}"; size: 12px; tint: cell.has-hover ? Theme.text : Theme.muted; up: cell.has-hover; }
-                if root.style == WidgetStyle.quick: Lift { glyph: "\u{E9E9}"; tint: cell.tint; up: cell.has-hover; }
-                if root.style == WidgetStyle.status: VerticalLayout {
+                if root.style == WidgetStyle.quick && !Theme.plain: Lift { glyph: "\u{E9E9}"; tint: cell.tint; up: cell.has-hover; }
+                if root.style == WidgetStyle.quick && Theme.plain: VerticalLayout {
                     spacing: 6px;
                     Lift { glyph: Data.network-glyph; tint: cell.tint; }
                     Lift { glyph: Data.volume-glyph; tint: cell.tint; }
@@ -1228,8 +1222,13 @@ export component WidgetHost inherits Rectangle {
     background: root.ghost ? Theme.panel : transparent;
     border-radius: 8px;
     visible: item.shown;
-    animate x, y { duration: item.dragging || item.resizing ? 0ms : 340ms; easing: Motion.soft; }
-    animate width, height { duration: item.resizing ? 0ms : 340ms; easing: Motion.soft; }
+    // Yeni eklenen widget önce yerine oturur; eni ve yeri ancak ondan sonra kayarak değişir.
+    property <bool> settled;
+    changed shown => { if (!self.shown) { root.settled = false; } }
+    property <bool> shown: item.shown;
+    Timer { interval: 80ms; running: root.shown && !root.settled && root.target > 0px; triggered => { root.settled = true; } }
+    animate x, y { duration: !root.settled || item.dragging || item.resizing ? 0ms : 340ms; easing: Motion.soft; }
+    animate width, height { duration: !root.settled || item.resizing ? 0ms : 340ms; easing: Motion.soft; }
 
     changed target => { root.width-changed(self.target); }
     init => { root.width-changed(self.target); }
@@ -1255,7 +1254,6 @@ export component WidgetHost inherits Rectangle {
         if root.flat && item.style == WidgetStyle.analog: AnalogWidget { index: root.index; hue: item.hue; }
         if root.flat && item.style == WidgetStyle.battery: BatteryWidget { index: root.index; limit: item.limit; hue: item.hue; }
         if root.flat && item.style == WidgetStyle.music: MusicWidget { index: root.index; limit: item.limit; hue: item.hue; }
-        if root.flat && item.style == WidgetStyle.status: StatusWidget { index: root.index; hue: item.hue; }
         if root.flat && item.style == WidgetStyle.quick: QuickWidget { index: root.index; hue: item.hue; }
         if root.flat && item.style == WidgetStyle.agenda: AgendaWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }
         if root.flat && item.style == WidgetStyle.hours: HoursWidget { index: root.index; limit: item.limit; hue: item.hue; tile: Data.tiles[root.index]; }

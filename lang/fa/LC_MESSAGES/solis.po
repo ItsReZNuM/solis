@@ -290,8 +290,8 @@ msgstr "شارژ {}٪"
 msgid "Bu bilgisayarda Bluetooth yok."
 msgstr "این رایانه بلوتوث ندارد."
 
-msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
-msgstr "دستگاه جفت‌شده‌ای نیست. از پیکان کاشی بلوتوث در تنظیمات سریع دستگاه اضافه کنید."
+msgid "Eşleşmiş cihaz yok. Hızlı paneldeki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "دستگاه جفت‌شده‌ای نیست. از پیکان کاشی بلوتوث در پنل سریع دستگاه اضافه کنید."
 
 msgid "Gecikmeli"
 msgstr "با تأخیر"
@@ -1259,8 +1259,8 @@ msgstr "در مرورگر پیش‌فرض باز می‌شود"
 msgid "Yapılacaklara ekle: {}"
 msgstr "افزودن به کارها: {}"
 
-msgid "Adanın panelindeki listeye"
-msgstr "به فهرست پنل جزیره"
+msgid "Dinamik adanın listesine"
+msgstr "به فهرست جزیره پویا"
 
 msgid "Bugün boş"
 msgstr "امروز خالی است"
@@ -1382,8 +1382,8 @@ msgstr "‏Solis تاریخچه Win+V را باز کند"
 msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
 msgstr "رونوشت‌ها در حافظه می‌مانند، سنجاق‌شده‌ها حفظ می‌شوند"
 
-msgid "Ekran görüntüsü adada belirsin"
-msgstr "نمایش نماگرفت کنار جزیره"
+msgid "Ekran görüntüsü dinamik adada belirsin"
+msgstr "نمایش نماگرفت در جزیره پویا"
 
 msgid "Oradan istediğin yere sürüklenir"
 msgstr "از آنجا به هر جا بکشید"
@@ -1757,8 +1757,8 @@ msgstr "نماد پنجره‌های باز شما."
 msgid "Uygulamalar"
 msgstr "برنامه‌ها"
 
-msgid "Ada"
-msgstr "جزیره"
+msgid "Dinamik ada"
+msgstr "جزیره پویا"
 
 msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
 msgstr "ساعت، موسیقی و زمان‌سنج. برای باز شدن پنل ماوس را رویش ببرید."
@@ -1772,17 +1772,11 @@ msgstr "کادر جستجو"
 msgid "Uygulama, dosya ve ayar arar."
 msgstr "برنامه‌ها، پرونده‌ها و تنظیمات را پیدا می‌کند."
 
-msgid "Hızlı ayarlar"
-msgstr "تنظیمات سریع"
-
-msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
-msgstr "شبکه، صدا و باتری. چرخ ماوس صدا را تغییر می‌دهد، کلیک تنظیمات سریع را باز می‌کند."
-
 msgid "Hızlı panel"
 msgstr "پنل سریع"
 
-msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
-msgstr "تنظیمات سریع را باز می‌کند. چرخ ماوس صدا را تغییر می‌دهد."
+msgid "Ağ, Bluetooth, ses ve parlaklık. Tekerlekle sesi değiştirir."
+msgstr "شبکه، بلوتوث، صدا و روشنایی. چرخ ماوس صدا را تغییر می‌دهد."
 
 msgid "Tepsi"
 msgstr "سینی"
@@ -2443,12 +2437,6 @@ msgstr "این روز خالی است. پایین بنویسید، اگر خوا
 
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "کار تازه. با ساعت: 14:30 جلسه"
-
-msgid "Şehir seçilmedi"
-msgstr "شهری انتخاب نشده"
-
-msgid "Şehrini \"Beş günlük hava\" kartından yaz."
-msgstr "شهرتان را در کارت \"هوای پنج‌روزه\" بنویسید."
 
 msgid "Aklındakini yaz, kendiliğinden kaydolur."
 msgstr "هرچه در ذهن دارید بنویسید، خودش ذخیره می‌شود."

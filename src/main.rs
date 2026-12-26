@@ -927,10 +927,15 @@ impl App {
         } else {
             (bar.left, self.bar_length())
         };
-        self.tooltip.set_label(label);
+        // Pencere başlıklarında satır sonu olabilir.
+        self.tooltip.set_label(matching::one_line(&label).into());
         self.tooltip.set_anchor((x - left) as f32 / scale);
         self.tooltip.set_board_width(width);
         popup::place(self.tooltip_hwnd, left, top);
+        // Bazı bilgisayarlarda saydam pencerenin boş yeri de açık bir şerit gibi görünüyor.
+        let scale = self.tooltip.window().scale_factor();
+        let (x, width) = (self.tooltip.get_label_x() * scale, self.tooltip.get_label_width() * scale);
+        popup::clip_round(self.tooltip_hwnd, x.floor() as i32 - 1, (4.0 * scale).floor() as i32 - 1, width.ceil() as i32 + 3, (28.0 * scale).ceil() as i32 + 3);
         popup::show_quietly(self.tooltip_hwnd);
         if let Err(e) = self.tooltip.show() {
             log(&format!("etiket gösterilemedi: {e}"));

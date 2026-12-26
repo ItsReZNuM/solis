@@ -195,6 +195,15 @@ fn load(dir: &Path, classic: bool) -> std::io::Result<Layout> {
     Layout::load(&file(dir, classic)).map(|layout| Layout { classic, ..layout })
 }
 
+/// Hiç düzenlenmemiş tahta. Dizüstünde pil de görünür.
+fn first(battery: bool) -> Layout {
+    let mut layout = Layout::default();
+    if battery {
+        layout.put(Kind::Battery, Zone::Right, 1);
+    }
+    layout
+}
+
 /// Dosyadaki yerleşim; klasik düzen ilk kez açılıyorsa hazır hali.
 fn open(dir: &Path, classic: bool) -> Layout {
     load(dir, classic).unwrap_or_else(|e| {
@@ -203,7 +212,7 @@ fn open(dir: &Path, classic: bool) -> Layout {
             crate::log(&format!("yerleşim okunamadı: {e}"));
             crate::config::set_aside(&file(dir, classic));
         }
-        let layout = if classic { load(dir, false).unwrap_or_default().to_classic() } else { Layout::default() };
+        let layout = if classic { load(dir, false).unwrap_or_default().to_classic() } else { first(crate::system::battery().present) };
         if fresh && classic {
             write(dir, &layout);
         }
@@ -584,6 +593,12 @@ impl Board {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn laptops_start_with_their_battery_shown() {
+        assert_eq!(first(true).right, [Kind::Tray, Kind::Battery, Kind::QuickPanel, Kind::Clock]);
+        assert_eq!(first(false), Layout::default());
+    }
 
     #[test]
     fn each_arrangement_keeps_its_own_file() {

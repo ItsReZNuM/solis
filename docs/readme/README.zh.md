@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="../../docs/img/solis-en.png" alt="Solis 任务栏、岛面板和快速设置" width="100%">
+<img src="../../docs/img/solis-en.png" alt="Solis 任务栏、动态岛和快速面板" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 布局由你决定</b><br>100 多个小组件：时钟、天气、日历、待办、系统、市场、新闻、笔记等。拖到任务栏上即可添加，拖出即可移除。</td>
-<td width="50%" valign="top"><b>🏝️ 岛</b><br>任务栏中央的时钟、音乐和计时器。悬停即可打开面板，太阳或月亮随你的一天移动。</td>
+<td width="50%" valign="top"><b>🏝️ 动态岛</b><br>任务栏中央的时钟、音乐和计时器。悬停即可打开面板，太阳或月亮随你的一天移动。</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 一处查找</b><br>应用、文件、Windows 设置、计算和汇率都在一个搜索框里。也可以用 Win 键打开。</td>
-<td width="50%" valign="top"><b>🎛️ 快速设置</b><br>声音、网络、蓝牙、亮度、电源模式和各应用音量。</td>
+<td width="50%" valign="top"><b>🎛️ 快速面板</b><br>声音、网络、蓝牙、亮度、电源模式和各应用音量。</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 剪贴板历史记录</b><br>用 Win+V 查看文字、图片和文件。只保存在内存中；固定的内容会加密保存。</td>

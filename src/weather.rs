@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::lang::tr;
 use crate::calendar::Date;
 use crate::http;
+use crate::matching::one_line;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Place {
@@ -138,8 +139,8 @@ fn parse_places(body: &str) -> Result<Vec<Place>, String> {
         .results
         .into_iter()
         .map(|f| Place {
-            region: [f.admin1.filter(|a| *a != f.name), f.country].into_iter().flatten().collect::<Vec<_>>().join(", "),
-            name: f.name,
+            region: [f.admin1.filter(|a| *a != f.name), f.country].into_iter().flatten().map(|part| one_line(&part)).collect::<Vec<_>>().join(", "),
+            name: one_line(&f.name),
             latitude: f.latitude,
             longitude: f.longitude,
         })

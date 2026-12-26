@@ -520,7 +520,7 @@ impl Cards {
                         ..none
                     },
                     None if app.quick.status().bluetooth.is_none() => CardState { big: tr("Bu bilgisayarda Bluetooth yok.").into(), ..none },
-                    None => CardState { big: tr("Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin.").into(), ..none },
+                    None => CardState { big: tr("Eşleşmiş cihaz yok. Hızlı paneldeki Bluetooth kutusunun okundan cihaz ekleyebilirsin.").into(), ..none },
                 };
                 (state, lines)
             }

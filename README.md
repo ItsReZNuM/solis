@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="docs/img/solis-en.png" alt="Solis bar, its island panel and quick settings" width="100%">
+<img src="docs/img/solis-en.png" alt="Solis bar, its dynamic island panel and quick panel" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 A bar you arrange</b><br>Over 100 widgets: clock, weather, calendar, tasks, system, markets, news, notes and more. Drag them onto the bar, drag them off to remove.</td>
-<td width="50%" valign="top"><b>🏝️ The island</b><br>Clock, music and timer in the middle of the bar. Hover to open a panel whose sun or moon moves through your day.</td>
+<td width="50%" valign="top"><b>🏝️ Dynamic island</b><br>Clock, music and timer in the middle of the bar. Hover to open a panel whose sun or moon moves through your day.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 Find anything</b><br>Apps, files, Windows settings, sums and currencies in one box. Opens with the Win key if you like.</td>
-<td width="50%" valign="top"><b>🎛️ Quick settings</b><br>Sound, network, Bluetooth, brightness, power mode and app volumes.</td>
+<td width="50%" valign="top"><b>🎛️ Quick panel</b><br>Sound, network, Bluetooth, brightness, power mode and app volumes.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 Clipboard history</b><br>Text, images and files with Win+V. Kept in memory only; pinned items are stored encrypted.</td>

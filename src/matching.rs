@@ -1,5 +1,10 @@
 //! Aramada eşleşme puanı.
 
+/// Satır sonları ve art arda boşluklar tek boşluk olur.
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Büyük küçük harf ve Türkçe işaret farkını kaldırır: "Çalışma" → "calisma".
 pub fn fold(text: &str) -> String {
     text.chars()
@@ -84,6 +89,13 @@ mod tests {
     fn better_matches_rank_higher() {
         let ranked = [s("word", "Word"), s("word", "WordPad"), s("word", "Microsoft Word"), s("word", "Passwords")];
         assert!(ranked.windows(2).all(|w| w[0] > w[1]), "{ranked:?}");
+    }
+
+    /// Bardaki yazı tek satırdır; ikinci satır yazıyı yukarı iter.
+    #[test]
+    fn titles_with_line_breaks_become_one_line() {
+        assert_eq!(one_line("You choose what\r\n\n goes on it.  "), "You choose what goes on it.");
+        assert_eq!(one_line("Tek satır"), "Tek satır");
     }
 
     #[test]

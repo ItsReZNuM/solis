@@ -28,7 +28,7 @@ fn first_cards() -> Vec<Card> {
     vec![Card::Hourly, Card::Calendar, Card::Todos]
 }
 
-/// Hızlı ayarların kutuları.
+/// Hızlı panelin kutuları.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Switch {
@@ -101,7 +101,9 @@ fn meaning<'de, T: Deserialize<'de>>(name: String) -> Option<T> {
 
 /// Bilinmeyen adlar atlanır, yerleşimin geri kalanı durur. İki kez yazılanın ilki geçerli.
 fn known<'de, D: Deserializer<'de>, T: Deserialize<'de> + Copy + PartialEq>(from: D) -> Result<Vec<T>, D::Error> {
-    let mut items = Vec::<String>::deserialize(from)?.into_iter().filter_map(meaning).collect();
+    let names = Vec::<String>::deserialize(from)?.into_iter();
+    // "Hızlı ayarlar" 1.0.4'te hızlı panelle birleşti; koyduğu yerde artık o durur.
+    let mut items = names.map(|name| if name == "status" { "quickpanel".into() } else { name }).filter_map(meaning).collect();
     drop_repeats(&mut items, &mut Vec::new());
     Ok(items)
 }
@@ -128,7 +130,7 @@ pub struct Layout {
     /// Ada panelindeki kartlar, soldan sağa ve yukarıdan aşağı.
     #[serde(default = "first_cards", deserialize_with = "known")]
     pub panel: Vec<Card>,
-    /// Hızlı ayarların kutuları.
+    /// Hızlı panelin kutuları.
     #[serde(default = "first_switches", deserialize_with = "known")]
     pub quick: Vec<Switch>,
     /// Kullanıcının seçtiği genişlikler, mantıksal piksel. Yazılmayanlar içeriğine göre.
@@ -143,18 +145,20 @@ pub struct Layout {
 }
 
 impl Default for Layout {
-    /// Açık pencereler hazır gelir, geri kalanı kullanıcıya kalmış.
+    /// Windows'un çubuğunda alışılan her şey ve dinamik ada hazır gelir, geri
+    /// kalanı kullanıcıya kalmış.
     fn default() -> Self {
-        Self { left: vec![], center: vec![Kind::Apps], right: vec![], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new(), classic: false, align: Align::Center }
+        use Kind::*;
+        Self { left: vec![Start, SearchBox], center: vec![Island, Apps], right: vec![Tray, QuickPanel, Clock], panel: first_cards(), quick: first_switches(), widths: BTreeMap::new(), classic: false, align: Align::Center }
     }
 }
 
 impl Layout {
     /// Windows'un kendi çubuğundaki gibi: ortada başlat, arama ve uygulamalar,
-    /// sağda tepsi, ağ ile ses ve saat. Panel ve hızlı ayarlar eskisi gibi kalır.
+    /// sağda tepsi, ağ ile ses ve saat. Adanın ve hızlı panelin içi eskisi gibi kalır.
     pub fn to_classic(&self) -> Self {
         use Kind::*;
-        Self { left: vec![], center: vec![Start, SearchBox, Apps], right: vec![Tray, Status, Clock], widths: BTreeMap::new(), classic: true, ..self.clone() }
+        Self { left: vec![], center: vec![Start, SearchBox, Apps], right: vec![Tray, QuickPanel, Clock], widths: BTreeMap::new(), classic: true, ..self.clone() }
     }
 
     fn pad(&self, kind: Kind) -> f32 {
@@ -195,7 +199,7 @@ impl Layout {
             path,
             &format!(
                 "# Barın yerleşimi. Sağ tık > Düzenle bu dosyayı yazar.\n# Widget'lar:\n{}\
-                 # Ada panelinin kartları (panel):\n{}# Hızlı ayarların kutuları (quick):\n{}\
+                 # Ada panelinin kartları (panel):\n{}# Hızlı panelin kutuları (quick):\n{}\
                  # Widget genişlikleri (piksel): [widths] altına todo = 120 gibi.\n\n{body}",
                 names(Kind::ALL),
                 names(Card::ALL),
@@ -450,9 +454,28 @@ mod tests {
     }
 
     #[test]
-    fn open_windows_are_on_the_board_by_default() {
-        assert!(Layout::default().contains(Apps));
-        assert!(!Layout::default().contains(Clock));
+    fn the_first_board_has_what_a_taskbar_has() {
+        let first = Layout::default();
+        assert!([Start, SearchBox, Island, Apps, Tray, QuickPanel, Clock].iter().all(|kind| first.contains(*kind)));
+        // Dar ekranda, müzik çalarken de hiçbiri ötekinin üstüne binmez.
+        let fixed = |kind| match kind {
+            Island => 320.0,
+            SearchBox => 188.0,
+            Clock => 90.0,
+            _ => 44.0,
+        };
+        let width = |kind| if kind == Apps { first.room_for_apps(1280.0, 10.0, fixed) } else { fixed(kind) };
+        assert!(width(Apps) > 300.0, "{}", width(Apps));
+        let placed = first.positions(1280.0, 10.0, width);
+        assert!(placed.windows(2).all(|pair| pair[0].1 + width(pair[0].0) <= pair[1].1), "{placed:?}");
+    }
+
+    /// Eskiden iki ayrı widget'tı ve ikisi de aynı paneli açıyordu.
+    #[test]
+    fn old_quick_settings_become_the_quick_panel() {
+        let right = |text: &str| Layout::parse(&format!("right = [{text}]")).unwrap().right;
+        assert_eq!(right(r#""tray", "status", "clock""#), [Tray, QuickPanel, Clock]);
+        assert_eq!(right(r#""quickpanel", "status", "tray""#), [QuickPanel, Tray]);
     }
 
     #[test]
@@ -480,7 +503,7 @@ mod tests {
         let starts = |align| Layout { align, ..sample() }.positions(1000.0, 0.0, hundred);
         assert_eq!(starts(Align::Left), [(Clock, 131.0), (Apps, 13.0), (Ram, 786.0), (Battery, 887.0)]);
         assert_eq!(starts(Align::Right), [(Clock, 13.0), (Apps, 668.0), (Ram, 786.0), (Battery, 887.0)]);
-        let alone = Layout { align: Align::Right, ..Layout::default() };
+        let alone = Layout { align: Align::Right, left: vec![], right: vec![], ..sample() };
         assert_eq!(alone.positions(1000.0, 10.0, hundred), [(Apps, 877.0)]);
     }
 
@@ -493,7 +516,7 @@ mod tests {
         let empty = |align, x| Layout { align, center: vec![], ..sample() }.target(Apps, x, 1000.0, 0.0, hundred);
         assert_eq!([20.0, 90.0].map(|x| empty(Align::Left, x)), [(Zone::Center, 0), (Zone::Left, 1)]);
         assert_eq!(empty(Align::Right, 700.0), (Zone::Center, 0));
-        let bare = |align, x| Layout { align, center: vec![], ..Layout::default() }.target(Apps, x, 1000.0, 0.0, hundred).0;
+        let bare = |align, x| Layout { align, left: vec![], center: vec![], right: vec![], ..Layout::default() }.target(Apps, x, 1000.0, 0.0, hundred).0;
         assert_eq!([100.0, 400.0, 900.0].map(|x| bare(Align::Left, x)), [Zone::Center, Zone::Left, Zone::Right]);
         assert_eq!([100.0, 600.0, 900.0].map(|x| bare(Align::Right, x)), [Zone::Left, Zone::Center, Zone::Right]);
         // Uygulamalar barın çoğunu kaplasa da ondan sonraki sol bölgeye bırakılabilir.

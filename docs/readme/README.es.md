@@ -22,7 +22,7 @@
 
 <br><br>
 
-<img src="../../docs/img/solis-en.png" alt="Barra de Solis, panel de la isla y ajustes rápidos" width="100%">
+<img src="../../docs/img/solis-en.png" alt="Barra de Solis, isla dinámica y panel rápido" width="100%">
 
 </div>
 
@@ -31,11 +31,11 @@
 <table>
 <tr>
 <td width="50%" valign="top"><b>🧩 Tú la ordenas</b><br>Más de 100 widgets: reloj, tiempo, calendario, tareas, sistema, mercados, noticias, notas y más. Arrástralos a la barra o sácalos para quitarlos.</td>
-<td width="50%" valign="top"><b>🏝️ La isla</b><br>Reloj, música y temporizador en el centro de la barra. Pasa el ratón y se abre un panel donde el sol o la luna recorren tu día.</td>
+<td width="50%" valign="top"><b>🏝️ Isla dinámica</b><br>Reloj, música y temporizador en el centro de la barra. Pasa el ratón y se abre un panel donde el sol o la luna recorren tu día.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>🔎 Encuéntralo todo</b><br>Aplicaciones, archivos, ajustes de Windows, cálculos y divisas en un solo cuadro. Con la tecla Win, si quieres.</td>
-<td width="50%" valign="top"><b>🎛️ Ajustes rápidos</b><br>Sonido, red, Bluetooth, brillo, modo de energía y volumen por aplicación.</td>
+<td width="50%" valign="top"><b>🎛️ Panel rápido</b><br>Sonido, red, Bluetooth, brillo, modo de energía y volumen por aplicación.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><b>📋 Historial del portapapeles</b><br>Texto, imágenes y archivos con Win+V. Solo en memoria; lo anclado se guarda cifrado.</td>

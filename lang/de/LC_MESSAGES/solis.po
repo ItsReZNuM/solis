@@ -290,8 +290,8 @@ msgstr "{} % Akku"
 msgid "Bu bilgisayarda Bluetooth yok."
 msgstr "Dieser Computer hat kein Bluetooth."
 
-msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
-msgstr "Keine gekoppelten Geräte. Füge eines über den Pfeil der Bluetooth-Kachel in den Schnelleinstellungen hinzu."
+msgid "Eşleşmiş cihaz yok. Hızlı paneldeki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "Keine gekoppelten Geräte. Füge eines über den Pfeil der Bluetooth-Kachel im Schnellzugriff hinzu."
 
 msgid "Gecikmeli"
 msgstr "Verzögert"
@@ -1259,8 +1259,8 @@ msgstr "Öffnet sich im Standardbrowser"
 msgid "Yapılacaklara ekle: {}"
 msgstr "Zu den Aufgaben: {}"
 
-msgid "Adanın panelindeki listeye"
-msgstr "In die Liste im Inselbereich"
+msgid "Dinamik adanın listesine"
+msgstr "In die Liste der dynamischen Insel"
 
 msgid "Bugün boş"
 msgstr "Heute nichts"
@@ -1382,8 +1382,8 @@ msgstr "Solis öffnet Win+V"
 msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
 msgstr "Kopien bleiben im Speicher, angeheftete bleiben erhalten"
 
-msgid "Ekran görüntüsü adada belirsin"
-msgstr "Bildschirmfotos an der Insel zeigen"
+msgid "Ekran görüntüsü dinamik adada belirsin"
+msgstr "Screenshots in der dynamischen Insel zeigen"
 
 msgid "Oradan istediğin yere sürüklenir"
 msgstr "Von dort überallhin ziehen"
@@ -1757,8 +1757,8 @@ msgstr "Symbole deiner offenen Fenster."
 msgid "Uygulamalar"
 msgstr "Apps"
 
-msgid "Ada"
-msgstr "Insel"
+msgid "Dinamik ada"
+msgstr "Dynamische Insel"
 
 msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
 msgstr "Uhr, Musik und Timer. Zum Öffnen des Bereichs darüberfahren."
@@ -1772,17 +1772,11 @@ msgstr "Suchfeld"
 msgid "Uygulama, dosya ve ayar arar."
 msgstr "Findet Apps, Dateien und Einstellungen."
 
-msgid "Hızlı ayarlar"
-msgstr "Schnelleinstellungen"
-
-msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
-msgstr "Netzwerk, Ton und Akku. Mausrad für Lautstärke, Klick für Schnelleinstellungen."
-
 msgid "Hızlı panel"
 msgstr "Schnellzugriff"
 
-msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
-msgstr "Öffnet die Schnelleinstellungen. Mausrad ändert die Lautstärke."
+msgid "Ağ, Bluetooth, ses ve parlaklık. Tekerlekle sesi değiştirir."
+msgstr "Netzwerk, Bluetooth, Ton und Helligkeit. Mausrad ändert die Lautstärke."
 
 msgid "Tepsi"
 msgstr "Infobereich"
@@ -2443,12 +2437,6 @@ msgstr "Nichts an diesem Tag. Schreibe unten, gern mit einer Uhrzeit vorn."
 
 msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
 msgstr "Neue Aufgabe. Mit Uhrzeit: 14:30 Besprechung"
-
-msgid "Şehir seçilmedi"
-msgstr "Keine Stadt gewählt"
-
-msgid "Şehrini \"Beş günlük hava\" kartından yaz."
-msgstr "Gib deine Stadt auf der Karte \"Fünf-Tage-Wetter\" ein."
 
 msgid "Aklındakini yaz, kendiliğinden kaydolur."
 msgstr "Schreib auf, was dir einfällt, es speichert sich selbst."
