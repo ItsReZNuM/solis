@@ -140,8 +140,12 @@ export component Bar inherits Window {
         animate x, y { duration: 260ms; easing: Motion.soft; }
     }
 
+    property <bool> opened;
+    Timer { interval: 1s; running: !root.opened; triggered => { root.opened = true; } }
+
     for item[i] in root.widgets: WidgetHost {
         item: item;
+        late: root.opened;
         index: i;
         depth: root.depth;
         editing: root.editing;
