@@ -10,13 +10,13 @@
 <p>Pick your widgets, drag them where you want, choose a theme. Close it and the Windows taskbar comes right back.</p>
 
 <p>
-<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<a href="https://github.com/canraenn9/solis/releases/latest"><img src="https://img.shields.io/github/v/release/canraenn9/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
 <img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
 <img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
 <a href="LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
 </p>
 
-<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ Download for Windows</a></h3>
+<h3><a href="https://github.com/canraenn9/solis/releases/latest">⬇ Download for Windows</a></h3>
 
 <sub><b>English</b> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.de.md">Deutsch</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.fr.md">Français</a> · <a href="docs/readme/README.pt.md">Português</a> · <a href="docs/readme/README.ru.md">Русский</a> · <a href="docs/readme/README.ar.md">العربية</a> · <a href="docs/readme/README.fa.md">فارسی</a> · <a href="docs/readme/README.zh.md">中文</a></sub>
 
@@ -51,7 +51,7 @@
 
 ## Install
 
-1. Download **solis.exe** from the [latest release](https://github.com/UmutCanYT2009/solis/releases/latest).
+1. Download **solis.exe** from the [latest release](https://github.com/canraenn9/solis/releases/latest).
 2. Run it and choose what Solis should take over. If it starts with the computer, it copies itself to `%USERPROFILE%\.solis\bin`.
 3. Right-click the bar and choose **Edit bar** to make it yours.
 
@@ -80,7 +80,7 @@ You need [Rust](https://rustup.rs) and [w64devkit](https://github.com/skeeto/w64
 # once, after installing w64devkit
 Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
 
-git clone https://github.com/UmutCanYT2009/solis.git
+git clone https://github.com/canraenn9/solis.git
 cd solis
 cargo test
 cargo build --release
@@ -90,7 +90,7 @@ The result is `target\release\solis.exe`. Settings live in `%USERPROFILE%\.solis
 
 ## Contributing
 
-Bug reports, ideas and translation fixes are welcome in [Issues](https://github.com/UmutCanYT2009/solis/issues). Each language is one file: `lang/<code>/LC_MESSAGES/solis.po`.
+Bug reports, ideas and translation fixes are welcome in [Issues](https://github.com/canraenn9/solis/issues). Each language is one file: `lang/<code>/LC_MESSAGES/solis.po`.
 
 ## License
 

@@ -469,7 +469,7 @@ fn update(icons: &mut Vec<Live>, note: Note) -> (bool, bool) {
         live.hidden = note.state & NIS_HIDDEN.0 != 0;
     }
     if has(NIF_ICON) {
-        live.pixels = icon::pixels_of(HICON(note.icon as i32 as isize as *mut _)).map(Picture);
+        live.pixels = icon::pixels_of(HICON(note.icon as i32 as isize as *mut _)).map(icon::rim).map(Picture);
     }
     (gone || *live != before, true)
 }

@@ -10,13 +10,13 @@
 <p>Выберите виджеты, расставьте их, подберите тему. Закроете Solis, и панель задач Windows сразу вернётся.</p>
 
 <p>
-<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<a href="https://github.com/canraenn9/solis/releases/latest"><img src="https://img.shields.io/github/v/release/canraenn9/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
 <img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
 <img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
 </p>
 
-<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ Скачать для Windows</a></h3>
+<h3><a href="https://github.com/canraenn9/solis/releases/latest">⬇ Скачать для Windows</a></h3>
 
 <sub><a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt.md">Português</a> · <b>Русский</b> · <a href="README.ar.md">العربية</a> · <a href="README.fa.md">فارسی</a> · <a href="README.zh.md">中文</a></sub>
 
@@ -51,7 +51,7 @@
 
 ## Установка
 
-1. Скачайте **solis.exe** из [последнего выпуска](https://github.com/UmutCanYT2009/solis/releases/latest).
+1. Скачайте **solis.exe** из [последнего выпуска](https://github.com/canraenn9/solis/releases/latest).
 2. Запустите и выберите, что Solis возьмёт на себя. Если он запускается вместе с компьютером, то копирует себя в `%USERPROFILE%\.solis\bin`.
 3. Щёлкните панель правой кнопкой и выберите **Изменить панель**.
 
@@ -80,7 +80,7 @@
 # once, after installing w64devkit
 Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
 
-git clone https://github.com/UmutCanYT2009/solis.git
+git clone https://github.com/canraenn9/solis.git
 cd solis
 cargo test
 cargo build --release
@@ -90,7 +90,7 @@ cargo build --release
 
 ## Участие
 
-Сообщения об ошибках, идеи и правки перевода ждём в [Issues](https://github.com/UmutCanYT2009/solis/issues). Каждый язык это один файл: `lang/<код>/LC_MESSAGES/solis.po`.
+Сообщения об ошибках, идеи и правки перевода ждём в [Issues](https://github.com/canraenn9/solis/issues). Каждый язык это один файл: `lang/<код>/LC_MESSAGES/solis.po`.
 
 ## Лицензия
 

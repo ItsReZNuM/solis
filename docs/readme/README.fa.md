@@ -12,13 +12,13 @@
 <p>ابزارک‌ها را انتخاب کنید، هر جا خواستید بکشید و پوسته‌ای برگزینید. با بستن آن، نوار وظیفه ویندوز فوراً برمی‌گردد.</p>
 
 <p>
-<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<a href="https://github.com/canraenn9/solis/releases/latest"><img src="https://img.shields.io/github/v/release/canraenn9/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
 <img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
 <img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
 </p>
 
-<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ دانلود برای ویندوز</a></h3>
+<h3><a href="https://github.com/canraenn9/solis/releases/latest">⬇ دانلود برای ویندوز</a></h3>
 
 <sub><a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <b>فارسی</b> · <a href="README.zh.md">中文</a></sub>
 
@@ -53,7 +53,7 @@
 
 ## نصب
 
-1. پرونده **solis.exe** را از [آخرین نسخه](https://github.com/UmutCanYT2009/solis/releases/latest) دانلود کنید.
+1. پرونده **solis.exe** را از [آخرین نسخه](https://github.com/canraenn9/solis/releases/latest) دانلود کنید.
 2. آن را اجرا کنید و انتخاب کنید Solis چه کارهایی را بر عهده بگیرد. اگر همراه رایانه شروع شود، خود را در <code dir="ltr">%USERPROFILE%&#92;.solis&#92;bin</code> رونوشت می‌کند.
 3. روی نوار راست‌کلیک کنید و **ویرایش نوار** را بزنید.
 
@@ -83,7 +83,7 @@ Solis نه سرور دارد، نه حساب کاربری و نه ردیابی،
 # once, after installing w64devkit
 Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
 
-git clone https://github.com/UmutCanYT2009/solis.git
+git clone https://github.com/canraenn9/solis.git
 cd solis
 cargo test
 cargo build --release
@@ -95,7 +95,7 @@ cargo build --release
 
 ## مشارکت
 
-گزارش خطا، ایده و اصلاح ترجمه در [Issues](https://github.com/UmutCanYT2009/solis/issues) خوش‌آمد است. هر زبان یک پرونده است: <code dir="ltr">lang/&lt;code&gt;/LC&#95;MESSAGES/solis.po</code>.
+گزارش خطا، ایده و اصلاح ترجمه در [Issues](https://github.com/canraenn9/solis/issues) خوش‌آمد است. هر زبان یک پرونده است: <code dir="ltr">lang/&lt;code&gt;/LC&#95;MESSAGES/solis.po</code>.
 
 ## مجوز
 

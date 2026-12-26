@@ -28,7 +28,7 @@ type Pixels = SharedPixelBuffer<Rgba8Pixel>;
 pub fn of_window(hwnd: HWND, store_app: bool) -> (Face, isize) {
     let own = window_icon(hwnd);
     // Mağaza uygulamalarının penceresi ortak bir çerçeveye ait, simgesi kimliğinden bulunur.
-    let from_window = || own.and_then(pixels_of).map(Image::from_rgba8_premultiplied);
+    let from_window = || own.and_then(pixels_of).map(|p| Image::from_rgba8_premultiplied(plate(p)));
     let from_app = || app_id(hwnd).and_then(|id| shell_image(&format!("shell:AppsFolder\\{id}")));
     let from_exe = || exe_path(hwnd).and_then(|path| shell_image(&path));
     let image = if store_app { from_app().or_else(from_window) } else { from_window().or_else(from_app) };
@@ -153,7 +153,7 @@ fn square(name: &str, size: i32, flags: SIIGBF) -> Option<Pixels> {
         let rows = GetDIBits(dc, bitmap, 0, size as u32, Some(pixels.as_mut_ptr().cast()), &mut info, DIB_RGB_COLORS);
         let _ = DeleteDC(dc);
         let _ = DeleteObject(bitmap.into());
-        (rows == size).then(|| pixels_from(&pixels, size)).map(|p| if flags == SIIGBF_ICONONLY { rim(p) } else { p })
+        (rows == size).then(|| pixels_from(&pixels, size)).map(|p| if flags == SIIGBF_ICONONLY { plate(p) } else { p })
     }
 }
 
@@ -166,7 +166,7 @@ pub fn pixels_of(icon: HICON) -> Option<Pixels> {
     for (pixel, white) in pixels.as_chunks_mut::<4>().0.iter_mut().zip(white.as_chunks::<4>().0) {
         pixel[3] = alpha([pixel[0], pixel[1], pixel[2]], [white[0], white[1], white[2]]);
     }
-    pixels.iter().any(|b| *b != 0).then(|| rim(pixels_from(&pixels, SIZE_PX)))
+    pixels.iter().any(|b| *b != 0).then(|| pixels_from(&pixels, SIZE_PX))
 }
 
 fn alpha(on_black: [u8; 3], on_white: [u8; 3]) -> u8 {
@@ -329,25 +329,75 @@ pub fn visible(image: Image) -> Image {
     image.to_rgba8_premultiplied().filter(|p| p.width() > 0).map_or(image, |p| Image::from_rgba8_premultiplied(rim(p)))
 }
 
-/// Bembeyaz simge açık temada, simsiyah simge koyu temada kaybolur. Öyle olanın
-/// çevresine ters renkte ince bir gölge girer; kendi zemininde gölge görünmez.
-fn rim(pixels: Pixels) -> Pixels {
-    let (width, height) = (pixels.width() as usize, pixels.height() as usize);
-    let from = pixels.as_slice();
+/// Bembeyaz simge açık temada, simsiyah simge koyu temada kaybolur. Öyle olan
+/// simgeye yakışan zeminin tonu: beyaza siyah (0), siyaha beyaz (255).
+fn ink(pixels: &Pixels) -> Option<u32> {
     let (mut full, mut pale, mut dark) = (0, 0, 0);
-    for p in from.iter().filter(|p| p.a > 128) {
+    for p in pixels.as_slice().iter().filter(|p| p.a > 128) {
         full += 1;
         pale += (p.r.min(p.g).min(p.b) as u32 * 100 >= p.a as u32 * 88) as usize;
         dark += (p.r.max(p.g).max(p.b) as u32 * 100 <= p.a as u32 * 22) as usize;
     }
     let most = full * 97 / 100;
-    let ink = if pale > most {
-        0
+    if pale > most {
+        Some(0)
     } else if dark > most {
-        255
+        Some(255)
     } else {
+        None
+    }
+}
+
+/// Tek renk uygulama simgesi (ChatGPT'ninki gibi), ters renkte yuvarlak köşeli
+/// bir zemine oturur. Gölge, ince çizgilerin arasını doldurup logoyu bozardı.
+fn plate(pixels: Pixels) -> Pixels {
+    let Some(ink) = ink(&pixels) else { return pixels };
+    let side = pixels.width().min(pixels.height());
+    let at = |i: usize| (i as u32 % pixels.width(), i as u32 / pixels.width());
+    let drawn: Vec<(u32, u32)> = pixels.as_slice().iter().enumerate().filter(|(_, p)| p.a > 24).map(|(i, _)| at(i)).collect();
+    // Zaten dolu bir kare olan simgenin kendi zemini vardır.
+    if drawn.len() * 10 > pixels.as_slice().len() * 9 || drawn.is_empty() {
         return pixels;
-    };
+    }
+    let ends = |of: fn(&(u32, u32)) -> u32| (drawn.iter().map(of).min().unwrap_or(0), drawn.iter().map(of).max().unwrap_or(0) + 1);
+    let ((left, right), (top, bottom)) = (ends(|p| p.0), ends(|p| p.1));
+    // Çizimin kendisi, boş kenarları olmadan, bir karenin ortasında.
+    let (wide, high) = (right - left, bottom - top);
+    let square = wide.max(high);
+    let mut mark = Pixels::new(square, square);
+    for y in 0..high {
+        let to = ((y + (square - high) / 2) * square + (square - wide) / 2) as usize;
+        let from = ((top + y) * pixels.width() + left) as usize;
+        mark.make_mut_slice()[to..to + wide as usize].copy_from_slice(&pixels.as_slice()[from..from + wide as usize]);
+    }
+    let size = (side * 74 / 100).clamp(1, square);
+    let mark = shrink(&mark, size);
+    let mut out = Pixels::new(side, side);
+    let (half, radius) = (side as f32 / 2.0, side as f32 * 0.24);
+    let start = (side - size) / 2;
+    let ground = if ink == 0 { [24u32, 24, 28] } else { [244, 244, 246] };
+    for (i, to) in out.make_mut_slice().iter_mut().enumerate() {
+        let (x, y) = (i as u32 % side, i as u32 / side);
+        // Yuvarlak köşeli karenin kenarına uzaklık; kenar noktaları yarı saydam.
+        let far = |v: u32| ((v as f32 + 0.5 - half).abs() - (half - radius)).max(0.0);
+        let cover = ((radius - far(x).hypot(far(y)) + 0.5).clamp(0.0, 1.0) * 255.0) as u32;
+        let over = if (start..start + size).contains(&x) && (start..start + size).contains(&y) {
+            mark.as_slice()[((y - start) * size + x - start) as usize]
+        } else {
+            Rgba8Pixel::default()
+        };
+        let mix = |top: u8, ground: u32| (top as u32 + ground * cover / 255 * (255 - over.a as u32) / 255).min(255) as u8;
+        *to = Rgba8Pixel { r: mix(over.r, ground[0]), g: mix(over.g, ground[1]), b: mix(over.b, ground[2]), a: mix(over.a, 255) };
+    }
+    out
+}
+
+/// Tepsinin küçük simgelerine zemin sığmaz; tek renk olanın çevresine ters
+/// renkte ince bir gölge girer. Kendi zemininde gölge görünmez.
+pub fn rim(pixels: Pixels) -> Pixels {
+    let Some(ink) = ink(&pixels) else { return pixels };
+    let (width, height) = (pixels.width() as usize, pixels.height() as usize);
+    let from = pixels.as_slice();
     let reach = (width / 24).max(1);
     let mut out = pixels.clone();
     for (i, to) in out.make_mut_slice().iter_mut().enumerate().filter(|(i, _)| from[*i].a < 255) {
@@ -363,7 +413,7 @@ fn rim(pixels: Pixels) -> Pixels {
 
 #[cfg(test)]
 mod tests {
-    use super::{Pixels, Rgba8Pixel, alpha, pixels_from, rim, shrink};
+    use super::{Pixels, Rgba8Pixel, alpha, pixels_from, plate, rim, shrink};
 
     #[test]
     fn white_icons_get_a_dark_rim_and_colored_ones_stay() {
@@ -377,6 +427,42 @@ mod tests {
         assert_eq!((white.as_slice()[11], white.as_slice()[0].a), (Rgba8Pixel::new(0, 0, 0, 153), 0));
         assert_eq!(rim(dot(Rgba8Pixel::new(0, 0, 0, 255))).as_slice()[13], Rgba8Pixel::new(153, 153, 153, 153));
         assert_eq!(rim(dot(Rgba8Pixel::new(200, 30, 30, 255))).as_slice()[11].a, 0);
+    }
+
+    #[test]
+    fn one_colored_app_icons_sit_on_a_plate() {
+        let ring = |c: u8| {
+            let mut pixels = Pixels::new(48, 48);
+            for (i, p) in pixels.make_mut_slice().iter_mut().enumerate() {
+                let far = (i as f32 % 48.0 - 23.5).hypot((i / 48) as f32 - 23.5);
+                *p = if (16.0..20.0).contains(&far) { Rgba8Pixel::new(c, c, c, 255) } else { Rgba8Pixel::default() };
+            }
+            pixels
+        };
+        let middle = 24 * 48 + 24;
+        let white = plate(ring(255));
+        assert_eq!((white.width(), white.as_slice()[middle]), (48, Rgba8Pixel::new(24, 24, 28, 255)));
+        assert_eq!(white.as_slice()[0].a, 0);
+        assert!(white.as_slice().iter().any(|p| p.r == 255));
+        assert_eq!(plate(ring(0)).as_slice()[middle], Rgba8Pixel::new(244, 244, 246, 255));
+        // Renkli simge ve kendi zemini olan simge olduğu gibi kalır.
+        assert_eq!(plate(ring(120)).as_slice(), ring(120).as_slice());
+        let mut full = Pixels::new(48, 48);
+        full.make_mut_slice().fill(Rgba8Pixel::new(255, 255, 255, 255));
+        assert_eq!(plate(full.clone()).as_slice(), full.as_slice());
+    }
+
+    /// Bu bilgisayardaki uygulama simgeleri, 48 noktalık kareler halinde ham RGBA.
+    #[test]
+    #[ignore = "gerçek simgeleri dosyaya yazar"]
+    fn write_real_icons() {
+        let (send, receive) = std::sync::mpsc::channel();
+        crate::catalog::programs(move |programs| send.send(programs).unwrap());
+        let names = receive.recv().unwrap().into_iter().map(|p| format!("shell:AppsFolder\\{}", p.id)).collect();
+        let (send, receive) = std::sync::mpsc::channel();
+        crate::catalog::icons(names, move |_, pixels| send.send(pixels).unwrap());
+        let bytes: Vec<u8> = receive.iter().flatten().flat_map(|p| p.as_slice().iter().flat_map(|p| [p.r, p.g, p.b, p.a]).collect::<Vec<u8>>()).collect();
+        std::fs::write(std::env::var("SOLIS_OUT").unwrap(), bytes).unwrap();
     }
 
     #[test]

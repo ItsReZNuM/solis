@@ -10,13 +10,13 @@
 <p>Choisissez vos widgets, glissez-les où vous voulez, prenez un thème. À la fermeture, la barre de Windows revient aussitôt.</p>
 
 <p>
-<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<a href="https://github.com/canraenn9/solis/releases/latest"><img src="https://img.shields.io/github/v/release/canraenn9/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
 <img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
 <img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
 </p>
 
-<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ Télécharger pour Windows</a></h3>
+<h3><a href="https://github.com/canraenn9/solis/releases/latest">⬇ Télécharger pour Windows</a></h3>
 
 <sub><a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <b>Français</b> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.fa.md">فارسی</a> · <a href="README.zh.md">中文</a></sub>
 
@@ -51,7 +51,7 @@
 
 ## Installation
 
-1. Téléchargez **solis.exe** depuis la [dernière version](https://github.com/UmutCanYT2009/solis/releases/latest).
+1. Téléchargez **solis.exe** depuis la [dernière version](https://github.com/canraenn9/solis/releases/latest).
 2. Lancez-le et choisissez ce que Solis prend en charge. S'il démarre avec l'ordinateur, il se copie dans `%USERPROFILE%\.solis\bin`.
 3. Clic droit sur la barre, puis **Modifier la barre**.
 
@@ -80,7 +80,7 @@ Il faut [Rust](https://rustup.rs) et [w64devkit](https://github.com/skeeto/w64de
 # once, after installing w64devkit
 Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
 
-git clone https://github.com/UmutCanYT2009/solis.git
+git clone https://github.com/canraenn9/solis.git
 cd solis
 cargo test
 cargo build --release
@@ -90,7 +90,7 @@ Le résultat est `target\release\solis.exe`. Les réglages sont de simples fichi
 
 ## Contribuer
 
-Rapports de bugs, idées et corrections de traduction sont les bienvenus dans les [Issues](https://github.com/UmutCanYT2009/solis/issues). Chaque langue est un fichier : `lang/<code>/LC_MESSAGES/solis.po`.
+Rapports de bugs, idées et corrections de traduction sont les bienvenus dans les [Issues](https://github.com/canraenn9/solis/issues). Chaque langue est un fichier : `lang/<code>/LC_MESSAGES/solis.po`.
 
 ## Licence
 

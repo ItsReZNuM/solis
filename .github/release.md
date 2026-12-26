@@ -2,9 +2,10 @@
 
 **Türkçe:** `solis.exe` dosyasını indirip çalıştır. Dosya henüz imzalı olmadığı için Windows SmartScreen uyarısı gösterebilir: *Ek bilgi > Yine de çalıştır*.
 
-### New in 1.0.1
+### New in 1.0.2
 
 - Opening the panel uses about half the CPU it did. The accessibility tree is now built only while a screen reader, magnifier or voice control is running
+- Single-color app icons such as ChatGPT now sit on a clean plate and stay sharp in light and dark themes
 
 ### New in 1.0.0
 

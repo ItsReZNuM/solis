@@ -10,13 +10,13 @@
 <p>挑选小组件，拖到想要的位置，选一个主题。关闭后，Windows 任务栏立即恢复。</p>
 
 <p>
-<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<a href="https://github.com/canraenn9/solis/releases/latest"><img src="https://img.shields.io/github/v/release/canraenn9/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
 <img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
 <img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
 <a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
 </p>
 
-<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ 下载 Windows 版</a></h3>
+<h3><a href="https://github.com/canraenn9/solis/releases/latest">⬇ 下载 Windows 版</a></h3>
 
 <sub><a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.fa.md">فارسی</a> · <b>中文</b></sub>
 
@@ -51,7 +51,7 @@
 
 ## 安装
 
-1. 从[最新版本](https://github.com/UmutCanYT2009/solis/releases/latest)下载 **solis.exe**。
+1. 从[最新版本](https://github.com/canraenn9/solis/releases/latest)下载 **solis.exe**。
 2. 运行它，选择要让 Solis 接管的功能。如果设为随电脑启动，它会把自己复制到 `%USERPROFILE%\.solis\bin`。
 3. 右键点击任务栏，选择**编辑任务栏**。
 
@@ -80,7 +80,7 @@ Solis 没有服务器、没有账户、没有遥测，不收集任何信息。�
 # once, after installing w64devkit
 Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
 
-git clone https://github.com/UmutCanYT2009/solis.git
+git clone https://github.com/canraenn9/solis.git
 cd solis
 cargo test
 cargo build --release
@@ -90,7 +90,7 @@ cargo build --release
 
 ## 参与贡献
 
-欢迎在 [Issues](https://github.com/UmutCanYT2009/solis/issues) 提交错误报告、想法和翻译修正。每种语言对应一个文件：`lang/<代码>/LC_MESSAGES/solis.po`。
+欢迎在 [Issues](https://github.com/canraenn9/solis/issues) 提交错误报告、想法和翻译修正。每种语言对应一个文件：`lang/<代码>/LC_MESSAGES/solis.po`。
 
 ## 许可证
 
