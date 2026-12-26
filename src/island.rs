@@ -262,7 +262,7 @@ impl Island {
             })
         });
         let weekdays: Vec<slint::SharedString> =
-            calendar::page(Date::today())[..7].iter().map(|day| day.format("ddd").into()).collect();
+            calendar::page(Date::today())[..7].iter().map(|day| crate::lang::weekday(*day).into()).collect();
         data.set_weekdays(ModelRc::new(VecModel::from(weekdays)));
         self.update_todos();
         self.show_place();

@@ -1,58 +1,151 @@
-//! Arayüzün dili. Kaynaktaki yazılar Türkçedir; İngilizceleri, Slint'in de
-//! kullandığı `lang/en/LC_MESSAGES/solis.po` dosyasında durur.
+//! Arayüzün dili. Kaynaktaki yazılar Türkçedir; öteki diller, Slint'in de
+//! kullandığı `lang/<kod>/LC_MESSAGES/solis.po` dosyalarında durur.
 
 use std::collections::HashMap;
 use std::fmt::{Display, Write};
 use std::sync::OnceLock;
 
-use windows::Win32::Globalization::GetUserDefaultLocaleName;
+use windows::Win32::Foundation::SYSTEMTIME;
+use windows::Win32::Globalization::{DATE_USE_ALT_CALENDAR, GetDateFormatEx, GetUserDefaultLocaleName};
+use windows::core::{HSTRING, PCWSTR};
 
 use crate::config::Language;
 
-const PO: &str = include_str!("../lang/en/LC_MESSAGES/solis.po");
-
 type Words = HashMap<&'static str, &'static str>;
-/// İngilizce seçildiyse sözlük. Türkçede hiç yüklenmez.
+/// Seçilen dilin sözlüğü. Türkçede hiç yüklenmez.
 static WORDS: OnceLock<Option<Words>> = OnceLock::new();
+static CURRENT: OnceLock<Language> = OnceLock::new();
+
+/// Kaynak dilin dışındakiler: iki harfli kodu, Windows'taki adı ve sözlüğü.
+macro_rules! tongues {
+    ($($language:ident $code:literal $locale:literal;)*) => {
+        const TONGUES: &[(Language, &str, &str, &str)] =
+            &[$((Language::$language, $code, $locale, include_str!(concat!("../lang/", $code, "/LC_MESSAGES/solis.po"))),)*];
+    };
+}
+
+tongues! {
+    English "en" "en-US";
+    German "de" "de-DE";
+    Spanish "es" "es-ES";
+    French "fr" "fr-FR";
+    Portuguese "pt" "pt-BR";
+    Russian "ru" "ru-RU";
+    // Suudi Arabistan'ın takvimi hicridir; Mısır'ınki miladi.
+    Arabic "ar" "ar-EG";
+    Persian "fa" "fa-IR";
+    Chinese "zh" "zh-CN";
+}
+
+fn tongue(language: Language) -> Option<&'static (Language, &'static str, &'static str, &'static str)> {
+    TONGUES.iter().find(|(l, ..)| *l == language)
+}
 
 /// İlk pencere kurulduktan sonra, yazılar konmadan önce bir kez çağrılır.
 pub fn start(language: Language) {
-    let english = is_english(language);
-    let _ = WORDS.set(english.then(|| read(PO)));
-    if english && let Err(e) = slint::select_bundled_translation("en") {
+    let language = settle(language, &windows_language());
+    let _ = CURRENT.set(language);
+    let tongue = tongue(language);
+    let _ = WORDS.set(tongue.map(|(.., po)| read(po)));
+    if let Some((_, code, ..)) = tongue
+        && let Err(e) = slint::select_bundled_translation(code)
+    {
         crate::log(&format!("arayüz dili seçilemedi: {e}"));
     }
 }
 
-fn is_english(language: Language) -> bool {
+/// "Otomatik" ise Windows'un diline karar verir.
+fn settle(language: Language, windows: &str) -> Language {
     match language {
-        Language::System => !windows_speaks("tr"),
-        Language::Turkish => false,
-        Language::English => true,
+        Language::System if windows == "tr" => Language::Turkish,
+        Language::System => TONGUES.iter().find(|(_, code, ..)| *code == windows).map_or(Language::English, |(l, ..)| *l),
+        chosen => chosen,
     }
 }
 
 /// Ayar değişti ve başka bir dil gerekiyor.
 pub fn differs(language: Language) -> bool {
-    is_english(language) != english()
+    settle(language, &windows_language()) != current()
 }
 
-pub fn english() -> bool {
-    WORDS.get().is_some_and(Option::is_some)
+/// Ekrandaki dil; hiçbir zaman `System` değildir.
+pub fn current() -> Language {
+    CURRENT.get().copied().unwrap_or(Language::Turkish)
 }
 
-fn windows_speaks(language: &str) -> bool {
+/// Dilin iki harfli kodu.
+pub fn code() -> &'static str {
+    tongue(current()).map_or("tr", |(_, code, ..)| code)
+}
+
+fn windows_language() -> String {
     let mut name = [0u16; 85];
     let len = unsafe { GetUserDefaultLocaleName(&mut name) }.max(1) as usize - 1;
-    String::from_utf16_lossy(&name[..len]).split('-').next() == Some(language)
+    String::from_utf16_lossy(&name[..len]).split('-').next().unwrap_or_default().to_owned()
 }
 
-/// Gün ve ay adlarının dili; boşsa Windows'un bölge ayarı kullanılır.
-pub fn dates() -> &'static str {
-    match english() {
-        true if !windows_speaks("en") => "en-US",
-        false if !windows_speaks("tr") => "tr-TR",
-        _ => "",
+/// Tarih Windows'un bu dildeki adlarıyla yazılır. `pattern` Türkçe sıradadır.
+pub fn date(time: &SYSTEMTIME, pattern: &str) -> String {
+    let language = current();
+    let (locale, flags) = match language {
+        // Takvim sayfası miladi; ay adları da öyle olsun.
+        Language::Persian => ("fa-IR", DATE_USE_ALT_CALENDAR),
+        Language::Arabic => ("ar-EG", Default::default()),
+        // Boş ad: kullanıcının Windows'taki bölge ayarı.
+        _ if windows_language() == code() => ("", Default::default()),
+        _ => (tongue(language).map_or("tr-TR", |(_, _, locale, _)| locale), Default::default()),
+    };
+    let locale = HSTRING::from(locale);
+    let locale = if locale.is_empty() { PCWSTR::null() } else { PCWSTR(locale.as_ptr()) };
+    let mut buffer = [0u16; 96];
+    let pattern = HSTRING::from(arranged(language, pattern));
+    let len = unsafe { GetDateFormatEx(locale, flags, Some(time), &pattern, Some(&mut buffer), PCWSTR::null()) };
+    String::from_utf16_lossy(&buffer[..(len.max(1) - 1) as usize])
+}
+
+/// Takvimin dar sütununa sığan gün adı. Farsça ve Arapçada kısaltma tek harftir.
+pub fn weekday(day: crate::calendar::Date) -> String {
+    const PERSIAN: [&str; 7] = ["د", "س", "چ", "پ", "ج", "ش", "ی"];
+    const ARABIC: [&str; 7] = ["ن", "ث", "ر", "خ", "ج", "س", "ح"];
+    match current() {
+        Language::Persian => PERSIAN[day.weekday() as usize].into(),
+        Language::Arabic => ARABIC[day.weekday() as usize].into(),
+        _ => day.format("ddd"),
+    }
+}
+
+/// Gün, ay ve gün adının o dildeki sırası.
+fn arranged(language: Language, pattern: &str) -> &str {
+    use Language::*;
+    match (pattern, language) {
+        (_, Turkish) => pattern,
+        ("d MMMM dddd", French) => "dddd d MMMM",
+        ("d MMMM dddd", German) => "dddd, d. MMMM",
+        ("d MMMM dddd", Spanish | Portuguese) => "dddd, d 'de' MMMM",
+        ("d MMMM dddd", Arabic | Persian) => "dddd، d MMMM",
+        ("d MMMM dddd", Chinese) => "M月d日 dddd",
+        ("d MMMM dddd", _) => "dddd, d MMMM",
+        ("d MMM ddd", French | Arabic | Persian) => "ddd d MMM",
+        ("d MMM ddd", German) => "ddd, d. MMM",
+        ("d MMM ddd", Chinese) => "M月d日 ddd",
+        ("d MMM ddd", _) => "ddd, d MMM",
+        ("d MMMM", German) => "d. MMMM",
+        ("d MMMM", Spanish | Portuguese) => "d 'de' MMMM",
+        ("d MMM", German) => "d. MMM",
+        ("d MMMM" | "d MMM", Chinese) => "M月d日",
+        ("MMMM yyyy", Spanish | Portuguese) => "MMMM 'de' yyyy",
+        ("MMMM yyyy", Chinese) => "yyyy年M月",
+        _ => pattern,
+    }
+}
+
+/// Binlik ve ondalık ayracı.
+pub fn separators() -> (char, char) {
+    match current() {
+        Language::English | Language::Chinese | Language::Arabic | Language::Persian => (',', '.'),
+        // Satır sonunda bölünmeyen dar boşluk.
+        Language::French | Language::Russian => ('\u{202f}', ','),
+        _ => ('.', ','),
     }
 }
 
@@ -78,7 +171,9 @@ pub fn fill(text: &str, values: &[&dyn Display]) -> String {
         next += place.is_empty() as usize;
         // İngilizcede "1 day" ama "2 days": `day{s}` kendinden önceki sayıya bakar.
         if place == "s" {
-            if next == 0 || values[next - 1].to_string() != "1" {
+            // Fransızcada sıfır da tekildir.
+            let before = next.checked_sub(1).and_then(|at| values.get(at)).map(|v| v.to_string()).unwrap_or_default();
+            if before != "1" && !(before == "0" && current() == Language::French) {
                 out.push('s');
             }
         } else if let Some(value) = values.get(at) {
@@ -89,9 +184,9 @@ pub fn fill(text: &str, values: &[&dyn Display]) -> String {
     out + rest
 }
 
-/// Ondalık ayracı: Türkçede virgül.
+/// Noktayla yazılmış ondalık sayının seçili dildeki hali.
 pub fn decimal(text: String) -> String {
-    if english() { text } else { text.replace('.', ",") }
+    text.replace('.', separators().1.encode_utf8(&mut [0; 4]))
 }
 
 fn read(po: &'static str) -> Words {
@@ -144,8 +239,7 @@ mod tests {
     }
 
     #[test]
-    fn everything_on_screen_has_an_english_text() {
-        let words = read(PO);
+    fn everything_on_screen_has_a_text_in_every_language() {
         let mut wanted = in_source();
         assert!(wanted.len() > 500);
         for kind in crate::widgets::Kind::ALL {
@@ -154,21 +248,35 @@ mod tests {
         wanted.extend(crate::widgets::Card::ALL.iter().map(|c| c.info().title.to_owned()));
         wanted.extend(crate::widgets::GROUPS.iter().map(|g| (*g).to_owned()));
         wanted.extend(["hafta", "nem", "bardak", "kurulu"].map(str::to_owned));
-        // Adı iki dilde de aynı olanlar listede durmaz.
-        let missing: Vec<String> =
-            wanted.into_iter().filter(|w| !words.contains_key(w.as_str()) && w.chars().any(|c| "çğıöşüÇĞİÖŞÜ ".contains(c))).collect();
-        assert!(missing.is_empty(), "{missing:#?}");
+        for (language, .., po) in TONGUES {
+            let words = read(po);
+            // Adı her dilde aynı olanlar listede durmaz.
+            let missing: Vec<&String> =
+                wanted.iter().filter(|w| !words.contains_key(w.as_str()) && w.chars().any(|c| "çğıöşüÇĞİÖŞÜ ".contains(c))).collect();
+            assert!(missing.is_empty(), "{language:?}: {missing:#?}");
+        }
     }
 
     #[test]
     fn translations_keep_every_value() {
-        for (from, to) in read(PO) {
+        for (from, to) in TONGUES.iter().flat_map(|(.., po)| read(po)) {
             let places = |text: &str| {
                 let mut places: Vec<&str> = text.split('{').skip(1).filter_map(|p| p.split_once('}')).map(|(p, _)| p).filter(|p| *p != "s").collect();
                 places.sort_unstable();
                 places.len()
             };
             assert_eq!(places(from), places(to), "{from}");
+        }
+    }
+
+    #[test]
+    fn windows_language_is_followed_when_it_is_known() {
+        assert_eq!(settle(Language::System, "tr"), Language::Turkish);
+        assert_eq!(settle(Language::System, "fa"), Language::Persian);
+        assert_eq!(settle(Language::System, "ja"), Language::English);
+        assert_eq!(settle(Language::German, "tr"), Language::German);
+        for language in &Language::ALL[2..] {
+            assert!(tongue(*language).is_some(), "{language:?}");
         }
     }
 

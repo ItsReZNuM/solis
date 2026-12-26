@@ -335,7 +335,8 @@ fn panel_data(p: PanelData<'_>) {
 fn gallery() {
     slint::platform::set_platform(Box::new(Paper)).unwrap();
     let _first = Bar::new().unwrap();
-    lang::start(if std::env::var_os("SOLIS_ENGLISH").is_some() { config::Language::English } else { config::Language::Turkish });
+    let wanted = std::env::var("SOLIS_DIL").unwrap_or("turkish".into());
+    lang::start(config::Language::ALL.iter().copied().find(|l| l.id() == wanted).unwrap());
 
     let mut boards: Vec<(String, Vec<(Kind, f32)>)> =
         Kind::ALL.chunks(16).enumerate().map(|(page, kinds)| (format!("bar{page}"), kinds.iter().map(|k| (*k, 0.0)).collect())).collect();
@@ -616,6 +617,11 @@ fn gallery() {
         crate::studio::show(&studio, &crate::config::Config { height: 44, solid: 80, ..Default::default() }, Default::default(), false);
         studio.set_page(page);
         shoot(&format!("studio{page}"), 960, 452, || studio.show().unwrap());
+        if page == 2 {
+            studio.set_choosing_language(true);
+            shoot("studio-dil", 960, 452, || studio.show().unwrap());
+            studio.set_choosing_language(false);
+        }
         small!(studio, &format!("kucuk-studio{page}"), 832, 440);
         small!(studio, &format!("mini-studio{page}"), 744, 364);
     }

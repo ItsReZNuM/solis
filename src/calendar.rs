@@ -1,9 +1,7 @@
 //! Takvim hesabı. Hafta pazartesi başlar.
 
 use windows::Win32::Foundation::SYSTEMTIME;
-use windows::Win32::Globalization::GetDateFormatEx;
 use windows::Win32::System::SystemInformation::GetLocalTime;
-use windows::core::{HSTRING, PCWSTR};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub struct Date {
@@ -77,15 +75,7 @@ impl Date {
             wDay: self.day as u16,
             ..Default::default()
         };
-        // İngilizcede gün adı başa gelir.
-        let pattern = if crate::lang::english() && pattern == "d MMMM dddd" { "dddd, d MMMM" } else { pattern };
-        let language = HSTRING::from(crate::lang::dates());
-        let language = if language.is_empty() { PCWSTR::null() } else { PCWSTR(language.as_ptr()) };
-        let mut buffer = [0u16; 80];
-        let len = unsafe {
-            GetDateFormatEx(language, Default::default(), Some(&time), &HSTRING::from(pattern), Some(&mut buffer), PCWSTR::null())
-        };
-        String::from_utf16_lossy(&buffer[..(len.max(1) - 1) as usize])
+        crate::lang::date(&time, pattern)
     }
 }
 

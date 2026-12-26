@@ -14,9 +14,9 @@ use crate::lang::tr;
 use crate::http::Call;
 use crate::{App, autostart, catalog, on_app};
 
-/// Yalnızca kurulum dosyalarının durduğu herkese açık depo; kod burada değildir.
-const RELEASES: &str = "/repos/UmutCanYT2009/solis-surumler/releases/latest";
-const DOWNLOADS: &str = "https://github.com/UmutCanYT2009/solis-surumler/releases/download/";
+/// Kodun ve yayınların durduğu herkese açık depo.
+const RELEASES: &str = "/repos/UmutCanYT2009/solis/releases/latest";
+const DOWNLOADS: &str = "https://github.com/UmutCanYT2009/solis/releases/download/";
 const FILE: &str = "solis.exe";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Eski bar kapanırken görev çubuğunu geri verir; yenisi onu bekler.

@@ -1,0 +1,96 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../marka/solis-logo-koyu.svg">
+  <img src="../../marka/solis-logo-acik.svg" alt="Solis" width="340">
+</picture>
+
+<h3>La barra de tareas de Windows 11, a tu manera.</h3>
+
+<p>Elige tus widgets, arrástralos a su sitio y escoge un tema. Al cerrarlo, la barra de Windows vuelve al instante.</p>
+
+<p>
+<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
+<img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
+<a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
+</p>
+
+<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ Descargar para Windows</a></h3>
+
+<sub><a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <b>Español</b> · <a href="README.fr.md">Français</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.fa.md">فارسی</a> · <a href="README.zh.md">中文</a></sub>
+
+<br><br>
+
+<img src="../../docs/img/solis-en.png" alt="Barra de Solis, panel de la isla y ajustes rápidos" width="100%">
+
+</div>
+
+## Por qué Solis
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>🧩 Tú la ordenas</b><br>Más de 100 widgets: reloj, tiempo, calendario, tareas, sistema, mercados, noticias, notas y más. Arrástralos a la barra o sácalos para quitarlos.</td>
+<td width="50%" valign="top"><b>🏝️ La isla</b><br>Reloj, música y temporizador en el centro de la barra. Pasa el ratón y se abre un panel donde el sol o la luna recorren tu día.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>🔎 Encuéntralo todo</b><br>Aplicaciones, archivos, ajustes de Windows, cálculos y divisas en un solo cuadro. Con la tecla Win, si quieres.</td>
+<td width="50%" valign="top"><b>🎛️ Ajustes rápidos</b><br>Sonido, red, Bluetooth, brillo, modo de energía y volumen por aplicación.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>📋 Historial del portapapeles</b><br>Texto, imágenes y archivos con Win+V. Solo en memoria; lo anclado se guarda cifrado.</td>
+<td width="50%" valign="top"><b>🪟 Herramientas de ventanas</b><br>Vistas previas en vivo, distribuciones guardadas, selector de ventanas y una barra para trabajo, juegos o estudio.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>🎨 Tu estilo</b><br>18 temas con cristal, colores de énfasis, esquinas y un estilo clásico a todo el ancho. Abajo, arriba, a la izquierda o a la derecha, en cada pantalla.</td>
+<td width="50%" valign="top"><b>🌍 10 idiomas</b><br>La aplicación sigue el idioma de Windows, o eliges tú.</td>
+</tr>
+</table>
+
+<img src="../../docs/img/duzen-en.png" alt="Tu estilo" width="100%">
+
+## Instalación
+
+1. Descarga **solis.exe** de la [última versión](https://github.com/UmutCanYT2009/solis/releases/latest).
+2. Ejecútalo y elige de qué debe encargarse Solis. Si se inicia con el equipo, se copia en `%USERPROFILE%\.solis\bin`.
+3. Haz clic derecho en la barra y elige **Editar la barra**.
+
+> [!NOTE]
+> El archivo aún no está firmado, así que Windows puede mostrar un aviso azul de SmartScreen la primera vez. Si lo descargaste de esta página, elige **Más información > Ejecutar de todas formas**, o compílalo tú.
+
+Hecho para Windows 11 (64 bits). Para quitarlo, desactiva **Iniciar con el equipo** en Editar > Comportamiento, cierra Solis desde el menú del clic derecho y borra la carpeta `.solis`.
+
+## Privacidad
+
+Solis no tiene servidor, cuenta ni telemetría, y no recopila nada. Los widgets hablan directamente con su fuente, y solo cuando los usas:
+
+| Widget | Se conecta a | Qué se envía |
+| --- | --- | --- |
+| Tiempo | open-meteo.com | la ciudad que escribes y sus coordenadas |
+| Noticias | rss.dw.com, trthaber.com | nada sobre ti |
+| Precios | Yahoo Finance | el símbolo que miras |
+| Latencia | 1.1.1.1 | un ping |
+| Actualizaciones | github.com | solo al pulsar Comprobar |
+
+## Compílalo tú
+
+Necesitas [Rust](https://rustup.rs). `rust-toolchain.toml` elige la versión correcta.
+
+```powershell
+git clone https://github.com/UmutCanYT2009/solis.git
+cd solis
+cargo test
+cargo build --release
+```
+
+El resultado es `target\release\solis.exe`. Los ajustes son archivos de texto en `%USERPROFILE%\.solis`.
+
+## Contribuir
+
+Los informes de errores, ideas y correcciones de traducción son bienvenidos en [Issues](https://github.com/UmutCanYT2009/solis/issues). Cada idioma es un archivo: `lang/<código>/LC_MESSAGES/solis.po`.
+
+## Licencia
+
+Solis es software libre bajo la [GNU GPL v3.0](../../LICENSE). Puedes usarlo, estudiarlo, cambiarlo y compartirlo; las versiones que distribuyas deben seguir abiertas con la misma licencia. Los avisos de las bibliotecas están en [THIRD-PARTY.txt](../../THIRD-PARTY.txt).
+
+La interfaz está hecha con [Slint](https://slint.dev).

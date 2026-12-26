@@ -64,8 +64,8 @@ pub fn minute_of_day() -> u32 {
 
 /// Saatin okunuşu: "on dört yirmi beş", "dokuz buçuk".
 pub fn in_words(hour: u32, minute: u32) -> String {
-    if crate::lang::english() {
-        return in_english(hour, minute);
+    if crate::lang::current() != crate::config::Language::Turkish {
+        return crate::spoken::time(crate::lang::current(), hour, minute);
     }
     const ONES: [&str; 10] = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
     const TENS: [&str; 6] = ["", "on", "yirmi", "otuz", "kırk", "elli"];
@@ -77,22 +77,6 @@ pub fn in_words(hour: u32, minute: u32) -> String {
         (0, 30) => "yarım".into(),
         (_, 30) => format!("{hours} buçuk"),
         (_, 1..10) => format!("{hours} sıfır {}", number(minute)),
-        _ => format!("{hours} {}", number(minute)),
-    }
-}
-
-fn in_english(hour: u32, minute: u32) -> String {
-    const ONES: [&str; 20] = [
-        "", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen",
-        "sixteen", "seventeen", "eighteen", "nineteen",
-    ];
-    const TENS: [&str; 6] = ["", "", "twenty", "thirty", "forty", "fifty"];
-    let number = |n: u32| if n < 20 { ONES[n as usize].to_owned() } else { format!("{} {}", TENS[n as usize / 10], ONES[n as usize % 10]).trim().to_owned() };
-    let hours = number(if hour.is_multiple_of(12) { 12 } else { hour % 12 });
-    match (hour, minute) {
-        (0, 0) => "midnight".into(),
-        (_, 0) => format!("{hours} o'clock"),
-        (_, 1..10) => format!("{hours} oh {}", number(minute)),
         _ => format!("{hours} {}", number(minute)),
     }
 }

@@ -519,7 +519,8 @@ impl Apps {
         }
         self.pin_faces.borrow_mut().insert(program.to_owned(), Face::default());
         crate::catalog::icons(vec![program.to_owned()], |program, pixels| {
-            crate::on_ui(move || {
+            // Uygulamanın geri kalanı beklenmez: bar ondan önce görünür.
+            let _ = slint::invoke_from_event_loop(move || {
                 with(|apps| {
                     if let Some(pixels) = pixels {
                         apps.pin_faces.borrow_mut().insert(program, Face::of(&Image::from_rgba8_premultiplied(pixels)));

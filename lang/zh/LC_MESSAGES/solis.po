@@ -1,0 +1,2754 @@
+# Solis. Kaynak dil Türkçedir.
+msgid ""
+msgstr ""
+"Language: zh\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "{} {} döndürdü"
+msgstr "{} 返回了 {}"
+
+msgid "Yeni ay"
+msgstr "新月"
+
+msgid "Hilal"
+msgstr "蛾眉月"
+
+msgid "İlk dördün"
+msgstr "上弦月"
+
+msgid "Şişkin ay"
+msgstr "凸月"
+
+msgid "Dolunay"
+msgstr "满月"
+
+msgid "Son dördün"
+msgstr "下弦月"
+
+msgid "Günaydın"
+msgstr "早上好"
+
+msgid "İyi günler"
+msgstr "你好"
+
+msgid "İyi akşamlar"
+msgstr "晚上好"
+
+msgid "İyi geceler"
+msgstr "晚安"
+
+msgid "Londra"
+msgstr "伦敦"
+
+msgid "Seul"
+msgstr "首尔"
+
+msgid "Sidney"
+msgstr "悉尼"
+
+msgid "Bakü"
+msgstr "巴库"
+
+msgid "{} dk"
+msgstr "{} 分钟"
+
+msgid "{} sa {} dk"
+msgstr "{} 小时 {} 分"
+
+msgid "{} g {} sa"
+msgstr "{} 天 {} 小时"
+
+msgid "Klasör"
+msgstr "文件夹"
+
+msgid "Bu kulaklık USB alıcısıyla çalışır, kendi düğmesinden açılır."
+msgstr "此耳机使用 USB 接收器，请用耳机自身的按钮开机。"
+
+msgid "Bu cihazı açman yeter, bağlantıyı kendisi kurar."
+msgstr "只需打开此设备，它会自动连接。"
+
+msgid "ayrılıyor…"
+msgstr "正在断开…"
+
+msgid "bağlanıyor…"
+msgstr "正在连接…"
+
+msgid "Cihazını eşleştirme moduna al. Aranıyor…"
+msgstr "请将设备设为配对模式。正在搜索…"
+
+msgid "Eşleştiriliyor…"
+msgstr "正在配对…"
+
+msgid "Bağlandı"
+msgstr "已连接"
+
+msgid "Bağlantı kesildi"
+msgstr "已断开"
+
+msgid "Bağlanılamadı. Cihazın açık ve yakında olduğundan emin ol."
+msgstr "无法连接。请确认设备已开机并在附近。"
+
+msgid "Eşleştirildi."
+msgstr "已配对。"
+
+msgid "Eşleştirilemedi. Cihaz kod soruyorsa sağ üstteki dişliden Windows ayarını kullan."
+msgstr "无法配对。如果设备要求输入代码，请通过右上角的齿轮使用 Windows 设置。"
+
+msgid "Ekran görüntüsü {}.png"
+msgstr "屏幕截图 {}.png"
+
+msgid "Gün doğumu"
+msgstr "日出"
+
+msgid "Gün batımı"
+msgstr "日落"
+
+msgid "Gün uzunluğu"
+msgstr "昼长"
+
+msgid "En yüksek UV"
+msgstr "最高紫外线"
+
+msgid "Bugün"
+msgstr "今天"
+
+msgid "{}, {} gün"
+msgstr "{}，{} 天"
+
+msgid "Aydınlık"
+msgstr "照亮"
+
+msgid "{} gün kaldı"
+msgstr "还剩 {} 天"
+
+msgid "Hissedilen {}°"
+msgstr "体感 {}°"
+
+msgid "Nem %{}"
+msgstr "湿度 {}%"
+
+msgid "{} km/sa {}"
+msgstr "{} 公里/时 {}"
+
+msgid "İnce toz (PM2,5)"
+msgstr "细颗粒物 (PM2.5)"
+
+msgid "Toz (PM10)"
+msgstr "颗粒物 (PM10)"
+
+msgid "Ozon"
+msgstr "臭氧"
+
+msgid "Süre"
+msgstr "时长"
+
+msgid "Bitti"
+msgstr "完成"
+
+msgid "Tamam"
+msgstr "确定"
+
+msgid "Duraklat"
+msgstr "暂停"
+
+msgid "Sürdür"
+msgstr "继续"
+
+msgid "Bitir"
+msgstr "结束"
+
+msgid "Başlat"
+msgstr "开始"
+
+msgid "Mola"
+msgstr "休息"
+
+msgid "Çalışma"
+msgstr "工作"
+
+msgid "Kendiliğinden sürsün"
+msgstr "自动继续"
+
+msgid "Sıfırla"
+msgstr "重置"
+
+msgid "Durdur"
+msgstr "停止"
+
+msgid "Kurulu"
+msgstr "已设定"
+
+msgid "Kapalı"
+msgstr "关闭"
+
+msgid "{} sonra çalacak"
+msgstr "{} 后响铃"
+
+msgid "Saat"
+msgstr "时"
+
+msgid "Dakika"
+msgstr "分"
+
+msgid "Her gün çalsın"
+msgstr "每天响铃"
+
+msgid "Alarmı kapat"
+msgstr "关闭闹钟"
+
+msgid "Alarmı kur"
+msgstr "设定闹钟"
+
+msgid "sonra mesai bitiyor"
+msgstr "后下班"
+
+msgid "Bugünkü mesai"
+msgstr "今日工作"
+
+msgid "Çıkış saati"
+msgstr "下班时间"
+
+msgid "Bugün {}"
+msgstr "今天 {}"
+
+msgid "Haber ver"
+msgstr "提醒我"
+
+msgid "Ara verdim"
+msgstr "我休息过了"
+
+msgid "Adım"
+msgstr "步长"
+
+msgid "Artır"
+msgstr "增加"
+
+msgid "Azalt"
+msgstr "减少"
+
+msgid "Bugün başla"
+msgstr "从今天开始"
+
+msgid "{} günlük seri"
+msgstr "连续 {} 天"
+
+msgid "Yeni alışkanlık, Enter'a bas"
+msgstr "新习惯，按 Enter"
+
+msgid "Kitap oku, spor yap… Her gün işaretle, seri uzasın."
+msgstr "阅读、运动……每天打勾，延续连续天数。"
+
+msgid "/ {} bardak"
+msgstr "/ {} 杯"
+
+msgid "Günlük hedef"
+msgstr "每日目标"
+
+msgid "{} açık"
+msgstr "已运行 {}"
+
+msgid "İşlemci"
+msgstr "处理器"
+
+msgid "Bellek"
+msgstr "内存"
+
+msgid "Ekran kartı"
+msgstr "显卡"
+
+msgid "Disk"
+msgstr "磁盘"
+
+msgid "{} işlem"
+msgstr "{} 个进程"
+
+msgid "Yerel disk"
+msgstr "本地磁盘"
+
+msgid "{} toplam"
+msgstr "共 {}"
+
+msgid "{} boş"
+msgstr "可用 {}"
+
+msgid "Bağlantı yok"
+msgstr "无连接"
+
+msgid "Bağlı"
+msgstr "已连接"
+
+msgid "Bağlı değil"
+msgstr "未连接"
+
+msgid "Bağlı, şarjını bildirmiyor"
+msgstr "已连接，不报告电量"
+
+msgid "%{} şarj"
+msgstr "电量 {}%"
+
+msgid "Bu bilgisayarda Bluetooth yok."
+msgstr "此电脑没有蓝牙。"
+
+msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "没有已配对的设备。可在快速设置中点击蓝牙磁贴的箭头添加。"
+
+msgid "Gecikmeli"
+msgstr "延迟"
+
+msgid "Fiyat gecikmeli olabilir"
+msgstr "价格可能有延迟"
+
+msgid "Fiyata ulaşılamadı, birazdan yeniden denenecek."
+msgstr "无法获取价格，稍后会重试。"
+
+msgid "Yükleniyor…"
+msgstr "正在加载…"
+
+msgid "Okunuyor…"
+msgstr "正在读取…"
+
+msgid "{} gr"
+msgstr "{} 克"
+
+msgid "Altın"
+msgstr "黄金"
+
+msgid "ALTIN"
+msgstr "黄金"
+
+msgid "Satıra tıklayınca sonuç kopyalanır."
+msgstr "点击一行即可复制结果。"
+
+msgid "Haberlere ulaşılamadı, birazdan yeniden denenecek."
+msgstr "无法获取新闻，稍后会重试。"
+
+msgid "Son indirilenler"
+msgstr "最近下载"
+
+msgid "Son dosyalar"
+msgstr "最近文件"
+
+msgid "Henüz dosya yok"
+msgstr "还没有文件"
+
+msgid "Aç"
+msgstr "打开"
+
+msgid "Hepsi bitti"
+msgstr "全部完成"
+
+msgid "{} iş kaldı"
+msgstr "还有 {} 项任务"
+
+msgid "Yerel IP"
+msgstr "本地 IP"
+
+msgid "Ağ geçidi"
+msgstr "网关"
+
+msgid "Bağlantı hızı"
+msgstr "链接速度"
+
+msgid "Gecikme"
+msgstr "延迟"
+
+msgid "Cevap yok"
+msgstr "无响应"
+
+msgid "Hava bilgisi bekleniyor…"
+msgstr "正在等待天气…"
+
+msgid "Önce \"Beş günlük hava\" kartından şehrini yaz."
+msgstr "请先在\"五日天气\"卡片中填写你的城市。"
+
+msgid "düşük"
+msgstr "低"
+
+msgid "orta"
+msgstr "中等"
+
+msgid "yüksek"
+msgstr "高"
+
+msgid "çok yüksek"
+msgstr "很高"
+
+msgid "aşırı"
+msgstr "极高"
+
+msgid "Aynı saat"
+msgstr "时间相同"
+
+msgid " {} dk"
+msgstr " {} 分"
+
+msgid "{} sa{} {}"
+msgstr "{} 小时{} {}"
+
+msgid "ileri"
+msgstr "快"
+
+msgid "geri"
+msgstr "慢"
+
+msgid "%{}"
+msgstr "{}%"
+
+msgid "+1 dk"
+msgstr "+1 分钟"
+
+msgid "Ayarlar"
+msgstr "设置"
+
+msgid "settings windows"
+msgstr "设置 windows"
+
+msgid "Ekran"
+msgstr "显示"
+
+msgid "çözünürlük ölçek monitör yenileme hızı display"
+msgstr "分辨率 缩放 显示器 刷新率 屏幕"
+
+msgid "Gece ışığı"
+msgstr "夜间模式"
+
+msgid "mavi ışık night light"
+msgstr "蓝光"
+
+msgid "Ses"
+msgstr "声音"
+
+msgid "hoparlör mikrofon sound"
+msgstr "扬声器 麦克风 音频"
+
+msgid "Ses düzeyi karıştırıcısı"
+msgstr "音量合成器"
+
+msgid "uygulama sesi mixer"
+msgstr "应用音量"
+
+msgid "Bildirimler"
+msgstr "通知"
+
+msgid "rahatsız etme notifications"
+msgstr "请勿打扰"
+
+msgid "Güç ve pil"
+msgstr "电源和电池"
+
+msgid "uyku ekran kapanma power"
+msgstr "睡眠 关闭屏幕"
+
+msgid "Depolama"
+msgstr "存储"
+
+msgid "disk alanı temizlik storage"
+msgstr "磁盘空间 清理"
+
+msgid "Çoklu görev"
+msgstr "多任务处理"
+
+msgid "yaslama pencere sanal masaüstü multitasking"
+msgstr "窗口贴靠 虚拟桌面"
+
+msgid "Pano"
+msgstr "剪贴板"
+
+msgid "kopyala geçmiş clipboard"
+msgstr "复制 历史记录"
+
+msgid "Sistem hakkında"
+msgstr "系统信息"
+
+msgid "bilgisayar adı sürüm işlemci about"
+msgstr "电脑名称 版本 处理器 系统"
+
+msgid "Bluetooth ve cihazlar"
+msgstr "蓝牙和设备"
+
+msgid "kulaklık eşleştir"
+msgstr "耳机 配对"
+
+msgid "Yazıcılar ve tarayıcılar"
+msgstr "打印机和扫描仪"
+
+msgid "Fare"
+msgstr "鼠标"
+
+msgid "imleç hızı mouse"
+msgstr "光标速度 指针"
+
+msgid "Dokunmatik yüzey"
+msgstr "触摸板"
+
+msgid "Klavye ve yazma"
+msgstr "输入"
+
+msgid "typing keyboard"
+msgstr "键盘"
+
+msgid "Ağ ve internet"
+msgstr "网络和 Internet"
+
+msgid "network bağlantı"
+msgstr "连接 网络"
+
+msgid "kablosuz wifi internet"
+msgstr "无线 wifi 网络"
+
+msgid "kablolu ip dns"
+msgstr "有线 ip dns"
+
+msgid "Mobil etkin nokta"
+msgstr "移动热点"
+
+msgid "hotspot internet paylaş"
+msgstr "共享网络"
+
+msgid "Kişiselleştirme"
+msgstr "个性化"
+
+msgid "tema personalization"
+msgstr "主题"
+
+msgid "Arka plan"
+msgstr "背景"
+
+msgid "duvar kağıdı wallpaper"
+msgstr "壁纸"
+
+msgid "Renkler"
+msgstr "颜色"
+
+msgid "koyu açık mod vurgu colors"
+msgstr "深色 浅色 模式 强调色"
+
+msgid "Kilit ekranı"
+msgstr "锁屏界面"
+
+msgid "Yazı tipleri"
+msgstr "字体"
+
+msgid "Yüklü uygulamalar"
+msgstr "安装的应用"
+
+msgid "kaldır sil program ekle apps"
+msgstr "卸载 删除 添加 程序"
+
+msgid "Varsayılan uygulamalar"
+msgstr "默认应用"
+
+msgid "tarayıcı default apps"
+msgstr "浏览器"
+
+msgid "Başlangıç uygulamaları"
+msgstr "启动应用"
+
+msgid "açılışta startup"
+msgstr "开机启动"
+
+msgid "Hesap bilgileri"
+msgstr "你的信息"
+
+msgid "account kullanıcı"
+msgstr "帐户 用户"
+
+msgid "Oturum açma seçenekleri"
+msgstr "登录选项"
+
+msgid "parola pin parmak izi"
+msgstr "密码 pin 指纹"
+
+msgid "Tarih ve saat"
+msgstr "日期和时间"
+
+msgid "saat dilimi time"
+msgstr "时区 时钟"
+
+msgid "Dil ve bölge"
+msgstr "语言和区域"
+
+msgid "language klavye düzeni"
+msgstr "键盘布局"
+
+msgid "Oyun modu"
+msgstr "游戏模式"
+
+msgid "Erişilebilirlik"
+msgstr "辅助功能"
+
+msgid "büyüteç metin boyutu accessibility"
+msgstr "放大镜 文本大小"
+
+msgid "Gizlilik ve güvenlik"
+msgstr "隐私和安全性"
+
+msgid "izinler privacy"
+msgstr "权限"
+
+msgid "Windows Güvenliği"
+msgstr "Windows 安全中心"
+
+msgid "virüs defender antivirüs security"
+msgstr "病毒 defender 杀毒"
+
+msgid "güncelleme güncelle"
+msgstr "更新"
+
+msgid "Kurtarma"
+msgstr "恢复"
+
+msgid "sıfırla format recovery"
+msgstr "重置 格式化"
+
+msgid "Kopyala"
+msgstr "复制"
+
+msgid "Parola olabilir, gizlendi"
+msgstr "已隐藏，可能是密码"
+
+msgid "{} satır"
+msgstr "{} 行"
+
+msgid "{} dosya"
+msgstr "{} 个文件"
+
+msgid "Dosya"
+msgstr "文件"
+
+msgid "Yapıştırılamadı"
+msgstr "无法粘贴"
+
+msgid "Dolar"
+msgstr "美元"
+
+msgid "Sterlin"
+msgstr "英镑"
+
+msgid "Gram altın"
+msgstr "每克黄金"
+
+msgid "Gün"
+msgstr "日"
+
+msgid "Hafta"
+msgstr "周"
+
+msgid "Ay"
+msgstr "月"
+
+msgid "Yıl"
+msgstr "年"
+
+msgid "fiyat bulunamadı"
+msgstr "未找到价格"
+
+msgid "Klasör dolu"
+msgstr "文件夹已满"
+
+msgid "En çok {} uygulama sığar"
+msgstr "最多可放 {} 个应用"
+
+msgid "Ekle"
+msgstr "添加"
+
+msgid "Klasörden bara taşı"
+msgstr "从文件夹移到任务栏"
+
+msgid "Klasörden sil"
+msgstr "从文件夹移除"
+
+msgid "Aç ve adını değiştir"
+msgstr "打开并重命名"
+
+msgid "Uygulama ekle"
+msgstr "添加应用"
+
+msgid "Klasörü dağıt"
+msgstr "解散文件夹"
+
+msgid "Hangi klasöre?"
+msgstr "放入哪个文件夹？"
+
+msgid "Yeni klasör"
+msgstr "新建文件夹"
+
+msgid "Cevap çok büyük"
+msgstr "响应内容过大"
+
+msgid "{} iş seni bekliyor"
+msgstr "有 {} 项任务在等你"
+
+msgid "Şehir seç"
+msgstr "选择城市"
+
+msgid "Ulaşılamadı"
+msgstr "不可用"
+
+msgid "Aranıyor…"
+msgstr "正在搜索…"
+
+msgid "Bu adla bir yer bulunamadı."
+msgstr "找不到这个名称的地点。"
+
+msgid "Hava durumu servisine ulaşılamadı."
+msgstr "无法连接天气服务。"
+
+msgid "Hava durumu alınamadı."
+msgstr "无法获取天气。"
+
+msgid "Dün"
+msgstr "昨天"
+
+msgid "Yarın"
+msgstr "明天"
+
+msgid "Renk kopyalanamadı"
+msgstr "无法复制颜色"
+
+msgid "Renk kopyalandı"
+msgstr "颜色已复制"
+
+msgid "Yazı bulunamadı"
+msgstr "未找到文字"
+
+msgid "Biraz daha geniş bir alan seçmeyi dene"
+msgstr "试着选择稍大一点的区域"
+
+msgid "Yazı kopyalandı"
+msgstr "文字已复制"
+
+msgid "Yazı kopyalanamadı"
+msgstr "无法复制文字"
+
+msgid "Yazı okunamadı"
+msgstr "无法读取文字"
+
+msgid "Windows'ta yazı tanıma dili kurulu değil"
+msgstr "Windows 未安装文字识别语言"
+
+msgid "Seçilen alan çok büyük"
+msgstr "所选区域过大"
+
+msgid "Şarj oluyor"
+msgstr "正在充电"
+
+msgid "Pille çalışıyor"
+msgstr "使用电池"
+
+msgid "Pil"
+msgstr "电池"
+
+msgid "Masaüstünü göster"
+msgstr "显示桌面"
+
+msgid "Hepsi"
+msgstr "全部"
+
+msgid "En çok 3 simge"
+msgstr "最多 3 个图标"
+
+msgid "En çok 5 simge"
+msgstr "最多 5 个图标"
+
+msgid "En çok 8 simge"
+msgstr "最多 8 个图标"
+
+msgid "En çok 12 simge"
+msgstr "最多 12 个图标"
+
+msgid "Yalnızca kapak"
+msgstr "仅封面"
+
+msgid "Kısa"
+msgstr "短"
+
+msgid "Orta"
+msgstr "中"
+
+msgid "Uzun"
+msgstr "长"
+
+msgid "Dar"
+msgstr "窄"
+
+msgid "Geniş"
+msgstr "宽"
+
+msgid "Çok geniş"
+msgstr "很宽"
+
+msgid "Bir saat"
+msgstr "一小时"
+
+msgid "İki saat"
+msgstr "两小时"
+
+msgid "Üç saat"
+msgstr "三小时"
+
+msgid "Yalnızca sayı"
+msgstr "仅数字"
+
+msgid "Yalnızca grafik"
+msgstr "仅图表"
+
+msgid "Yazısız"
+msgstr "无文字"
+
+msgid "Yalnızca simge"
+msgstr "仅图标"
+
+msgid "Kendiliğinden"
+msgstr "自动"
+
+msgid "Kenarından tutup ayarla"
+msgstr "拖动边缘调整"
+
+msgid "Kartını aç"
+msgstr "打开卡片"
+
+msgid "Paneli aç"
+msgstr "打开面板"
+
+msgid "Windows tepsisini göster"
+msgstr "显示 Windows 托盘"
+
+msgid "Baştan başlat"
+msgstr "重新开始"
+
+msgid "Bir bardak azalt"
+msgstr "减少一杯"
+
+msgid "Hisse listesini düzenle"
+msgstr "编辑股票列表"
+
+msgid "Genişlik"
+msgstr "宽度"
+
+msgid "Bardan kaldır"
+msgstr "从任务栏移除"
+
+msgid "Tarih ve saat ayarlarına git"
+msgstr "日期和时间设置"
+
+msgid "Ses ayarlarına git"
+msgstr "声音设置"
+
+msgid "Ekran ayarlarına git"
+msgstr "显示设置"
+
+msgid "Renk ayarlarına git"
+msgstr "颜色设置"
+
+msgid "Ağ ayarlarına git"
+msgstr "网络设置"
+
+msgid "Bluetooth ayarlarına git"
+msgstr "蓝牙设置"
+
+msgid "Güç ayarlarına git"
+msgstr "电源设置"
+
+msgid "Bildirim ayarlarına git"
+msgstr "通知设置"
+
+msgid "Pano ayarlarına git"
+msgstr "剪贴板设置"
+
+msgid "Depolama ayarlarına git"
+msgstr "存储设置"
+
+msgid "Ayarlara git"
+msgstr "打开设置"
+
+msgid "Görev Yöneticisi'ni aç"
+msgstr "打开任务管理器"
+
+msgid "Profiller"
+msgstr "配置"
+
+msgid "Profil ekle veya sil"
+msgstr "添加或删除配置"
+
+msgid "Pencere düzenleri"
+msgstr "窗口布局"
+
+msgid "Düzen kaydet veya sil"
+msgstr "保存或删除布局"
+
+msgid "Barı düzenle"
+msgstr "编辑任务栏"
+
+msgid "Görünüm ve davranış"
+msgstr "外观和行为"
+
+msgid "Görev Yöneticisi"
+msgstr "任务管理器"
+
+msgid "Solis'i kapat"
+msgstr "退出 Solis"
+
+msgid "Yeni pencere"
+msgstr "新建窗口"
+
+msgid "Yönetici olarak aç"
+msgstr "以管理员身份运行"
+
+msgid "Dosya konumunu aç"
+msgstr "打开文件位置"
+
+msgid "Sabitlemeyi kaldır"
+msgstr "取消固定"
+
+msgid "Bara sabitle"
+msgstr "固定到任务栏"
+
+msgid "Klasöre koy"
+msgstr "放入文件夹"
+
+msgid "Geri getir"
+msgstr "还原"
+
+msgid "Küçült"
+msgstr "最小化"
+
+msgid "Önceki boyuta getir"
+msgstr "还原大小"
+
+msgid "Ekranı kapla"
+msgstr "最大化"
+
+msgid "Pencereyi kapat"
+msgstr "关闭窗口"
+
+msgid "{} pencerenin hepsini kapat"
+msgstr "关闭全部 {} 个窗口"
+
+msgid "Kapanmaya zorla"
+msgstr "强制退出"
+
+msgid "Kaydedilmemiş iş silinir"
+msgstr "未保存的工作将丢失"
+
+msgid "Evet, zorla kapat"
+msgstr "是，强制退出"
+
+msgid "Vazgeç"
+msgstr "取消"
+
+msgid "Arka planda çalışan yok"
+msgstr "后台没有运行任何程序"
+
+msgid "Sistem sesleri"
+msgstr "系统声音"
+
+msgid "Gündem"
+msgstr "要闻"
+
+msgid "Dünya"
+msgstr "国际"
+
+msgid "Ekonomi"
+msgstr "财经"
+
+msgid "Spor"
+msgstr "体育"
+
+msgid "Bilim ve teknoloji"
+msgstr "科技"
+
+msgid "Sağlık"
+msgstr "健康"
+
+msgid "Kültür ve sanat"
+msgstr "文化艺术"
+
+msgid "Profil eklenemedi"
+msgstr "无法添加配置"
+
+msgid "En çok {} profil olabilir"
+msgstr "最多可有 {} 个配置"
+
+msgid "Açık"
+msgstr "开"
+
+msgid "Barı yeni adla kaydet, Enter"
+msgstr "以新名称保存任务栏，按 Enter"
+
+msgid "Barın şu anki hali ilk profilin olur. Sonra ikinciyi ekle, barı değiştir; her profil kendi halini hatırlar."
+msgstr "当前的任务栏会成为第一个配置。然后添加第二个并修改任务栏，每个配置都会记住自己的设置。"
+
+msgid "Ağ"
+msgstr "网络"
+
+msgid "Ses çıkışı"
+msgstr "音频输出"
+
+msgid "Güç modu"
+msgstr "电源模式"
+
+msgid "Koyu mod"
+msgstr "深色模式"
+
+msgid "Uyanık tut"
+msgstr "保持唤醒"
+
+msgid "Mikrofon"
+msgstr "麦克风"
+
+msgid "Ekran alıntısı"
+msgstr "屏幕截取"
+
+msgid "Yansıt"
+msgstr "投影"
+
+msgid "Odaklan"
+msgstr "专注"
+
+msgid "Simgeler"
+msgstr "图标"
+
+msgid "Ekranı kapat"
+msgstr "关闭屏幕"
+
+msgid "Masaüstü"
+msgstr "桌面"
+
+msgid "Kilitle"
+msgstr "锁定"
+
+msgid "Dosyalar"
+msgstr "文件"
+
+msgid "Kopyalandı."
+msgstr "已复制。"
+
+msgid "Kopyalandı"
+msgstr "已复制"
+
+msgid "Yeni cihaz ekle"
+msgstr "添加新设备"
+
+msgid "Ağları yeniden ara"
+msgstr "重新搜索网络"
+
+msgid "Wi-Fi kapalı"
+msgstr "Wi-Fi 已关闭"
+
+msgid "Alıcı yok"
+msgstr "无适配器"
+
+msgid "Cihaz yok"
+msgstr "无设备"
+
+msgid "Verimli"
+msgstr "节能"
+
+msgid "Dengeli"
+msgstr "平衡"
+
+msgid "Performans"
+msgstr "性能"
+
+msgid "Bilinmiyor"
+msgstr "未知"
+
+msgid "Uyumayacak"
+msgstr "不会睡眠"
+
+msgid "Takılı değil"
+msgstr "未接入"
+
+msgid "{} dakika"
+msgstr "{} 分钟"
+
+msgid "Görünüyor"
+msgstr "可见"
+
+msgid "Gizli"
+msgstr "已隐藏"
+
+msgid "Bağlı, ayrılmak için tıkla"
+msgstr "已连接，点击断开"
+
+msgid "Parolalı"
+msgstr "安全"
+
+msgid "Parolasız"
+msgstr "开放"
+
+msgid "Kabloyla bağlı, internet var"
+msgstr "有线连接，可访问互联网"
+
+msgid "Kabloyla bağlı, internet yok"
+msgstr "有线连接，无互联网"
+
+msgid "Wi-Fi kapalı."
+msgstr "Wi-Fi 已关闭。"
+
+msgid "Ağ bağlantısı yok."
+msgstr "没有网络连接。"
+
+msgid "Adreslere tıklayınca kopyalanır."
+msgstr "点击地址即可复制。"
+
+msgid "{}, şarj %{}"
+msgstr "{}，电量 {}%"
+
+msgid "Bu bilgisayarda Bluetooth alıcısı bulunamadı."
+msgstr "此电脑上未找到蓝牙适配器。"
+
+msgid "Bluetooth kapalı."
+msgstr "蓝牙已关闭。"
+
+msgid "Eşleşmiş cihaz yok."
+msgstr "没有已配对的设备。"
+
+msgid "Eşleştirmek için tıkla"
+msgstr "点击配对"
+
+msgid "Takılı ses çıkışı yok."
+msgstr "没有接入音频输出设备。"
+
+msgid "Güç planı"
+msgstr "电源计划"
+
+msgid "İkinci bir ekran bağlı değil."
+msgstr "未连接第二个显示器。"
+
+msgid "Yeni cihaz"
+msgstr "新设备"
+
+msgid "Güç"
+msgstr "电源"
+
+msgid "Az önce"
+msgstr "刚刚"
+
+msgid "{} dk önce"
+msgstr "{} 分钟前"
+
+msgid "{} sa önce"
+msgstr "{} 小时前"
+
+msgid "{} gün önce"
+msgstr "{} 天前"
+
+msgid "Düzen kaydedilemedi"
+msgstr "无法保存布局"
+
+msgid "En çok {} düzen olabilir"
+msgstr "最多可有 {} 个布局"
+
+msgid "Açılıyor"
+msgstr "正在打开"
+
+msgid "Yerleşti"
+msgstr "已就位"
+
+msgid "{} pencere"
+msgstr "{} 个窗口"
+
+msgid "Düzene ad ver, Enter'a bas"
+msgstr "为布局命名，按 Enter"
+
+msgid "Pencerelerini yerleştir ve bir ad yaz. Tıklayınca hepsi aynı yere döner, kapalı olanlar açılır."
+msgstr "排好窗口并输入名称。点击一次即可全部归位，并打开已关闭的窗口。"
+
+msgid "Yalnızca bu ekran"
+msgstr "仅电脑屏幕"
+
+msgid "Yinele"
+msgstr "复制"
+
+msgid "Genişlet"
+msgstr "扩展"
+
+msgid "Yalnızca ikinci ekran"
+msgstr "仅第二屏幕"
+
+msgid "En iyi güç verimliliği"
+msgstr "最佳能效"
+
+msgid "En iyi performans"
+msgstr "最佳性能"
+
+msgid "Sesi kapat veya aç"
+msgstr "静音或取消静音"
+
+msgid "sessiz ses kapat aç mute"
+msgstr "声音 音量 静音"
+
+msgid "Koyu modu aç veya kapat"
+msgstr "切换深色模式"
+
+msgid "koyu karanlık mod açık dark"
+msgstr "浅色 深色 主题"
+
+msgid "Gece ışığını aç veya kapat"
+msgstr "切换夜间模式"
+
+msgid "gece ışığı mavi göz"
+msgstr "蓝光 护眼"
+
+msgid "Bilgisayarı uyanık tut"
+msgstr "让电脑保持唤醒"
+
+msgid "uyanık uyuma uykuya geçme"
+msgstr "睡眠 唤醒 咖啡因"
+
+msgid "ekran kapat monitör"
+msgstr "屏幕 显示器 关闭"
+
+msgid "Bilgisayarı kilitle"
+msgstr "锁定电脑"
+
+msgid "kilitle kilit lock"
+msgstr "锁定 锁屏"
+
+msgid "masaüstü küçült hepsini"
+msgstr "最小化 所有窗口 桌面"
+
+msgid "Pomodoro başlat veya duraklat"
+msgstr "开始或暂停番茄钟"
+
+msgid "pomodoro odaklan çalış"
+msgstr "专注 工作 计时器 番茄"
+
+msgid "{} sonucu. Enter kopyalar."
+msgstr "{} 的结果。按 Enter 复制。"
+
+msgid "Zamanlayıcı: {}"
+msgstr "计时器：{}"
+
+msgid "Enter başlatır"
+msgstr "按 Enter 开始"
+
+msgid "Parlaklık"
+msgstr "亮度"
+
+msgid "Enter uygular"
+msgstr "按 Enter 应用"
+
+msgid "{} {}. Enter kopyalar."
+msgstr "{} {}。按 Enter 复制。"
+
+msgid "Kurlar alınıyor…"
+msgstr "正在获取汇率…"
+
+msgid "Birazdan burada görünür"
+msgstr "稍后会显示在这里"
+
+msgid "Komut"
+msgstr "命令"
+
+msgid "Uygulama"
+msgstr "应用"
+
+msgid "Windows ayarı"
+msgstr "Windows 设置"
+
+msgid "Web'de ara: {}"
+msgstr "在网上搜索：{}"
+
+msgid "Varsayılan tarayıcıda açılır"
+msgstr "在默认浏览器中打开"
+
+msgid "Yapılacaklara ekle: {}"
+msgstr "添加到待办：{}"
+
+msgid "Adanın panelindeki listeye"
+msgstr "添加到岛面板中的列表"
+
+msgid "Bugün boş"
+msgstr "今天没有安排"
+
+msgid "Dosyaları bara sürükleyip bırak, burada beklesinler. Sonra istediğin yere sürükle."
+msgstr "把文件拖到任务栏上，它们会在这里等候，之后可拖到任何位置。"
+
+msgid "Boşalt"
+msgstr "清空"
+
+msgid "Yapıştırıldı"
+msgstr "已粘贴"
+
+msgid "Eklenemedi"
+msgstr "无法添加"
+
+msgid "Panoda alınabilecek bir yazı yok"
+msgstr "剪贴板中没有可用的文字"
+
+msgid "Eklenmedi"
+msgstr "未添加"
+
+msgid "Parola olabilir. Değilse karttaki kutuya yapıştır."
+msgstr "可能是密码。如果不是，请粘贴到卡片的输入框中。"
+
+msgid "Panodaki yazı çok uzun"
+msgstr "剪贴板中的文字过长"
+
+msgid "Metin kopyalanamadı"
+msgstr "无法复制文字"
+
+msgid "Yeni metin, Enter'a bas"
+msgstr "新短语，按 Enter"
+
+msgid "Sık yazdıklarını ekle: adres, imza, hazır cevap. Tıklayınca yazdığın yere yapışır."
+msgstr "添加常用内容：地址、签名、固定回复。点击即可粘贴到正在输入的位置。"
+
+msgid "Panodakini ekle"
+msgstr "从剪贴板添加"
+
+msgid "Alt"
+msgstr "底部"
+
+msgid "Üst"
+msgstr "顶部"
+
+msgid "Sol"
+msgstr "左侧"
+
+msgid "Sağ"
+msgstr "右侧"
+
+msgid "Barın yeri"
+msgstr "任务栏位置"
+
+msgid "Windows görev çubuğunu gizle"
+msgstr "隐藏 Windows 任务栏"
+
+msgid "Solis kapanınca kendiliğinden geri gelir"
+msgstr "Solis 关闭后会自动恢复"
+
+msgid "Pencere ekranı kaplayınca gizlensin"
+msgstr "窗口最大化时隐藏"
+
+msgid "Fareyi ekranın kenarına götürünce geri gelir"
+msgstr "将鼠标移到屏幕边缘即可重新显示"
+
+msgid "Win tuşu Uygulamalar'ı açsın"
+msgstr "Win 键打开应用"
+
+msgid "Kapalıyken Windows'un Başlat menüsü açılır"
+msgstr "关闭时打开 Windows 开始菜单"
+
+msgid "Alt+Tab'ı Solis göstersin"
+msgstr "由 Solis 显示 Alt+Tab"
+
+msgid "Arama ve pencere kapatma düğmesiyle"
+msgstr "带搜索和关闭按钮"
+
+msgid "Her widget kendi renginde"
+msgstr "每个小组件使用自己的颜色"
+
+msgid "Kapalıyken hepsi vurgu renginde olur"
+msgstr "关闭时全部使用强调色"
+
+msgid "Göstergeler hep canlı kalsın"
+msgstr "仪表始终实时"
+
+msgid "Kapalıyken fare barın üstündeyken canlanır"
+msgstr "关闭时仅在鼠标位于任务栏上时更新"
+
+msgid "Masaüstü düğmesi"
+msgstr "桌面按钮"
+
+msgid "Barın sonundaki ince şerit"
+msgstr "任务栏末端的细条"
+
+msgid "Alarm ve sayaç ses çıkarsın"
+msgstr "闹钟和计时器响铃"
+
+msgid "Süre bitince kısa bir ses"
+msgstr "时间到时播放短促提示音"
+
+msgid "Bilgisayarla birlikte açılsın"
+msgstr "随电脑启动"
+
+msgid "Oturum açılınca bar hazır olur"
+msgstr "登录后任务栏即可使用"
+
+msgid "Bar bütün ekranlarda dursun"
+msgstr "在所有显示器上显示"
+
+msgid "Birden çok ekran bağlıyken her birinde"
+msgstr "连接多个显示器时每个都显示"
+
+msgid "Win+V'yi Solis açsın"
+msgstr "由 Solis 打开 Win+V"
+
+msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
+msgstr "复制内容只在内存中，固定的会保留"
+
+msgid "Ekran görüntüsü adada belirsin"
+msgstr "在岛旁显示屏幕截图"
+
+msgid "Oradan istediğin yere sürüklenir"
+msgstr "可从那里拖到任何位置"
+
+msgid "Otomatik"
+msgstr "自动"
+
+msgid "Böyle bir pencere veya uygulama yok"
+msgstr "没有这样的窗口或应用"
+
+msgid "Açık değil, bırakınca açılır"
+msgstr "未打开，松开即可打开"
+
+msgid "Duvar kağıdı"
+msgstr "壁纸"
+
+msgid "Duvar kağıdı, açık"
+msgstr "壁纸，浅色"
+
+msgid "Windows'a uyan"
+msgstr "跟随 Windows"
+
+msgid "Cam"
+msgstr "玻璃"
+
+msgid "Cam, açık"
+msgstr "玻璃，浅色"
+
+msgid "Grafit"
+msgstr "石墨"
+
+msgid "Tam siyah"
+msgstr "纯黑"
+
+msgid "Gece mavisi"
+msgstr "午夜"
+
+msgid "Orman"
+msgstr "森林"
+
+msgid "Mürdüm"
+msgstr "梅子"
+
+msgid "Kahve"
+msgstr "咖啡"
+
+msgid "Vişne"
+msgstr "樱桃"
+
+msgid "Kâğıt"
+msgstr "纸张"
+
+msgid "Bulut"
+msgstr "云朵"
+
+msgid "Nane"
+msgstr "薄荷"
+
+msgid "Lavanta"
+msgstr "薰衣草"
+
+msgid "Şeftali"
+msgstr "蜜桃"
+
+msgid "Gül"
+msgstr "玫瑰"
+
+msgid "Temanınki"
+msgstr "跟随主题"
+
+msgid "Mavi"
+msgstr "蓝色"
+
+msgid "Turkuaz"
+msgstr "青色"
+
+msgid "Yeşil"
+msgstr "绿色"
+
+msgid "Sarı"
+msgstr "黄色"
+
+msgid "Turuncu"
+msgstr "橙色"
+
+msgid "Kırmızı"
+msgstr "红色"
+
+msgid "Pembe"
+msgstr "粉色"
+
+msgid "Mor"
+msgstr "紫色"
+
+msgid "Renksiz"
+msgstr "无彩色"
+
+msgid "Yumuşak"
+msgstr "柔和"
+
+msgid "Yuvarlak"
+msgstr "圆形"
+
+msgid "Köşeli"
+msgstr "直角"
+
+msgid "Adacıklar"
+msgstr "岛屿"
+
+msgid "Tek şerit"
+msgstr "整条"
+
+msgid "Zeminsiz"
+msgstr "无底色"
+
+msgid "Klasik"
+msgstr "经典"
+
+msgid "Zar at"
+msgstr "掷骰子"
+
+msgid "Yazı tura"
+msgstr "抛硬币"
+
+msgid "Karar ver"
+msgstr "做决定"
+
+msgid "gün"
+msgstr "天"
+
+msgid "yılbaşına"
+msgstr "距新年"
+
+msgid "{} gün"
+msgstr "{} 天"
+
+msgid "Mola zamanı"
+msgstr "该休息了"
+
+msgid "Pomodoro bitti"
+msgstr "番茄钟结束"
+
+msgid "Çalışma zamanı"
+msgstr "该工作了"
+
+msgid "Mola bitti"
+msgstr "休息结束"
+
+msgid "çalış"
+msgstr "工作"
+
+msgid "mola"
+msgstr "休息"
+
+msgid "DİSK"
+msgstr "磁盘"
+
+msgid "işlem"
+msgstr "进程"
+
+msgid "boş"
+msgstr "可用"
+
+msgid "{} disk"
+msgstr "{} 个磁盘"
+
+msgid "Dosya yok"
+msgstr "没有文件"
+
+msgid "Habere ulaşılamadı"
+msgstr "新闻不可用"
+
+msgid "Yazı yok"
+msgstr "没有文字"
+
+msgid "Gizli yazı"
+msgstr "隐藏的文字"
+
+msgid "Biraz ara ver"
+msgstr "休息一下吧"
+
+msgid "{} dakikadır aralıksız çalışıyorsun"
+msgstr "你已连续工作 {} 分钟"
+
+msgid "Kapat"
+msgstr "关闭"
+
+msgid "Yok"
+msgstr "无"
+
+msgid "Sessiz"
+msgstr "静音"
+
+msgid "İş yok"
+msgstr "没有任务"
+
+msgid "bugün"
+msgstr "今天"
+
+msgid "yarın"
+msgstr "明天"
+
+msgid "gecikti"
+msgstr "已逾期"
+
+msgid "Tarihli iş yok"
+msgstr "没有带日期的任务"
+
+msgid "{}, {} sonra"
+msgstr "{}，{} 后"
+
+msgid "yağış"
+msgstr "降水"
+
+msgid "HKİ {}"
+msgstr "AQI {}"
+
+msgid "Ölçüm yok"
+msgstr "无数据"
+
+msgid "doğuş"
+msgstr "日出"
+
+msgid "batış"
+msgstr "日落"
+
+msgid "Süre doldu"
+msgstr "时间到"
+
+msgid "Not ekle"
+msgstr "添加笔记"
+
+msgid "kapalı"
+msgstr "关闭"
+
+msgid "{} çıkış"
+msgstr "{} 下班"
+
+msgid "Mesai bitti"
+msgstr "下班了"
+
+msgid "{}/{} dk"
+msgstr "{}/{} 分钟"
+
+msgid "Alışkanlık ekle"
+msgstr "添加习惯"
+
+msgid "Yazı"
+msgstr "正面"
+
+msgid "Tura"
+msgstr "反面"
+
+msgid "Evet"
+msgstr "是"
+
+msgid "Hayır"
+msgstr "否"
+
+msgid "Bir bardak ekle"
+msgstr "添加一杯"
+
+msgid "Bakılıyor…"
+msgstr "正在检查…"
+
+msgid "İndiriliyor…"
+msgstr "正在下载…"
+
+msgid "{} hazır"
+msgstr "{} 已就绪"
+
+msgid "En yeni sürümü kullanıyorsun"
+msgstr "已是最新版本"
+
+msgid "Yayınlanan sürüm okunamadı"
+msgstr "无法读取已发布的版本"
+
+msgid "Henüz yayınlanmış bir sürüm yok"
+msgstr "尚未发布任何版本"
+
+msgid "GitHub {} döndürdü"
+msgstr "GitHub 返回了 {}"
+
+msgid "İnen dosya bozuk, kurulmadı"
+msgstr "下载的文件已损坏，未安装"
+
+msgid "Yeni sürüm yerine konamadı"
+msgstr "无法安装新版本"
+
+msgid "İyi"
+msgstr "优"
+
+msgid "Makul"
+msgstr "良"
+
+msgid "Kötü"
+msgstr "差"
+
+msgid "Çok kötü"
+msgstr "很差"
+
+msgid "Tehlikeli"
+msgstr "危险"
+
+msgid "Güneşli"
+msgstr "晴"
+
+msgid "Parçalı bulutlu"
+msgstr "局部多云"
+
+msgid "Az bulutlu"
+msgstr "少云"
+
+msgid "Bulutlu"
+msgstr "多云"
+
+msgid "Sisli"
+msgstr "雾"
+
+msgid "Çisenti"
+msgstr "毛毛雨"
+
+msgid "Yağmurlu"
+msgstr "雨"
+
+msgid "Karlı"
+msgstr "雪"
+
+msgid "Sağanak yağışlı"
+msgstr "阵雨"
+
+msgid "Fırtınalı"
+msgstr "雷暴"
+
+msgid "Temel"
+msgstr "基础"
+
+msgid "Saatler"
+msgstr "时钟"
+
+msgid "Hava durumu"
+msgstr "天气"
+
+msgid "Üretkenlik"
+msgstr "效率"
+
+msgid "Sistem"
+msgstr "系统"
+
+msgid "Finans"
+msgstr "财经"
+
+msgid "Haber"
+msgstr "新闻"
+
+msgid "Uygulama ve dosya"
+msgstr "应用和文件"
+
+msgid "Ses ve ekran"
+msgstr "声音和显示"
+
+msgid "Araçlar"
+msgstr "工具"
+
+msgid "Açık pencereler"
+msgstr "打开的窗口"
+
+msgid "Açık pencerelerin simgeleri."
+msgstr "已打开窗口的图标。"
+
+msgid "Uygulamalar"
+msgstr "应用"
+
+msgid "Ada"
+msgstr "岛"
+
+msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
+msgstr "时钟、音乐和计时器。悬停即可打开面板。"
+
+msgid "Uygulama aramasını açar."
+msgstr "打开应用搜索。"
+
+msgid "Arama kutusu"
+msgstr "搜索框"
+
+msgid "Uygulama, dosya ve ayar arar."
+msgstr "查找应用、文件和设置。"
+
+msgid "Hızlı ayarlar"
+msgstr "快速设置"
+
+msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
+msgstr "网络、声音和电池。滚轮调节音量，点击打开快速设置。"
+
+msgid "Hızlı panel"
+msgstr "快速面板"
+
+msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
+msgstr "打开快速设置。滚轮调节音量。"
+
+msgid "Tepsi"
+msgstr "托盘"
+
+msgid "Arka planda çalışan uygulamalar."
+msgstr "在后台运行的应用。"
+
+msgid "Düzenle"
+msgstr "编辑"
+
+msgid "Barı düzenlemeyi açar."
+msgstr "打开任务栏编辑器。"
+
+msgid "Ayraç"
+msgstr "分隔线"
+
+msgid "İki widget'ın arasına ince çizgi."
+msgstr "两个小组件之间的细线。"
+
+msgid "Ayraç 2"
+msgstr "分隔线 2"
+
+msgid "Ayraç 3"
+msgstr "分隔线 3"
+
+msgid "Boşluk"
+msgstr "间隔"
+
+msgid "İki widget'ın arasına boş yer."
+msgstr "两个小组件之间的空白。"
+
+msgid "Boşluk 2"
+msgstr "间隔 2"
+
+msgid "Saat ve tarih"
+msgstr "时间和日期"
+
+msgid "Saat ve tarih."
+msgstr "时间和日期。"
+
+msgid "Saniyeli saat"
+msgstr "带秒的时钟"
+
+msgid "Saniyesiyle birlikte saat."
+msgstr "显示秒的时间。"
+
+msgid "Akrepli saat"
+msgstr "指针时钟"
+
+msgid "Küçük akrepli saat."
+msgstr "带指针的小时钟。"
+
+msgid "Yaprak saat"
+msgstr "翻页钟"
+
+msgid "Eski garların çevrilen yapraklı saati."
+msgstr "老火车站的翻页时钟。"
+
+msgid "Yazıyla saat"
+msgstr "文字时钟"
+
+msgid "Saati okunuşuyla yazar."
+msgstr "用文字写出时间。"
+
+msgid "İkili saat"
+msgstr "二进制时钟"
+
+msgid "Saat ve dakika rakam yerine ışıklarla."
+msgstr "用灯光代替数字显示时和分。"
+
+msgid "Dünya saati"
+msgstr "世界时间"
+
+msgid "Başka şehirde saat. Tekerlekle şehir değiştir, tıkla hepsini gör."
+msgstr "其他城市的时间。滚轮切换城市，点击查看全部。"
+
+msgid "Dünya ortak saati."
+msgstr "协调世界时。"
+
+msgid "Takvim yaprağı"
+msgstr "日历页"
+
+msgid "Bugünün günü ve sayısı."
+msgstr "今天的星期和日期。"
+
+msgid "Hafta numarası"
+msgstr "周数"
+
+msgid "Yılın kaçıncı haftası."
+msgstr "一年中的第几周。"
+
+msgid "Günün ilerleyişi"
+msgstr "今日进度"
+
+msgid "Günün yüzde kaçı geçti."
+msgstr "今天已过去多少。"
+
+msgid "Yılın ilerleyişi"
+msgstr "今年进度"
+
+msgid "Yılın yüzde kaçı geçti."
+msgstr "今年已过去多少。"
+
+msgid "Yılbaşına kalan"
+msgstr "新年倒计时"
+
+msgid "Yılbaşına kaç gün kaldı."
+msgstr "距离新年的天数。"
+
+msgid "Ay evresi"
+msgstr "月相"
+
+msgid "Ayın bu geceki hali."
+msgstr "今晚的月亮。"
+
+msgid "Kronometre"
+msgstr "秒表"
+
+msgid "Tıkla aç, orta tuşla başlat veya durdur."
+msgstr "点击打开，中键开始或停止。"
+
+msgid "Tıkla saatini ayarla, orta tuşla kur veya kapat."
+msgstr "点击选择时间，中键开启或关闭。"
+
+msgid "Mesai bitimi"
+msgstr "下班时间"
+
+msgid "Mesainin bitmesine kalan süre. Tıkla saatini ayarla."
+msgstr "距离下班的时间。点击设置时间。"
+
+msgid "Şu anki sıcaklık ve saatlik tahmin."
+msgstr "当前温度和逐小时预报。"
+
+msgid "Yarının havası"
+msgstr "明日天气"
+
+msgid "Yarının en yüksek ve en düşük sıcaklığı."
+msgstr "明天的最高和最低温度。"
+
+msgid "Saatlik hava"
+msgstr "逐小时天气"
+
+msgid "Sıradaki dört saatin havası."
+msgstr "接下来四小时的天气。"
+
+msgid "Yağış ihtimali"
+msgstr "降水概率"
+
+msgid "Önümüzdeki saatlerde en yüksek yağış ihtimali."
+msgstr "未来几小时的最高降水概率。"
+
+msgid "Rüzgar"
+msgstr "风"
+
+msgid "Rüzgarın hızı ve yönü."
+msgstr "风速和风向。"
+
+msgid "Nem"
+msgstr "湿度"
+
+msgid "Havadaki nem oranı."
+msgstr "空气湿度。"
+
+msgid "Bugünün en yüksek UV değeri."
+msgstr "今天的最高紫外线指数。"
+
+msgid "Gün doğumu ve batımı"
+msgstr "日出和日落"
+
+msgid "Sıradaki gün doğumu veya batımı."
+msgstr "下一次日出或日落。"
+
+msgid "Hava kalitesi"
+msgstr "空气质量"
+
+msgid "Avrupa hava kalitesi endeksi. Küçük değer iyidir."
+msgstr "欧洲空气质量指数，数值越低越好。"
+
+msgid "Ajanda"
+msgstr "日程"
+
+msgid "Takvim ve yapılacaklar bir arada: sıradaki iş ve günün çizelgesi."
+msgstr "日历和待办合一：下一项任务和今天的时间线。"
+
+msgid "Sıradaki iş"
+msgstr "下一项任务"
+
+msgid "Yapılacaklar listesinin ilk maddesi."
+msgstr "待办列表的第一项。"
+
+msgid "İşlerin ilerleyişi"
+msgstr "任务进度"
+
+msgid "Yapılacakların kaçı bitti."
+msgstr "已完成多少待办。"
+
+msgid "Bugünün işleri"
+msgstr "今日任务"
+
+msgid "Bugüne yazdığın işlerin sayısı."
+msgstr "今天的任务数量。"
+
+msgid "Yaklaşan gün"
+msgstr "临近日期"
+
+msgid "Tarihli işlerin en yakını ve kalan gün."
+msgstr "最近的带日期任务及剩余天数。"
+
+msgid "Zamanlayıcı"
+msgstr "计时器"
+
+msgid "Tıkla süreyi ayarla, orta tuşla başlat veya duraklat."
+msgstr "点击设置时间，中键开始或暂停。"
+
+msgid "Çalışma ve mola sayacı. Tıkla sürelerini ayarla, orta tuşla başlat."
+msgstr "工作和休息计时器。点击设置，中键开始。"
+
+msgid "Alışkanlıklar"
+msgstr "习惯"
+
+msgid "Bugün tamamladığın alışkanlıklar."
+msgstr "你今天完成的习惯。"
+
+msgid "Aralıksız çalışma süren, dolunca haber verir. Tıkla süreyi ayarla."
+msgstr "连续工作的时长，到时会提醒。点击设置。"
+
+msgid "Ekran süresi"
+msgstr "屏幕时间"
+
+msgid "Bugün bilgisayar başında geçen süre."
+msgstr "今天使用电脑的时间。"
+
+msgid "Son kopyalanan"
+msgstr "最近复制"
+
+msgid "Panodaki yazı. Yalnızca bellekte tutulur, tıklayınca geçmiş açılır."
+msgstr "剪贴板中的文字。仅保存在内存中，点击查看历史记录。"
+
+msgid "Not"
+msgstr "笔记"
+
+msgid "Not defterin. Tıkla, yaz, kendiliğinden kaydolur."
+msgstr "你的记事本。点击即写，自动保存。"
+
+msgid "Su"
+msgstr "喝水"
+
+msgid "İçtiğin bardaklar. Orta tuşla ekle, tıkla hedefini ayarla."
+msgstr "已喝的杯数。中键添加，点击设置目标。"
+
+msgid "Sayaç"
+msgstr "计数器"
+
+msgid "Tekerlekle veya orta tuşla say, tıkla ayarla."
+msgstr "用滚轮或中键计数，点击设置。"
+
+msgid "Selamlama"
+msgstr "问候"
+
+msgid "Saate göre kısa bir selam."
+msgstr "随时间变化的简短问候。"
+
+msgid "Bellek kullanımı."
+msgstr "内存使用情况。"
+
+msgid "İşlemci kullanımı."
+msgstr "处理器使用情况。"
+
+msgid "Ekran kartı kullanımı."
+msgstr "显卡使用情况。"
+
+msgid "İşlemci grafiği"
+msgstr "处理器图表"
+
+msgid "İşlemci kullanımının son ölçümleri."
+msgstr "处理器近期的使用情况。"
+
+msgid "Sistem çubukları"
+msgstr "系统条"
+
+msgid "İşlemci, bellek, ekran kartı ve disk bir arada."
+msgstr "处理器、内存、显卡和磁盘合一。"
+
+msgid "En çok bellek"
+msgstr "内存占用最高"
+
+msgid "En çok bellek kullanan uygulama."
+msgstr "占用内存最多的应用。"
+
+msgid "İşlem sayısı"
+msgstr "进程数"
+
+msgid "Çalışan işlem sayısı."
+msgstr "正在运行的进程数量。"
+
+msgid "Windows diskinde boş yer."
+msgstr "Windows 磁盘的可用空间。"
+
+msgid "Diskler"
+msgstr "磁盘"
+
+msgid "Bütün disklerdeki toplam boş yer."
+msgstr "所有磁盘的可用空间总和。"
+
+msgid "Ağ hızı"
+msgstr "网速"
+
+msgid "Şu anki indirme ve yükleme hızı."
+msgstr "当前的下载和上传速度。"
+
+msgid "Bağlantı"
+msgstr "连接"
+
+msgid "Bağlı olduğun ağın adı."
+msgstr "你的网络名称。"
+
+msgid "İnternete gidiş dönüş süresi."
+msgstr "到互联网的往返时间。"
+
+msgid "Bilgisayarın ağdaki adresi. Tıklayınca ayrıntılar açılır."
+msgstr "此电脑的网络地址。点击查看详情。"
+
+msgid "Kulaklık şarjı"
+msgstr "耳机电量"
+
+msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
+msgstr "蓝牙耳机或 Arctis Nova 5 的电量。"
+
+msgid "Pil yüzdesi."
+msgstr "电池百分比。"
+
+msgid "Açık kalma süresi"
+msgstr "运行时间"
+
+msgid "Bilgisayar ne kadar süredir açık."
+msgstr "电脑已开机多久。"
+
+msgid "Piyasalar"
+msgstr "市场"
+
+msgid "Döviz, altın, kripto ve borsa bir arada."
+msgstr "外汇、黄金、加密货币和股票合一。"
+
+msgid "Dolar kaç lira."
+msgstr "美元兑里拉。"
+
+msgid "Euro kaç lira."
+msgstr "欧元兑里拉。"
+
+msgid "Sterlin kaç lira."
+msgstr "英镑兑里拉。"
+
+msgid "Ons fiyatından hesaplanan gram altın."
+msgstr "按盎司价格换算的每克黄金。"
+
+msgid "Bitcoin kaç dolar."
+msgstr "比特币的美元价格。"
+
+msgid "Ethereum kaç dolar."
+msgstr "以太坊的美元价格。"
+
+msgid "Borsa İstanbul endeksi."
+msgstr "伊斯坦布尔证券交易所指数。"
+
+msgid "Hisse"
+msgstr "股票"
+
+msgid "Tek bir hisse. Tekerlekle hisseyi değiştir."
+msgstr "单只股票。滚轮切换。"
+
+msgid "Döviz çevirici"
+msgstr "货币换算"
+
+msgid "Tutarı yaz, diğer para birimlerinde gör."
+msgstr "输入金额，查看其他货币。"
+
+msgid "Son haberler. Tekerlekle gez, tıkla listeyi aç."
+msgstr "最新新闻。滚轮浏览，点击查看列表。"
+
+msgid "Dünya haberleri"
+msgstr "国际新闻"
+
+msgid "Dünyadan son haberler."
+msgstr "世界各地的最新消息。"
+
+msgid "Ekonomi haberleri"
+msgstr "财经新闻"
+
+msgid "Ekonomiden son haberler."
+msgstr "最新财经消息。"
+
+msgid "Bilim ve teknolojiden son haberler."
+msgstr "最新科技消息。"
+
+msgid "Spor haberleri"
+msgstr "体育新闻"
+
+msgid "Spordan son haberler."
+msgstr "最新体育消息。"
+
+msgid "Sağlık haberleri"
+msgstr "健康新闻"
+
+msgid "Sağlıktan son haberler."
+msgstr "最新健康消息。"
+
+msgid "Kültür ve sanattan son haberler."
+msgstr "最新文化艺术消息。"
+
+msgid "Sık açtıkların"
+msgstr "常用应用"
+
+msgid "En çok açtığın uygulamalar."
+msgstr "你最常打开的应用。"
+
+msgid "Son dosya"
+msgstr "最近的文件"
+
+msgid "En son açtığın dosya."
+msgstr "你最近打开的文件。"
+
+msgid "Son indirilen"
+msgstr "最近的下载"
+
+msgid "En son inen dosya. Tıklayınca listesi açılır."
+msgstr "最近下载的文件。点击查看列表。"
+
+msgid "Pencere sayısı"
+msgstr "窗口数"
+
+msgid "Açık pencerelerin sayısı. Tıklayınca pencere geçişi açılır."
+msgstr "已打开的窗口数量。点击打开窗口切换器。"
+
+msgid "Dosya Gezgini'ni açar."
+msgstr "打开文件资源管理器。"
+
+msgid "İndirilenler"
+msgstr "下载"
+
+msgid "İndirilenler klasörünü açar."
+msgstr "打开“下载”文件夹。"
+
+msgid "Belgeler"
+msgstr "文档"
+
+msgid "Belgeler klasörünü açar."
+msgstr "打开“文档”文件夹。"
+
+msgid "Resimler"
+msgstr "图片"
+
+msgid "Resimler klasörünü açar."
+msgstr "打开“图片”文件夹。"
+
+msgid "Ekran görüntüleri"
+msgstr "屏幕截图"
+
+msgid "Ekran görüntüleri klasörünü açar."
+msgstr "打开“屏幕截图”文件夹。"
+
+msgid "Çöp kutusu"
+msgstr "回收站"
+
+msgid "İçindeki dosya sayısı. Tıklayınca açılır, boşaltmaz."
+msgstr "其中的文件数量。点击只会打开，绝不清空。"
+
+msgid "Bütün pencereleri indirir, bir daha tıklayınca geri getirir."
+msgstr "最小化所有窗口，再次点击恢复。"
+
+msgid "Görev görünümü"
+msgstr "任务视图"
+
+msgid "Windows'un görev görünümünü açar."
+msgstr "打开 Windows 任务视图。"
+
+msgid "Görev Yöneticisi'ni açar."
+msgstr "打开任务管理器。"
+
+msgid "Tekerlekle ses ayarı, tıklayınca sessiz."
+msgstr "滚轮调节音量，点击静音。"
+
+msgid "Tıklayınca mikrofonu kapatır veya açar."
+msgstr "点击关闭或打开麦克风。"
+
+msgid "Tekerlekle ekran parlaklığı."
+msgstr "滚轮调节屏幕亮度。"
+
+msgid "Windows'un koyu ve açık görünümü arasında geçer."
+msgstr "在深色和浅色之间切换 Windows。"
+
+msgid "Çalan parça"
+msgstr "正在播放"
+
+msgid "Çalan parçanın kapağı ve adı. Tıklayınca duraklatır."
+msgstr "当前曲目的封面和名称。点击暂停。"
+
+msgid "Müzik düğmeleri"
+msgstr "音乐按钮"
+
+msgid "Önceki, duraklat, sonraki."
+msgstr "上一首、暂停、下一首。"
+
+msgid "Windows ayarlarını açar."
+msgstr "打开 Windows 设置。"
+
+msgid "Windows'un bildirim merkezini açar."
+msgstr "打开 Windows 通知中心。"
+
+msgid "Bilgisayarı kilitler."
+msgstr "锁定电脑。"
+
+msgid "Seçtiğin alanın görüntüsünü alır."
+msgstr "截取你选择的区域。"
+
+msgid "Hesap makinesi"
+msgstr "计算器"
+
+msgid "Hesap Makinesi'ni açar."
+msgstr "打开计算器。"
+
+msgid "Pano geçmişi"
+msgstr "剪贴板历史记录"
+
+msgid "Kopyaladıklarının listesini açar."
+msgstr "打开你复制过的内容列表。"
+
+msgid "Emoji penceresini açar."
+msgstr "打开表情符号面板。"
+
+msgid "Şifre üret"
+msgstr "生成密码"
+
+msgid "16 harfli rastgele bir şifreyi panoya koyar."
+msgstr "将 16 位随机密码放入剪贴板。"
+
+msgid "Zar"
+msgstr "骰子"
+
+msgid "Tıklayınca zar atar."
+msgstr "点击掷骰子。"
+
+msgid "Tıklayınca para atar."
+msgstr "点击抛硬币。"
+
+msgid "Kararsızsan tıkla: evet mi, hayır mı?"
+msgstr "拿不定主意时点一下：是还是否？"
+
+msgid "İş, oyun, okul: her birine ayrı bar. Tekerlekle geç, tıkla listeyi aç."
+msgstr "工作、游戏、学习：各有一套任务栏。滚轮切换，点击查看列表。"
+
+msgid "Pencerelerin yerini sakla, tek tıkla geri getir."
+msgstr "保存窗口位置，一键恢复。"
+
+msgid "Dosya rafı"
+msgstr "文件架"
+
+msgid "Dosyaları bara bırak, burada beklesinler. Sonra istediğin yere sürükle."
+msgstr "把文件拖到任务栏上，它们会在这里等候，之后可拖到任何位置。"
+
+msgid "Hazır metinler"
+msgstr "常用短语"
+
+msgid "Sık yazdığın metinler. Tıklayınca yazdığın yere yapışır."
+msgstr "你常输入的文字。点击即可粘贴到正在输入的位置。"
+
+msgid "Renk seçici"
+msgstr "取色器"
+
+msgid "Ekrandaki bir rengin kodunu kopyalar."
+msgstr "复制屏幕上任意颜色的代码。"
+
+msgid "Ekrandan yazı kopyala"
+msgstr "复制屏幕文字"
+
+msgid "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz."
+msgstr "读取所选区域的文字并复制。图像绝不会离开你的电脑。"
+
+msgid "Dünya saatleri"
+msgstr "世界时钟"
+
+msgid "Takvim"
+msgstr "日历"
+
+msgid "Güneş"
+msgstr "太阳"
+
+msgid "Beş günlük hava"
+msgstr "五日天气"
+
+msgid "Yapılacaklar"
+msgstr "待办"
+
+msgid "Bellek kullananlar"
+msgstr "内存占用"
+
+msgid "Kulaklık ve cihazlar"
+msgstr "耳机和设备"
+
+msgid "Grafik"
+msgstr "图表"
+
+msgid "Haberler"
+msgstr "新闻"
+
+msgid "Müzik"
+msgstr "音乐"
+
+msgid "Ağlar okunamadı. Windows'ta konum iznini açman gerekebilir."
+msgstr "无法读取网络。你可能需要在 Windows 中允许位置访问。"
+
+msgid "Ağlar aranamadı."
+msgstr "无法搜索网络。"
+
+msgid "Parola yanlış."
+msgstr "密码错误。"
+
+msgid "Bağlanılamadı."
+msgstr "无法连接。"
+
+msgid "Ağlar aranıyor…"
+msgstr "正在搜索网络…"
+
+msgid "{} ağına bağlanılıyor…"
+msgstr "正在连接 {}…"
+
+msgid "{} Gb/sn"
+msgstr "{} Gb/s"
+
+msgid "{} Mb/sn"
+msgstr "{} Mb/s"
+
+msgid "Widget'ları buraya sürükle."
+msgstr "将小组件拖到这里。"
+
+msgid "Boş tahta. Düzenlemek için sağ tıkla."
+msgstr "空的任务栏。右键点击进行编辑。"
+
+msgid "Şehir yaz, Enter'a bas"
+msgstr "输入城市，按 Enter"
+
+msgid "Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir."
+msgstr "天气来自 open-meteo.com，仅发送你输入的城市。"
+
+msgid "Yeniden dene"
+msgstr "重试"
+
+msgid "Yeni görev, Enter'a bas"
+msgstr "新任务，按 Enter"
+
+msgid "{} için görev"
+msgstr "{} 的任务"
+
+msgid "Liste boş."
+msgstr "列表为空。"
+
+msgid "Bu gün boş. Aşağıya yaz, istersen saatiyle başla."
+msgstr "这一天没有安排。在下方输入，可以时间开头。"
+
+msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
+msgstr "新任务。带时间：14:30 会议"
+
+msgid "Şehir seçilmedi"
+msgstr "未选择城市"
+
+msgid "Şehrini \"Beş günlük hava\" kartından yaz."
+msgstr "请在\"五日天气\"卡片中填写你的城市。"
+
+msgid "Aklındakini yaz, kendiliğinden kaydolur."
+msgstr "写下你的想法，自动保存。"
+
+msgid "Bir bardak daha"
+msgstr "再来一杯"
+
+msgid "Tutar"
+msgstr "金额"
+
+msgid "Çalan bir şey yok"
+msgstr "没有正在播放的内容"
+
+msgid "Burası boş"
+msgstr "这里是空的"
+
+msgid "Sonuç yok"
+msgstr "没有结果"
+
+msgid "Kopyaladığın yazı, resim ve dosyalar burada bekler. Yalnızca bellekte dururlar; sabitlediklerin bilgisayar kapanınca da kalır."
+msgstr "你复制的文字、图片和文件会在这里等候。它们只保存在内存中；固定的内容重启后仍会保留。"
+
+msgid "Kopyaladıklarında ara"
+msgstr "搜索复制的内容"
+
+msgid "Tut ve sürükle"
+msgstr "按住并拖动"
+
+msgid "Rengi kopyalamak için tıkla. Esc vazgeçer."
+msgstr "点击复制颜色。Esc 取消。"
+
+msgid "Yazının üstünü sürükleyerek seç. Esc vazgeçer."
+msgstr "在文字上拖动进行选择。Esc 取消。"
+
+msgid "Klasör adı"
+msgstr "文件夹名称"
+
+msgid "Paneli düzenle"
+msgstr "编辑面板"
+
+msgid "Kartları sürükle, alttan yenisini seç."
+msgstr "拖动卡片，在下方选择新卡片。"
+
+msgid "Panel boş. Kalemle düzenleyip kart ekleyebilirsin."
+msgstr "面板是空的。点击铅笔添加卡片。"
+
+msgid "Göstermek istediklerini seç"
+msgstr "选择要显示的内容"
+
+msgid "Pil %{}"
+msgstr "电量 {}%"
+
+msgid "Pil %{}, şarj oluyor"
+msgstr "电量 {}%，正在充电"
+
+msgid "Ağ parolası"
+msgstr "网络密码"
+
+msgid "Bağlan"
+msgstr "连接"
+
+msgid "Şu an ses çıkaran uygulama yok."
+msgstr "目前没有应用在发声。"
+
+msgid "Uygulama sesleri"
+msgstr "应用音量"
+
+msgid "En çok kullandıkların"
+msgstr "最常使用"
+
+msgid "“{}” içine koymak istediklerine tıkla"
+msgstr "点击要放入“{}”的内容"
+
+msgid "Bütün uygulamalar"
+msgstr "所有应用"
+
+msgid "Klasörden çıkar"
+msgstr "从文件夹移除"
+
+msgid "Klasöre ekle"
+msgstr "添加到文件夹"
+
+msgid "Uygula"
+msgstr "应用"
+
+msgid "Klasörünü göster"
+msgstr "在文件夹中显示"
+
+msgid "Yeniden başlatılsın mı? Bir daha tıkla."
+msgstr "要重启吗？再点一次。"
+
+msgid "Kapatılsın mı? Bir daha tıkla."
+msgstr "要关机吗？再点一次。"
+
+msgid "Uygulama ara"
+msgstr "搜索应用"
+
+msgid "Uygulama, dosya, ayar ara veya hesap yap"
+msgstr "搜索应用、文件、设置或进行计算"
+
+msgid "Widget'lar"
+msgstr "小组件"
+
+msgid "Görünüm"
+msgstr "外观"
+
+msgid "Davranış"
+msgstr "行为"
+
+msgid "Widget ara"
+msgstr "搜索小组件"
+
+msgid "Bu adda bir widget yok"
+msgstr "没有这个名称的小组件"
+
+msgid "Vurgu rengi"
+msgstr "强调色"
+
+msgid "Köşeler"
+msgstr "圆角"
+
+msgid "Bar düzeni"
+msgstr "任务栏样式"
+
+msgid "Doluluk"
+msgstr "不透明度"
+
+msgid "Kalınlık"
+msgstr "厚度"
+
+msgid "{} piksel"
+msgstr "{} 像素"
+
+msgid "Dil"
+msgstr "语言"
+
+msgid "Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez."
+msgstr "仅在你点击时检查新版本，不发送任何信息。"
+
+msgid "Güncelle"
+msgstr "更新"
+
+msgid "Denetle"
+msgstr "检查"
+
+msgid "Bara sürükle veya tıkla. Kaldırmak için bardan dışarı çek."
+msgstr "拖到任务栏或点击添加。拖离任务栏即可移除。"
+
+msgid "Klasik düzenin widget'ları ayrı saklanır; geri dönünce eskiler olduğu gibi gelir."
+msgstr "经典样式有自己的小组件。切换回来时，原来的会原样恢复。"
+
+msgid "Seçtiğin hemen uygulanır."
+msgstr "你的选择会立即生效。"
+
+msgid "Ayar dosyasını aç"
+msgstr "打开设置文件"
+
+msgid "Ara"
+msgstr "搜索"
+
+msgid "Pil yok"
+msgstr "无电池"
+
+msgid "Müzik yok"
+msgstr "无音乐"
+
+msgid "Açık pencere yok"
+msgstr "没有打开的窗口"
+
+msgid "Önceki"
+msgstr "上一个"
+
+msgid "Sonraki"
+msgstr "下一个"
+
+msgid "Oynat"
+msgstr "播放"
+
+msgid "Sil"
+msgstr "删除"
+
+msgid "Hepsini sil"
+msgstr "全部删除"
+
+msgid "Geri"
+msgstr "返回"
+
+msgid "Geri al"
+msgstr "撤销"
+
+msgid "İleri al"
+msgstr "重做"
+
+msgid "Uyut"
+msgstr "睡眠"
+
+msgid "Yeniden başlat"
+msgstr "重启"
+
+msgid "Bilgisayarı kapat"
+msgstr "关机"
+
+msgid "Resim"
+msgstr "图片"
+
+msgid "UV endeksi"
+msgstr "紫外线指数"
+
+msgid "BIST 100"
+msgstr "BIST 100"
+
+msgid "hafta"
+msgstr "周"
+
+msgid "nem"
+msgstr "湿度"
+
+msgid "bardak"
+msgstr "杯"
+
+msgid "kurulu"
+msgstr "已设定"
+
+msgid "km/sa {}"
+msgstr "公里/时 {}"
+
+msgid "zamanlayıcı"
+msgstr "计时器"
+
+msgid "Alarm"
+msgstr "闹钟"
+
+msgid "Kuruldu, yeniden başlatılıyor"
+msgstr "已安装，正在重启"
+
+msgid "Ekran görüntüsü"
+msgstr "屏幕截图"
+
+msgid "Dikkat istiyor"
+msgstr "需要注意"
+
+msgid "Etkin"
+msgstr "活动"
+
+msgid "Simge durumunda"
+msgstr "已最小化"
+
+msgid "Açık değil"
+msgstr "未打开"
+
+msgid "{} ile aç"
+msgstr "用 {} 打开"
+
+msgid "Bu uygulama dosyayı açamadı"
+msgstr "此应用无法打开该文件"
+
+msgid "Hizalama"
+msgstr "对齐"
+
+msgid "Solda"
+msgstr "左"
+
+msgid "Ortada"
+msgstr "中"
+
+msgid "Sağda"
+msgstr "右"
+
+msgid "Üstte"
+msgstr "上"
+
+msgid "Altta"
+msgstr "下"
+
+msgid "Sabitle"
+msgstr "固定"
+
+msgid "Sabitlenemedi"
+msgstr "无法固定"
+
+msgid "Sabitlenenlere ayrılan yer doldu"
+msgstr "固定内容的空间已满"
+
+msgid "Sabitlenenler dışındakileri sil"
+msgstr "清除未固定的内容"
+
+msgid "Parolaya benzeyen yazılar diske kaydedilmez"
+msgstr "类似密码的文字不会保存到磁盘"
+
+msgid "Açılamadı"
+msgstr "无法打开"
+
+msgid "Solis'e hoş geldin"
+msgstr "欢迎使用 Solis"
+
+msgid "Windows'un hangi işlerini Solis yapsın?"
+msgstr "要让 Solis 接管 Windows 的哪些功能？"
+
+msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "以后都可以在“编辑 > 行为”中更改。"
+
+msgid "Başla"
+msgstr "开始"

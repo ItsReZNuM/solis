@@ -339,7 +339,10 @@ impl Tiles {
         let clock = system::clock();
         self.set(Kind::Clock, Tile { sub: clock.date.into(), ..tile("", clock.time) });
         self.set(Kind::Date, Tile { sub: today.format("ddd").to_uppercase().into(), ..tile("", today.day.to_string()) });
-        self.set(Kind::Week, Tile { sub: tr("hafta").into(), ..tile("", format!("{}.", almanac::week(today))) });
+        // "52." yalnızca Türkçe ve Almancada sıra sayısı demektir.
+        let dot = if matches!(crate::lang::current(), crate::config::Language::Turkish | crate::config::Language::German) { "." } else { "" };
+        let week = format!("{}{dot}", almanac::week(today));
+        self.set(Kind::Week, Tile { sub: tr("hafta").into(), ..tile("", week) });
         let passed = (now.wHour as f32 * 60.0 + now.wMinute as f32) / 1440.0;
         self.set(Kind::Day, Tile { sub: tr("gün").into(), ..ring(passed, trf!("%{}", format_args!("{:.0}", (passed * 100.0).floor()))) });
         let year = almanac::year_progress(today);

@@ -1,0 +1,96 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../marka/solis-logo-koyu.svg">
+  <img src="../../marka/solis-logo-acik.svg" alt="Solis" width="340">
+</picture>
+
+<h3>Панель задач Windows 11, устроенная по-вашему.</h3>
+
+<p>Выберите виджеты, расставьте их, подберите тему. Закроете Solis, и панель задач Windows сразу вернётся.</p>
+
+<p>
+<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
+<img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
+<a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
+</p>
+
+<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ Скачать для Windows</a></h3>
+
+<sub><a href="../../README.md">English</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt.md">Português</a> · <b>Русский</b> · <a href="README.ar.md">العربية</a> · <a href="README.fa.md">فارسی</a> · <a href="README.zh.md">中文</a></sub>
+
+<br><br>
+
+<img src="../../docs/img/solis-en.png" alt="Панель Solis, панель острова и быстрые настройки" width="100%">
+
+</div>
+
+## Почему Solis
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>🧩 Порядок задаёте вы</b><br>Более 100 виджетов: часы, погода, календарь, дела, система, рынки, новости, заметки и другое. Перетащите на панель, а чтобы убрать, стяните с неё.</td>
+<td width="50%" valign="top"><b>🏝️ Остров</b><br>Часы, музыка и таймер в центре панели. При наведении открывается панель, где солнце или луна проходят путь вместе с вашим днём.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>🔎 Найдётся всё</b><br>Приложения, файлы, параметры Windows, расчёты и валюты в одном поле. При желании по клавише Win.</td>
+<td width="50%" valign="top"><b>🎛️ Быстрые настройки</b><br>Звук, сеть, Bluetooth, яркость, режим питания и громкость приложений.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>📋 Журнал буфера обмена</b><br>Тексты, изображения и файлы по Win+V. Только в памяти; закреплённое хранится в зашифрованном виде.</td>
+<td width="50%" valign="top"><b>🪟 Работа с окнами</b><br>Живой просмотр, сохранённые раскладки, переключатель окон и отдельные панели для работы, игр и учёбы.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>🎨 Ваш стиль</b><br>18 тем, включая стекло, цвета акцента, углы и классический вид во всю ширину. Снизу, сверху, слева или справа, на каждом экране.</td>
+<td width="50%" valign="top"><b>🌍 10 языков</b><br>Приложение следует языку Windows, или выберите свой.</td>
+</tr>
+</table>
+
+<img src="../../docs/img/duzen-en.png" alt="Ваш стиль" width="100%">
+
+## Установка
+
+1. Скачайте **solis.exe** из [последнего выпуска](https://github.com/UmutCanYT2009/solis/releases/latest).
+2. Запустите и выберите, что Solis возьмёт на себя. Если он запускается вместе с компьютером, то копирует себя в `%USERPROFILE%\.solis\bin`.
+3. Щёлкните панель правой кнопкой и выберите **Изменить панель**.
+
+> [!NOTE]
+> Файл пока не подписан, поэтому при первом запуске Windows может показать синее предупреждение SmartScreen. Если вы скачали файл с этой страницы, выберите **Подробнее > Выполнить в любом случае** или соберите программу сами.
+
+Для Windows 11 (64-разрядная). Чтобы удалить, отключите **Запускать вместе с компьютером** в Изменить > Поведение, закройте Solis через меню правой кнопки и удалите папку `.solis`.
+
+## Конфиденциальность
+
+У Solis нет сервера, учётных записей и телеметрии, он ничего не собирает. Виджеты обращаются прямо к своему источнику и только когда вы ими пользуетесь:
+
+| Виджет | Куда обращается | Что отправляется |
+| --- | --- | --- |
+| Погода | open-meteo.com | введённый город и его координаты |
+| Новости | rss.dw.com, trthaber.com | ничего о вас |
+| Цены | Yahoo Finance | просматриваемый символ |
+| Задержка | 1.1.1.1 | ping |
+| Обновления | github.com | только по кнопке «Проверить» |
+
+## Собрать самостоятельно
+
+Нужен [Rust](https://rustup.rs). Нужную версию выберет `rust-toolchain.toml`.
+
+```powershell
+git clone https://github.com/UmutCanYT2009/solis.git
+cd solis
+cargo test
+cargo build --release
+```
+
+Результат: `target\release\solis.exe`. Настройки лежат обычными текстовыми файлами в `%USERPROFILE%\.solis`.
+
+## Участие
+
+Сообщения об ошибках, идеи и правки перевода ждём в [Issues](https://github.com/UmutCanYT2009/solis/issues). Каждый язык это один файл: `lang/<код>/LC_MESSAGES/solis.po`.
+
+## Лицензия
+
+Solis — свободная программа под [GNU GPL v3.0](../../LICENSE). Её можно использовать, изучать, менять и распространять; распространяемые версии должны оставаться открытыми под той же лицензией. Уведомления библиотек собраны в [THIRD-PARTY.txt](../../THIRD-PARTY.txt).
+
+Интерфейс сделан на [Slint](https://slint.dev).

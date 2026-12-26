@@ -5,7 +5,7 @@ use std::time::Duration;
 use windows::Win32::Globalization::*;
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::{GetLocalTime, GlobalMemoryStatusEx, MEMORYSTATUSEX};
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::PCWSTR;
 
 pub struct Clock {
     pub time: String,
@@ -16,19 +16,11 @@ pub struct Clock {
 
 pub fn clock() -> Clock {
     let now = unsafe { GetLocalTime() };
-    let (mut time, mut date) = ([0u16; 64], [0u16; 64]);
+    let mut time = [0u16; 64];
     // Boş yerel ad: kullanıcının Windows'taki bölge ayarı.
-    let language = HSTRING::from(crate::lang::dates());
-    let language = if language.is_empty() { PCWSTR::null() } else { PCWSTR(language.as_ptr()) };
-    let day = if crate::lang::english() { w!("ddd, d MMM") } else { w!("d MMM ddd") };
-    let (time_len, date_len) = unsafe {
-        (
-            GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&now), PCWSTR::null(), Some(&mut time)),
-            GetDateFormatEx(language, Default::default(), Some(&now), day, Some(&mut date), PCWSTR::null()),
-        )
-    };
+    let time_len = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&now), PCWSTR::null(), Some(&mut time)) };
     let passed = now.wSecond as u64 * 1000 + now.wMilliseconds as u64;
-    Clock { time: text(&time, time_len), date: text(&date, date_len), next: until_next_minute(passed) }
+    Clock { time: text(&time, time_len), date: crate::lang::date(&now, "d MMM ddd"), next: until_next_minute(passed) }
 }
 
 /// Birkaz pay eklenir ki zamanlayıcı dakika dolmadan çalışıp boşa dönmesin.

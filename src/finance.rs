@@ -184,25 +184,24 @@ fn parse(body: &str) -> Result<Quote, String> {
 pub fn number(value: f64, digits: usize) -> String {
     let text = format!("{:.digits$}", value.abs());
     let (whole, part) = text.split_once('.').map_or((text.as_str(), None), |(w, p)| (w, Some(p)));
-    let english = crate::lang::english();
+    let (group, point) = crate::lang::separators();
     let mut grouped = String::new();
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i).is_multiple_of(3) {
-            grouped.push(if english { ',' } else { '.' });
+            grouped.push(group);
         }
         grouped.push(c);
     }
     let sign = if value < 0.0 { "-" } else { "" };
     match part {
-        Some(part) if english => format!("{sign}{grouped}.{part}"),
-        Some(part) => format!("{sign}{grouped},{part}"),
+        Some(part) => format!("{sign}{grouped}{point}{part}"),
         None => format!("{sign}{grouped}"),
     }
 }
 
 pub fn percent(change: f64) -> String {
     let sign = if change >= 0.005 { "+" } else { "" };
-    if crate::lang::english() {
+    if crate::lang::current() != crate::config::Language::Turkish {
         return format!("{sign}{}%", number(change, 2));
     }
     format!("{sign}%{}", number(change, 2)).replace("%-", "-%")

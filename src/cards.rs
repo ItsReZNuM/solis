@@ -591,7 +591,7 @@ impl Cards {
                     .map(|item| Line { detail: item.time.as_str().into(), ..line("", item.title.as_str()) })
                     .collect();
                 let note = if app.feeds.failed(topic) { tr("Haberlere ulaşılamadı, birazdan yeniden denenecek.") } else { tr("Yükleniyor…") };
-                (CardState { title: topic.name().into(), sub: "TRT Haber".into(), note: note.into(), ..none }, lines)
+                (CardState { title: topic.settled().name().into(), sub: crate::news::source().into(), note: note.into(), ..none }, lines)
             }
             Card::Favorites => {
                 let lines = app
@@ -838,7 +838,11 @@ impl Cards {
 
     fn scrolled(&self, app: &App, card: Card, by: i32) {
         match card {
-            Card::News => self.topic.set(Topic::ALL[step(self.topic.get() as usize, -by, Topic::ALL.len())]),
+            Card::News => {
+                let topics = crate::news::topics();
+                let at = topics.iter().position(|topic| *topic == self.topic.get()).unwrap_or(0);
+                self.topic.set(topics[step(at, -by, topics.len())]);
+            }
             Card::Asset => self.action(app, card, (by < 0) as usize),
             _ => {}
         }

@@ -1,0 +1,23 @@
+name: Bug / Hata
+description: Something does not work / Bir şey çalışmıyor
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / Ne oldu, ne bekliyordun?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Solis and Windows version / Solis ve Windows sürümü
+      placeholder: Solis 1.0.0, Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / Günlük
+      description: The last lines of %USERPROFILE%\.solis\solis.log. Remove anything personal first. / Son satırlar; kişisel olanları önce sil.
+      render: text

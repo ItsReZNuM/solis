@@ -94,7 +94,7 @@ type Done<T> = Box<dyn FnOnce(Result<T, String>) + Send>;
 
 /// `done` ayrı iş parçacığında çağrılır.
 pub fn find_places(name: &str, done: Done<Vec<Place>>) {
-    let path = format!("/v1/search?name={}&count=4&language={}", http::encode(name.trim()), if crate::lang::english() { "en" } else { "tr" });
+    let path = format!("/v1/search?name={}&count=4&language={}", http::encode(name.trim()), geocoder_language());
     thread::spawn(move || done(http::get("geocoding-api.open-meteo.com", &path).and_then(|body| parse_places(&body))));
 }
 
@@ -176,9 +176,24 @@ fn minutes(time: &str) -> Option<u32> {
     Some(hour.parse::<u32>().ok()? * 60 + minute.parse::<u32>().ok()?)
 }
 
+/// Yer adlarını bu dillerde bilir, ötekilerde İngilizcesi gelir.
+fn geocoder_language() -> &'static str {
+    Some(crate::lang::code()).filter(|code| ["tr", "en", "de", "es", "fr", "pt", "ru"].contains(code)).unwrap_or("en")
+}
+
 /// Rüzgarın estiği yön.
 fn compass(degrees: f32) -> &'static str {
-    let names = if crate::lang::english() { ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] } else { ["K", "KD", "D", "GD", "G", "GB", "B", "KB"] };
+    use crate::config::Language::*;
+    let names = match crate::lang::current() {
+        Turkish => ["K", "KD", "D", "GD", "G", "GB", "B", "KB"],
+        German => ["N", "NO", "O", "SO", "S", "SW", "W", "NW"],
+        Spanish | Portuguese | French => ["N", "NE", "E", "SE", "S", "SO", "O", "NO"],
+        Russian => ["С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"],
+        Persian => ["شمال", "شمال شرقی", "شرق", "جنوب شرقی", "جنوب", "جنوب غربی", "غرب", "شمال غربی"],
+        Arabic => ["شمال", "شمال شرق", "شرق", "جنوب شرق", "جنوب", "جنوب غرب", "غرب", "شمال غرب"],
+        Chinese => ["北", "东北", "东", "东南", "南", "西南", "西", "西北"],
+        _ => ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    };
     names[((degrees / 45.0).round() as i32).rem_euclid(8) as usize]
 }
 

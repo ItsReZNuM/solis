@@ -73,21 +73,66 @@ impl Edge {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Language {
-    /// Windows'un dili Türkçeyse Türkçe, değilse İngilizce.
+    /// Windows'un dili; çevirisi yoksa İngilizce.
     #[default]
     System,
     Turkish,
     English,
+    German,
+    Spanish,
+    French,
+    Portuguese,
+    Russian,
+    Arabic,
+    Persian,
+    Chinese,
 }
 
 impl Language {
-    pub const ALL: &[Self] = &[Self::System, Self::Turkish, Self::English];
+    pub const ALL: &[Self] = &[
+        Self::System,
+        Self::Turkish,
+        Self::English,
+        Self::German,
+        Self::Spanish,
+        Self::French,
+        Self::Portuguese,
+        Self::Russian,
+        Self::Arabic,
+        Self::Persian,
+        Self::Chinese,
+    ];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::System => "system",
             Self::Turkish => "turkish",
             Self::English => "english",
+            Self::German => "german",
+            Self::Spanish => "spanish",
+            Self::French => "french",
+            Self::Portuguese => "portuguese",
+            Self::Russian => "russian",
+            Self::Arabic => "arabic",
+            Self::Persian => "persian",
+            Self::Chinese => "chinese",
+        }
+    }
+
+    /// Dilin kendi dilindeki adı.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::System => crate::lang::tr("Otomatik"),
+            Self::Turkish => "Türkçe",
+            Self::English => "English",
+            Self::German => "Deutsch",
+            Self::Spanish => "Español",
+            Self::French => "Français",
+            Self::Portuguese => "Português",
+            Self::Russian => "Русский",
+            Self::Arabic => "العربية",
+            Self::Persian => "فارسی",
+            Self::Chinese => "中文",
         }
     }
 }

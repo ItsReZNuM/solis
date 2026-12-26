@@ -50,6 +50,9 @@ fn tokens(text: &str) -> Option<Vec<Token>> {
 }
 
 fn english_number(text: &str) -> Option<f64> {
+    if text.find('.').is_some_and(|dot| text.rfind(',').is_some_and(|comma| comma > dot)) {
+        return european_number(text);
+    }
     // "1,250" bin iki yüz elli; "12,5" ise Avrupa'da yazılan ondalıktır.
     let decimal = !text.contains('.') && text.split_once(',').is_some_and(|(whole, part)| !part.contains(',') && (part.len() != 3 || whole == "0"));
     text.replace(',', if decimal { "." } else { "" }).parse().ok()
@@ -57,8 +60,16 @@ fn english_number(text: &str) -> Option<f64> {
 
 /// Türkçe yazım: ondalık virgül, binlik nokta. "1250.5" gibi noktalı ondalık da okunur.
 pub fn number(text: &str) -> Option<f64> {
-    if crate::lang::english() {
+    if crate::lang::separators().1 == '.' {
         return english_number(text);
+    }
+    european_number(text)
+}
+
+fn european_number(text: &str) -> Option<f64> {
+    // İkisi birden varsa ondalık ayracı sondakidir: "1,250.5".
+    if text.find(',').is_some_and(|comma| text.rfind('.').is_some_and(|dot| dot > comma)) {
+        return text.replace(',', "").parse().ok();
     }
     if text.contains(',') {
         return text.replace('.', "").replacen(',', ".", 1).parse().ok();
@@ -189,7 +200,8 @@ mod tests {
 
     #[test]
     fn english_commas_are_read_by_their_place() {
-        assert_eq!(["1,250", "12,5", "0,125", "1,250.5", "1,000,000"].map(|t| english_number(t).unwrap()), [1250.0, 12.5, 0.125, 1250.5, 1e6]);
+        assert_eq!(["1,250", "12,5", "0,125", "1,250.5", "1,000,000", "1.250,5"].map(|t| english_number(t).unwrap()), [1250.0, 12.5, 0.125, 1250.5, 1e6, 1250.5]);
+        assert_eq!(number("1,250.5"), Some(1250.5));
     }
 
     #[test]

@@ -69,7 +69,7 @@ impl Feeds {
     }
 
     pub fn news(&self, topic: Topic) -> Vec<Item> {
-        self.news.borrow().ready.get(&topic).map(|(items, _)| items.clone()).unwrap_or_default()
+        self.news.borrow().ready.get(&topic.settled()).map(|(items, _)| items.clone()).unwrap_or_default()
     }
 
     pub fn quote_failed(&self, asset: &Asset, range: Range) -> bool {
@@ -77,7 +77,7 @@ impl Feeds {
     }
 
     pub fn failed(&self, topic: Topic) -> bool {
-        self.news.borrow().failed.contains_key(&topic)
+        self.news.borrow().failed.contains_key(&topic.settled())
     }
 
     pub fn want_quote(&self, asset: &Asset, range: Range) {
@@ -90,6 +90,7 @@ impl Feeds {
     }
 
     pub fn want_news(&self, topic: Topic) {
+        let topic = topic.settled();
         let Some(turn) = self.news.borrow_mut().ask(&topic, NEWS_AGE, Instant::now()) else { return };
         catalog::worker(move || {
             let items = news::fetch(topic).inspect_err(|e| crate::log(&format!("haberler alınamadı ({}): {e}", topic.name())));

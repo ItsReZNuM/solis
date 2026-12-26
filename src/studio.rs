@@ -130,7 +130,7 @@ pub fn show(ui: &Studio, config: &Config, tone: crate::palette::Tone, light: boo
     ui.set_edge(place(Edge::ALL, config.edge));
     ui.set_aligns(names(Align::ALL, |align| align.title(config.edge.is_upright())));
     ui.set_align(place(Align::ALL, config.align));
-    ui.set_languages(list(vec![tr("Otomatik").into(), "Türkçe".into(), "English".into()]));
+    ui.set_languages(names(Language::ALL, Language::title));
     ui.set_language(place(Language::ALL, config.language));
     ui.set_version(crate::update::VERSION.into());
     ui.set_switches(list(

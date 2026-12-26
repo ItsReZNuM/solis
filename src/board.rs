@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use slint::{ComponentHandle, Global, Model, ModelRc, VecModel};
 
@@ -220,21 +220,28 @@ fn write(dir: &Path, layout: &Layout) {
 impl Board {
     pub fn new(ui: &Bar, dir: &Path, config: &Config) -> Rc<Self> {
         let layout = open(dir, config.surface.is_classic());
-        // Tahta kurulurken bar daha açılmamıştır; ilk dizilişi kurulum yapar.
-        let refresh = || _ = crate::with_app(|app| app.board.refresh());
-        let board = Rc::new(Self {
-            ui: ui.as_weak(),
-            main: Face::new(ui, refresh),
-            others: RefCell::default(),
-            here: RefCell::default(),
-            dir: dir.into(),
-            align: Cell::new(config.align),
-            layout: RefCell::new(layout),
-            drag: RefCell::default(),
-            resize: RefCell::default(),
-            palette: Rc::new(Kind::ALL.iter().copied().map(card).collect::<Vec<_>>().into()),
-            cards: Rc::new(Card::ALL.iter().copied().map(panel_card).collect::<Vec<_>>().into()),
-            reserved: Cell::default(),
+        let board = Rc::new_cyclic(|board: &Weak<Self>| {
+            // Bar, uygulamanın geri kalanından önce açılır; widget'ların eni o sırada belli olur.
+            let board = board.clone();
+            let refresh = move || {
+                if let Some(board) = board.upgrade() {
+                    board.refresh();
+                }
+            };
+            Self {
+                ui: ui.as_weak(),
+                main: Face::new(ui, refresh),
+                others: RefCell::default(),
+                here: RefCell::default(),
+                dir: dir.into(),
+                align: Cell::new(config.align),
+                layout: RefCell::new(layout),
+                drag: RefCell::default(),
+                resize: RefCell::default(),
+                palette: Rc::new(Kind::ALL.iter().copied().map(card).collect::<Vec<_>>().into()),
+                cards: Rc::new(Card::ALL.iter().copied().map(panel_card).collect::<Vec<_>>().into()),
+                reserved: Cell::default(),
+            }
         });
         let b = board.clone();
         ui.on_drag_started(move |row| b.drag_started(Kind::ALL[row as usize], false));

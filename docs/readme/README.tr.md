@@ -1,0 +1,96 @@
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../marka/solis-logo-koyu.svg">
+  <img src="../../marka/solis-logo-acik.svg" alt="Solis" width="340">
+</picture>
+
+<h3>Windows 11 görev çubuğu, bu kez senin düzeninle.</h3>
+
+<p>Widget'larını seç, istediğin yere sürükle, temanı belirle. Kapattığında Windows'un görev çubuğu hemen geri gelir.</p>
+
+<p>
+<a href="https://github.com/UmutCanYT2009/solis/releases/latest"><img src="https://img.shields.io/github/v/release/UmutCanYT2009/solis?style=flat-square&color=F95F41&label=solis" alt="Release"></a>
+<img src="https://img.shields.io/badge/Windows-11-4A201E?style=flat-square" alt="Windows 11">
+<img src="https://img.shields.io/badge/Rust-2024-4A201E?style=flat-square" alt="Rust">
+<a href="../../LICENSE"><img src="https://img.shields.io/badge/GPL-3.0-F95F41?style=flat-square" alt="GPL-3.0"></a>
+</p>
+
+<h3><a href="https://github.com/UmutCanYT2009/solis/releases/latest">⬇ Windows için indir</a></h3>
+
+<sub><a href="../../README.md">English</a> · <b>Türkçe</b> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.fr.md">Français</a> · <a href="README.pt.md">Português</a> · <a href="README.ru.md">Русский</a> · <a href="README.ar.md">العربية</a> · <a href="README.fa.md">فارسی</a> · <a href="README.zh.md">中文</a></sub>
+
+<br><br>
+
+<img src="../../docs/img/solis-tr.png" alt="Solis barı, ada paneli ve hızlı ayarlar" width="100%">
+
+</div>
+
+## Neden Solis
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>🧩 Düzeni senin</b><br>100'den fazla widget: saat, hava, takvim, yapılacaklar, sistem, piyasalar, haberler, not ve daha fazlası. Bara sürükle, kaldırmak için dışarı çek.</td>
+<td width="50%" valign="top"><b>🏝️ Ada</b><br>Barın ortasında saat, müzik ve zamanlayıcı. Üstüne gelince, güneşin ve ayın gününle birlikte ilerlediği panel açılır.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>🔎 Her şeyi bul</b><br>Uygulamalar, dosyalar, Windows ayarları, hesaplama ve döviz tek kutuda. İstersen Win tuşuyla açılır.</td>
+<td width="50%" valign="top"><b>🎛️ Hızlı ayarlar</b><br>Ses, ağ, Bluetooth, parlaklık, güç modu ve uygulama sesleri.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>📋 Kopyalama geçmişi</b><br>Win+V ile yazı, resim ve dosyalar. Yalnızca bellekte durur; sabitlediklerin şifreli saklanır.</td>
+<td width="50%" valign="top"><b>🪟 Pencere araçları</b><br>Canlı önizleme, kayıtlı düzenler, pencere değiştirici; iş, oyun ve okul için ayrı barlar.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>🎨 Senin görünümün</b><br>Cam dahil 18 tema, vurgu renkleri, köşeler ve klasik tam boy düzen. Altta, üstte, solda ya da sağda, her ekranda.</td>
+<td width="50%" valign="top"><b>🌍 10 dil</b><br>Uygulama Windows'un dilini izler, istersen kendin seçersin.</td>
+</tr>
+</table>
+
+<img src="../../docs/img/duzen-tr.png" alt="Senin görünümün" width="100%">
+
+## Kurulum
+
+1. [Son sürümden](https://github.com/UmutCanYT2009/solis/releases/latest) **solis.exe** dosyasını indir.
+2. Çalıştır ve Solis'in neleri üstleneceğini seç. Bilgisayarla birlikte açılacaksa kendini `%USERPROFILE%\.solis\bin` altına kopyalar.
+3. Bara sağ tıkla, **Barı düzenle** ile kendine göre kur.
+
+> [!NOTE]
+> Dosya henüz dijital olarak imzalı değil, bu yüzden Windows ilk açılışta mavi SmartScreen uyarısını gösterebilir. Bu sayfadan indirdiysen **Ek bilgi > Yine de çalıştır** de ya da kendin derle.
+
+Windows 11 (64 bit) için yapıldı. Kaldırmak için Düzenle > Davranış'ta **Bilgisayarla birlikte açılsın** seçeneğini kapat, sağ tık menüsünden **Solis'i kapat** de, sonra `.solis` klasörünü sil.
+
+## Gizlilik
+
+Solis'in sunucusu, hesabı ve izleme kodu yoktur; hiçbir bilgi toplamaz. Widget'lar doğrudan kendi kaynağına bağlanır, o da yalnızca kullandığında:
+
+| Widget | Bağlandığı yer | Gönderilen |
+| --- | --- | --- |
+| Hava | open-meteo.com | yazdığın şehir ve koordinatı |
+| Haberler | trthaber.com, rss.dw.com | seninle ilgili hiçbir şey |
+| Fiyatlar | Yahoo Finance | baktığın sembol |
+| Gecikme | 1.1.1.1 | bir ping |
+| Güncelleme | github.com | yalnızca Denetle'ye basınca |
+
+## Kendin derle
+
+[Rust](https://rustup.rs) gerekir. Doğru sürümü `rust-toolchain.toml` seçer.
+
+```powershell
+git clone https://github.com/UmutCanYT2009/solis.git
+cd solis
+cargo test
+cargo build --release
+```
+
+Çıkan dosya `target\release\solis.exe`. Ayarlar `%USERPROFILE%\.solis` klasöründe düz yazı dosyalarıdır.
+
+## Katkı
+
+Hata bildirimleri, fikirler ve çeviri düzeltmeleri için [Issues](https://github.com/UmutCanYT2009/solis/issues) açık. Her dil tek dosyadır: `lang/<kod>/LC_MESSAGES/solis.po`.
+
+## Lisans
+
+Solis, [GNU GPL v3.0](../../LICENSE) ile özgür yazılımdır. Kullanabilir, inceleyebilir, değiştirebilir ve paylaşabilirsin; dağıttığın sürümler aynı lisansla açık kalmalıdır. Kullandığı kütüphanelerin bildirimleri [THIRD-PARTY.txt](../../THIRD-PARTY.txt) dosyasındadır.
+
+Arayüz [Slint](https://slint.dev) ile yapıldı.

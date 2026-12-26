@@ -97,6 +97,7 @@ export component Studio inherits Window {
     in property <[SwitchCard]> switches;
     in property <[string]> languages;
     in property <int> language;
+    in-out property <bool> choosing-language;
     in property <string> version;
     in property <string> update-note;
     in property <bool> update-busy;
@@ -470,12 +471,11 @@ export component Studio inherits Window {
                 background: Theme.pill;
                 Badge { x: 8px; size: 26px; glyph: "\u{E774}"; }
                 Text { x: 44px; width: 82px; horizontal-alignment: left; overflow: elide; text: @tr("Dil"); color: Theme.text; font-size: 12px; font-weight: 600; }
-                Segments {
-                    x: parent.width - self.width - 4px;
-                    width: min(270px, parent.width - 130px);
-                    names: root.languages;
-                    selected: root.language;
-                    picked(i) => { root.pick-language(i); }
+                Chip {
+                    x: parent.width - self.width - 5px;
+                    width: 150px;
+                    text: root.languages[root.language];
+                    clicked => { root.choosing-language = !root.choosing-language; }
                 }
             }
             Rectangle {
@@ -504,6 +504,32 @@ export component Studio inherits Window {
                     enabled: !root.update-busy;
                     text: root.update-ready ? @tr("Güncelle") : @tr("Denetle");
                     clicked => { root.update(); }
+                }
+            }
+            // Dil listesi, kutusunun hemen üstünde açılır; başka yere tıklamak kapatır.
+            if root.choosing-language: TouchArea {
+                clicked => { root.choosing-language = false; }
+                Rectangle {
+                    x: (parent.width + 8px) / 2;
+                    y: 6 * 43px - self.height - 4px;
+                    width: (parent.width - 8px) / 2;
+                    height: 4 * 36px + 10px;
+                    border-radius: 15px;
+                    background: Theme.panel;
+                    border-width: 1px;
+                    border-color: Theme.hover;
+                    TouchArea {}
+                    for name[i] in root.languages: Chip {
+                        x: 6px + mod(i, 3) * (parent.width - 8px) / 3;
+                        y: 8px + floor(i / 3) * 36px;
+                        width: (parent.width - 8px) / 3 - 4px;
+                        text: name;
+                        filled: i == root.language;
+                        clicked => {
+                            root.choosing-language = false;
+                            root.pick-language(i);
+                        }
+                    }
                 }
             }
         }

@@ -1,0 +1,31 @@
+# "v1.2.3" etiketi gönderilince solis.exe'yi derler ve yayınlar.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - name: Etiket, sürüm ve yayın notu birbirini tutuyor mu
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "^version = \"$version\"" Cargo.toml
+          grep -q "^### New in $version" .github/release.md
+      - run: cargo build --release --locked
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" target/release/solis.exe LICENSE THIRD-PARTY.txt \
+            --title "Solis ${GITHUB_REF_NAME#v}" --notes-file .github/release.md --verify-tag

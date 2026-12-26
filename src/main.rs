@@ -82,6 +82,7 @@ mod search;
 mod shelf;
 mod shot;
 mod snippets;
+mod spoken;
 mod store;
 mod studio;
 mod switcher;
@@ -298,6 +299,15 @@ fn run() -> Result<(), Box<dyn Error>> {
     std::thread::spawn(leftovers::clean);
     slint::BackendSelector::new().backend_name("winit".into()).select()?;
 
+    // Bekçinin hazır olması kurulumla aynı anda sürer. Haberi, uygulama
+    // kurulana kadar bekler; Windows'un çubuğu ondan önce gizlenmez.
+    guard::keep_alive(|alive| {
+        on_app(move |app| {
+            app.guarded.set(alive);
+            app.sync_taskbar();
+        });
+    });
+
     let setup_dir = dir.clone();
     slint::spawn_local(async move {
         if let Err(e) = setup(setup_dir).await {
@@ -340,6 +350,16 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
 
     shelf::accept(hwnd);
 
+    let apps = Apps::start(&dir);
+    let data = Data::get(&ui);
+    data.set_apps(apps.model());
+    connect(&data);
+    let board = Board::new(&ui, &dir, &config);
+    let tiles = Tiles::new(&dir);
+    tiles.connect(&data);
+    first_look(&ui, bar, &board)?;
+
+    // Bar artık ekranda; kullanıcı açana kadar görünmeyen pencereler arkadan hazırlanır.
     let tooltip = Tooltip::new()?;
     let tooltip_hwnd = popup::hwnd(tooltip.window()).await?;
     popup::prepare(tooltip_hwnd, true);
@@ -349,12 +369,6 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let capture = CaptureBox::new().await?;
     let studio = StudioBox::new().await?;
 
-    let apps = Apps::start(&dir);
-    let data = Data::get(&ui);
-    data.set_apps(apps.model());
-    connect(&data);
-
-    let board = Board::new(&ui, &dir, &config);
     studio.ui.set_items(board.palette());
     let island = Island::new(&ui, &dir).await?;
     island.panel().set_cards(board.cards());
@@ -370,8 +384,6 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     let notice = NoticeBox::new().await?;
     let welcome = if first { Some(WelcomeBox::new().await?) } else { None };
     keys::stop_raw_input();
-    let tiles = Tiles::new(&dir);
-    tiles.connect(&data);
 
     let app = App {
         ui,
@@ -451,14 +463,50 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
             });
         });
     }
-
-    guard::keep_alive(|alive| {
-        on_app(move |app| {
-            app.guarded.set(alive);
-            app.sync_taskbar();
-        });
-    });
     Ok(())
+}
+
+/// Barı, geri kalan her şey hazırlanmadan önce gösterir: renkleri, saati,
+/// simgeleri ve widget'ların yeri bellidir, değerleri birazdan gelir.
+fn first_look(ui: &Bar, bar: &AppBar, board: &Board) -> Result<(), slint::PlatformError> {
+    let config = bar.config();
+    let colors = config.accent.apply(config.theme.colors(Tone::default(), !quick::is_dark()));
+    paint(Theme::get(ui), &config, colors);
+    Theme::get(ui).set_plain(config.surface.is_classic());
+    let data = Data::get(ui);
+    show_clock(&data, &system::clock().time, &long_date());
+    show_battery(&data, &system::battery());
+    let corner = corner_width(&config);
+    ui.set_desktop_width(corner);
+    board.reserve(corner);
+    if !bar.is_hidden() {
+        ui.show()?;
+        board.refresh();
+    }
+    Ok(())
+}
+
+fn corner_width(config: &Config) -> f32 {
+    if config.show_desktop { CORNER } else { 0.0 }
+}
+
+fn long_date() -> slint::SharedString {
+    calendar::Date::today().format("d MMMM dddd").into()
+}
+
+fn show_clock(data: &Data, time: &str, long_date: &slint::SharedString) {
+    let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
+    data.set_time(time.into());
+    data.set_long_date(long_date.clone());
+    data.set_hour(now.wHour as i32);
+    data.set_minute(now.wMinute as i32);
+    data.set_second(now.wSecond as i32);
+}
+
+fn show_battery(data: &Data, battery: &system::Battery) {
+    data.set_battery_present(battery.present);
+    data.set_battery_charging(battery.charging);
+    data.set_battery_percent(battery.percent);
 }
 
 /// Bardaki uygulama simgelerinin işleri; her ekranın barında aynıdır.
@@ -561,7 +609,7 @@ impl App {
     }
 
     fn sync_corner(&self) {
-        let width = if self.bar.config().show_desktop { CORNER } else { 0.0 };
+        let width = corner_width(&self.bar.config());
         self.each_bar(|ui| ui.set_desktop_width(width));
         self.board.reserve(width);
     }
@@ -668,19 +716,12 @@ impl App {
     /// Bir sonraki dakikaya kurulur, arada çalışmaz.
     fn update_clock(&self) {
         let clock = system::clock();
-        let long_date: slint::SharedString = calendar::Date::today().format("d MMMM dddd").into();
+        let long_date = long_date();
         // Gece yarısı geçtiyse "bugün" de değişti.
         if Data::get(self.island.panel()).get_long_date() != long_date {
             self.island.update_todos();
         }
-        let now = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
-        self.each_data(|data| {
-            data.set_time(clock.time.as_str().into());
-            data.set_long_date(long_date.clone());
-            data.set_hour(now.wHour as i32);
-            data.set_minute(now.wMinute as i32);
-            data.set_second(now.wSecond as i32);
-        });
+        self.each_data(|data| show_clock(data, &clock.time, &long_date));
         self.island.update_sky();
         self.tiles.minute(self);
         self.clock_timer.start(TimerMode::SingleShot, clock.next, || {
@@ -690,11 +731,7 @@ impl App {
 
     fn update_battery(&self) {
         let battery = system::battery();
-        self.each_data(|data| {
-            data.set_battery_present(battery.present);
-            data.set_battery_charging(battery.charging);
-            data.set_battery_percent(battery.percent);
-        });
+        self.each_data(|data| show_battery(data, &battery));
         let before = self.charging.replace(Some(battery.charging));
         if battery.present && before.is_some_and(|before| before != battery.charging) {
             self.notice.show(self, News {

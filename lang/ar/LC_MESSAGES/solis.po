@@ -1,0 +1,2754 @@
+# Solis. Kaynak dil Türkçedir.
+msgid ""
+msgstr ""
+"Language: ar\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "{} {} döndürdü"
+msgstr "أعاد {} الرد {}"
+
+msgid "Yeni ay"
+msgstr "محاق"
+
+msgid "Hilal"
+msgstr "هلال"
+
+msgid "İlk dördün"
+msgstr "التربيع الأول"
+
+msgid "Şişkin ay"
+msgstr "أحدب"
+
+msgid "Dolunay"
+msgstr "بدر"
+
+msgid "Son dördün"
+msgstr "التربيع الأخير"
+
+msgid "Günaydın"
+msgstr "صباح الخير"
+
+msgid "İyi günler"
+msgstr "نهارك سعيد"
+
+msgid "İyi akşamlar"
+msgstr "مساء الخير"
+
+msgid "İyi geceler"
+msgstr "ليلة سعيدة"
+
+msgid "Londra"
+msgstr "لندن"
+
+msgid "Seul"
+msgstr "سيول"
+
+msgid "Sidney"
+msgstr "سيدني"
+
+msgid "Bakü"
+msgstr "باكو"
+
+msgid "{} dk"
+msgstr "‏{} د"
+
+msgid "{} sa {} dk"
+msgstr "‏{} س {} د"
+
+msgid "{} g {} sa"
+msgstr "‏{} ي {} س"
+
+msgid "Klasör"
+msgstr "مجلد"
+
+msgid "Bu kulaklık USB alıcısıyla çalışır, kendi düğmesinden açılır."
+msgstr "تعمل هذه السماعة بمستقبل USB. شغّلها من زرها."
+
+msgid "Bu cihazı açman yeter, bağlantıyı kendisi kurar."
+msgstr "يكفي تشغيل الجهاز، وسيتصل تلقائيًا."
+
+msgid "ayrılıyor…"
+msgstr "جارٍ قطع الاتصال…"
+
+msgid "bağlanıyor…"
+msgstr "جارٍ الاتصال…"
+
+msgid "Cihazını eşleştirme moduna al. Aranıyor…"
+msgstr "ضع جهازك في وضع الاقتران. جارٍ البحث…"
+
+msgid "Eşleştiriliyor…"
+msgstr "جارٍ الاقتران…"
+
+msgid "Bağlandı"
+msgstr "تم الاتصال"
+
+msgid "Bağlantı kesildi"
+msgstr "انقطع الاتصال"
+
+msgid "Bağlanılamadı. Cihazın açık ve yakında olduğundan emin ol."
+msgstr "تعذر الاتصال. تأكد من أن الجهاز يعمل وقريب منك."
+
+msgid "Eşleştirildi."
+msgstr "تم الاقتران."
+
+msgid "Eşleştirilemedi. Cihaz kod soruyorsa sağ üstteki dişliden Windows ayarını kullan."
+msgstr "تعذر الاقتران. إذا طلب الجهاز رمزًا، فاستخدم إعدادات Windows من الترس أعلى اليمين."
+
+msgid "Ekran görüntüsü {}.png"
+msgstr "لقطة شاشة {}.png"
+
+msgid "Gün doğumu"
+msgstr "شروق الشمس"
+
+msgid "Gün batımı"
+msgstr "غروب الشمس"
+
+msgid "Gün uzunluğu"
+msgstr "طول النهار"
+
+msgid "En yüksek UV"
+msgstr "أعلى UV"
+
+msgid "Bugün"
+msgstr "اليوم"
+
+msgid "{}, {} gün"
+msgstr "‏{}، {} يوم"
+
+msgid "Aydınlık"
+msgstr "الإضاءة"
+
+msgid "{} gün kaldı"
+msgstr "بقي {} يوم"
+
+msgid "Hissedilen {}°"
+msgstr "المحسوسة {}°"
+
+msgid "Nem %{}"
+msgstr "الرطوبة {}%"
+
+msgid "{} km/sa {}"
+msgstr "‏{} كم/س {}"
+
+msgid "İnce toz (PM2,5)"
+msgstr "غبار دقيق (PM2.5)"
+
+msgid "Toz (PM10)"
+msgstr "غبار (PM10)"
+
+msgid "Ozon"
+msgstr "أوزون"
+
+msgid "Süre"
+msgstr "المدة"
+
+msgid "Bitti"
+msgstr "انتهى"
+
+msgid "Tamam"
+msgstr "موافق"
+
+msgid "Duraklat"
+msgstr "إيقاف مؤقت"
+
+msgid "Sürdür"
+msgstr "متابعة"
+
+msgid "Bitir"
+msgstr "إنهاء"
+
+msgid "Başlat"
+msgstr "بدء"
+
+msgid "Mola"
+msgstr "استراحة"
+
+msgid "Çalışma"
+msgstr "عمل"
+
+msgid "Kendiliğinden sürsün"
+msgstr "المتابعة تلقائيًا"
+
+msgid "Sıfırla"
+msgstr "إعادة ضبط"
+
+msgid "Durdur"
+msgstr "إيقاف"
+
+msgid "Kurulu"
+msgstr "مضبوط"
+
+msgid "Kapalı"
+msgstr "متوقف"
+
+msgid "{} sonra çalacak"
+msgstr "يرن بعد {}"
+
+msgid "Saat"
+msgstr "ساعة"
+
+msgid "Dakika"
+msgstr "دقيقة"
+
+msgid "Her gün çalsın"
+msgstr "الرنين كل يوم"
+
+msgid "Alarmı kapat"
+msgstr "إيقاف المنبه"
+
+msgid "Alarmı kur"
+msgstr "ضبط المنبه"
+
+msgid "sonra mesai bitiyor"
+msgstr "حتى نهاية الدوام"
+
+msgid "Bugünkü mesai"
+msgstr "دوام اليوم"
+
+msgid "Çıkış saati"
+msgstr "وقت الخروج"
+
+msgid "Bugün {}"
+msgstr "اليوم {}"
+
+msgid "Haber ver"
+msgstr "أعلمني"
+
+msgid "Ara verdim"
+msgstr "أخذت استراحة"
+
+msgid "Adım"
+msgstr "خطوة"
+
+msgid "Artır"
+msgstr "زيادة"
+
+msgid "Azalt"
+msgstr "إنقاص"
+
+msgid "Bugün başla"
+msgstr "ابدأ اليوم"
+
+msgid "{} günlük seri"
+msgstr "‏{} يوم متتالٍ"
+
+msgid "Yeni alışkanlık, Enter'a bas"
+msgstr "عادة جديدة، اضغط Enter"
+
+msgid "Kitap oku, spor yap… Her gün işaretle, seri uzasın."
+msgstr "قراءة، رياضة… ضع علامة كل يوم وأطل السلسلة."
+
+msgid "/ {} bardak"
+msgstr "/ {} أكواب"
+
+msgid "Günlük hedef"
+msgstr "الهدف اليومي"
+
+msgid "{} açık"
+msgstr "يعمل منذ {}"
+
+msgid "İşlemci"
+msgstr "المعالج"
+
+msgid "Bellek"
+msgstr "الذاكرة"
+
+msgid "Ekran kartı"
+msgstr "بطاقة الرسوم"
+
+msgid "Disk"
+msgstr "القرص"
+
+msgid "{} işlem"
+msgstr "‏{} عملية"
+
+msgid "Yerel disk"
+msgstr "القرص المحلي"
+
+msgid "{} toplam"
+msgstr "‏{} إجمالًا"
+
+msgid "{} boş"
+msgstr "‏{} متاح"
+
+msgid "Bağlantı yok"
+msgstr "لا يوجد اتصال"
+
+msgid "Bağlı"
+msgstr "متصل"
+
+msgid "Bağlı değil"
+msgstr "غير متصل"
+
+msgid "Bağlı, şarjını bildirmiyor"
+msgstr "متصل، لا يعلن عن شحنه"
+
+msgid "%{} şarj"
+msgstr "الشحن {}%"
+
+msgid "Bu bilgisayarda Bluetooth yok."
+msgstr "لا يوجد Bluetooth في هذا الحاسوب."
+
+msgid "Eşleşmiş cihaz yok. Hızlı ayarlardaki Bluetooth kutusunun okundan cihaz ekleyebilirsin."
+msgstr "لا توجد أجهزة مقترنة. يمكنك إضافة جهاز من سهم مربع Bluetooth في الإعدادات السريعة."
+
+msgid "Gecikmeli"
+msgstr "متأخر"
+
+msgid "Fiyat gecikmeli olabilir"
+msgstr "قد يكون السعر متأخرًا"
+
+msgid "Fiyata ulaşılamadı, birazdan yeniden denenecek."
+msgstr "تعذر جلب السعر. ستعاد المحاولة قريبًا."
+
+msgid "Yükleniyor…"
+msgstr "جارٍ التحميل…"
+
+msgid "Okunuyor…"
+msgstr "جارٍ القراءة…"
+
+msgid "{} gr"
+msgstr "‏{} غ"
+
+msgid "Altın"
+msgstr "ذهب"
+
+msgid "ALTIN"
+msgstr "ذهب"
+
+msgid "Satıra tıklayınca sonuç kopyalanır."
+msgstr "انقر صفًا لنسخ النتيجة."
+
+msgid "Haberlere ulaşılamadı, birazdan yeniden denenecek."
+msgstr "تعذر جلب الأخبار. ستعاد المحاولة قريبًا."
+
+msgid "Son indirilenler"
+msgstr "أحدث التنزيلات"
+
+msgid "Son dosyalar"
+msgstr "أحدث الملفات"
+
+msgid "Henüz dosya yok"
+msgstr "لا توجد ملفات بعد"
+
+msgid "Aç"
+msgstr "فتح"
+
+msgid "Hepsi bitti"
+msgstr "اكتمل كل شيء"
+
+msgid "{} iş kaldı"
+msgstr "بقيت {} مهمة"
+
+msgid "Yerel IP"
+msgstr "‏IP المحلي"
+
+msgid "Ağ geçidi"
+msgstr "البوابة"
+
+msgid "Bağlantı hızı"
+msgstr "سرعة الارتباط"
+
+msgid "Gecikme"
+msgstr "زمن الاستجابة"
+
+msgid "Cevap yok"
+msgstr "لا يوجد رد"
+
+msgid "Hava bilgisi bekleniyor…"
+msgstr "بانتظار الطقس…"
+
+msgid "Önce \"Beş günlük hava\" kartından şehrini yaz."
+msgstr "اكتب مدينتك أولًا في بطاقة \"طقس خمسة أيام\"."
+
+msgid "düşük"
+msgstr "منخفض"
+
+msgid "orta"
+msgstr "متوسط"
+
+msgid "yüksek"
+msgstr "مرتفع"
+
+msgid "çok yüksek"
+msgstr "مرتفع جدًا"
+
+msgid "aşırı"
+msgstr "شديد"
+
+msgid "Aynı saat"
+msgstr "الوقت نفسه"
+
+msgid " {} dk"
+msgstr " {} د"
+
+msgid "{} sa{} {}"
+msgstr "‏{} س{} {}"
+
+msgid "ileri"
+msgstr "تقدم"
+
+msgid "geri"
+msgstr "تأخر"
+
+msgid "%{}"
+msgstr "{}%"
+
+msgid "+1 dk"
+msgstr "+1 د"
+
+msgid "Ayarlar"
+msgstr "الإعدادات"
+
+msgid "settings windows"
+msgstr "إعدادات windows"
+
+msgid "Ekran"
+msgstr "الشاشة"
+
+msgid "çözünürlük ölçek monitör yenileme hızı display"
+msgstr "الدقة المقياس معدل التحديث شاشة"
+
+msgid "Gece ışığı"
+msgstr "الإضاءة الليلية"
+
+msgid "mavi ışık night light"
+msgstr "الضوء الأزرق"
+
+msgid "Ses"
+msgstr "الصوت"
+
+msgid "hoparlör mikrofon sound"
+msgstr "مكبر ميكروفون صوت"
+
+msgid "Ses düzeyi karıştırıcısı"
+msgstr "خالط الصوت"
+
+msgid "uygulama sesi mixer"
+msgstr "صوت التطبيق"
+
+msgid "Bildirimler"
+msgstr "الإشعارات"
+
+msgid "rahatsız etme notifications"
+msgstr "عدم الإزعاج"
+
+msgid "Güç ve pil"
+msgstr "الطاقة والبطارية"
+
+msgid "uyku ekran kapanma power"
+msgstr "سكون إيقاف الشاشة"
+
+msgid "Depolama"
+msgstr "التخزين"
+
+msgid "disk alanı temizlik storage"
+msgstr "مساحة القرص تنظيف"
+
+msgid "Çoklu görev"
+msgstr "تعدد المهام"
+
+msgid "yaslama pencere sanal masaüstü multitasking"
+msgstr "محاذاة النوافذ سطح مكتب افتراضي"
+
+msgid "Pano"
+msgstr "الحافظة"
+
+msgid "kopyala geçmiş clipboard"
+msgstr "نسخ السجل"
+
+msgid "Sistem hakkında"
+msgstr "حول النظام"
+
+msgid "bilgisayar adı sürüm işlemci about"
+msgstr "اسم الحاسوب الإصدار المعالج النظام"
+
+msgid "Bluetooth ve cihazlar"
+msgstr "Bluetooth والأجهزة"
+
+msgid "kulaklık eşleştir"
+msgstr "سماعة اقتران"
+
+msgid "Yazıcılar ve tarayıcılar"
+msgstr "الطابعات والماسحات"
+
+msgid "Fare"
+msgstr "الماوس"
+
+msgid "imleç hızı mouse"
+msgstr "سرعة المؤشر"
+
+msgid "Dokunmatik yüzey"
+msgstr "لوحة اللمس"
+
+msgid "Klavye ve yazma"
+msgstr "الكتابة"
+
+msgid "typing keyboard"
+msgstr "لوحة المفاتيح"
+
+msgid "Ağ ve internet"
+msgstr "الشبكة والإنترنت"
+
+msgid "network bağlantı"
+msgstr "اتصال شبكة"
+
+msgid "kablosuz wifi internet"
+msgstr "لاسلكي wifi واي فاي إنترنت"
+
+msgid "kablolu ip dns"
+msgstr "سلكي ip dns"
+
+msgid "Mobil etkin nokta"
+msgstr "نقطة اتصال محمولة"
+
+msgid "hotspot internet paylaş"
+msgstr "مشاركة الإنترنت"
+
+msgid "Kişiselleştirme"
+msgstr "التخصيص"
+
+msgid "tema personalization"
+msgstr "سمة"
+
+msgid "Arka plan"
+msgstr "الخلفية"
+
+msgid "duvar kağıdı wallpaper"
+msgstr "خلفية الشاشة"
+
+msgid "Renkler"
+msgstr "الألوان"
+
+msgid "koyu açık mod vurgu colors"
+msgstr "الوضع الداكن الفاتح التمييز"
+
+msgid "Kilit ekranı"
+msgstr "شاشة القفل"
+
+msgid "Yazı tipleri"
+msgstr "الخطوط"
+
+msgid "Yüklü uygulamalar"
+msgstr "التطبيقات المثبتة"
+
+msgid "kaldır sil program ekle apps"
+msgstr "إزالة حذف إضافة برامج"
+
+msgid "Varsayılan uygulamalar"
+msgstr "التطبيقات الافتراضية"
+
+msgid "tarayıcı default apps"
+msgstr "متصفح"
+
+msgid "Başlangıç uygulamaları"
+msgstr "تطبيقات بدء التشغيل"
+
+msgid "açılışta startup"
+msgstr "التشغيل عند الدخول"
+
+msgid "Hesap bilgileri"
+msgstr "معلوماتك"
+
+msgid "account kullanıcı"
+msgstr "حساب مستخدم"
+
+msgid "Oturum açma seçenekleri"
+msgstr "خيارات تسجيل الدخول"
+
+msgid "parola pin parmak izi"
+msgstr "كلمة المرور رمز بصمة"
+
+msgid "Tarih ve saat"
+msgstr "التاريخ والوقت"
+
+msgid "saat dilimi time"
+msgstr "المنطقة الزمنية ساعة"
+
+msgid "Dil ve bölge"
+msgstr "اللغة والمنطقة"
+
+msgid "language klavye düzeni"
+msgstr "تخطيط لوحة المفاتيح"
+
+msgid "Oyun modu"
+msgstr "وضع اللعب"
+
+msgid "Erişilebilirlik"
+msgstr "إمكانية الوصول"
+
+msgid "büyüteç metin boyutu accessibility"
+msgstr "مكبر حجم النص"
+
+msgid "Gizlilik ve güvenlik"
+msgstr "الخصوصية والأمان"
+
+msgid "izinler privacy"
+msgstr "أذونات"
+
+msgid "Windows Güvenliği"
+msgstr "أمن Windows"
+
+msgid "virüs defender antivirüs security"
+msgstr "فيروس defender مكافحة الفيروسات"
+
+msgid "güncelleme güncelle"
+msgstr "تحديثات"
+
+msgid "Kurtarma"
+msgstr "الاسترداد"
+
+msgid "sıfırla format recovery"
+msgstr "إعادة ضبط تهيئة"
+
+msgid "Kopyala"
+msgstr "نسخ"
+
+msgid "Parola olabilir, gizlendi"
+msgstr "مخفي، قد يكون كلمة مرور"
+
+msgid "{} satır"
+msgstr "‏{} سطر"
+
+msgid "{} dosya"
+msgstr "‏{} ملف"
+
+msgid "Dosya"
+msgstr "ملف"
+
+msgid "Yapıştırılamadı"
+msgstr "تعذر اللصق"
+
+msgid "Dolar"
+msgstr "دولار"
+
+msgid "Sterlin"
+msgstr "جنيه إسترليني"
+
+msgid "Gram altın"
+msgstr "غرام الذهب"
+
+msgid "Gün"
+msgstr "يوم"
+
+msgid "Hafta"
+msgstr "أسبوع"
+
+msgid "Ay"
+msgstr "شهر"
+
+msgid "Yıl"
+msgstr "سنة"
+
+msgid "fiyat bulunamadı"
+msgstr "لم يُعثر على السعر"
+
+msgid "Klasör dolu"
+msgstr "المجلد ممتلئ"
+
+msgid "En çok {} uygulama sığar"
+msgstr "يتسع لما لا يزيد عن {} تطبيقًا"
+
+msgid "Ekle"
+msgstr "إضافة"
+
+msgid "Klasörden bara taşı"
+msgstr "نقل من المجلد إلى الشريط"
+
+msgid "Klasörden sil"
+msgstr "إزالة من المجلد"
+
+msgid "Aç ve adını değiştir"
+msgstr "فتح وإعادة تسمية"
+
+msgid "Uygulama ekle"
+msgstr "إضافة تطبيقات"
+
+msgid "Klasörü dağıt"
+msgstr "تفكيك المجلد"
+
+msgid "Hangi klasöre?"
+msgstr "إلى أي مجلد؟"
+
+msgid "Yeni klasör"
+msgstr "مجلد جديد"
+
+msgid "Cevap çok büyük"
+msgstr "الرد كبير جدًا"
+
+msgid "{} iş seni bekliyor"
+msgstr "‏{} مهمة بانتظارك"
+
+msgid "Şehir seç"
+msgstr "اختر مدينة"
+
+msgid "Ulaşılamadı"
+msgstr "غير متاح"
+
+msgid "Aranıyor…"
+msgstr "جارٍ البحث…"
+
+msgid "Bu adla bir yer bulunamadı."
+msgstr "لا يوجد مكان بهذا الاسم."
+
+msgid "Hava durumu servisine ulaşılamadı."
+msgstr "تعذر الوصول إلى خدمة الطقس."
+
+msgid "Hava durumu alınamadı."
+msgstr "تعذر جلب الطقس."
+
+msgid "Dün"
+msgstr "أمس"
+
+msgid "Yarın"
+msgstr "غدًا"
+
+msgid "Renk kopyalanamadı"
+msgstr "تعذر نسخ اللون"
+
+msgid "Renk kopyalandı"
+msgstr "نُسخ اللون"
+
+msgid "Yazı bulunamadı"
+msgstr "لم يُعثر على نص"
+
+msgid "Biraz daha geniş bir alan seçmeyi dene"
+msgstr "جرّب تحديد منطقة أكبر قليلًا"
+
+msgid "Yazı kopyalandı"
+msgstr "نُسخ النص"
+
+msgid "Yazı kopyalanamadı"
+msgstr "تعذر نسخ النص"
+
+msgid "Yazı okunamadı"
+msgstr "تعذرت قراءة النص"
+
+msgid "Windows'ta yazı tanıma dili kurulu değil"
+msgstr "لا توجد لغة للتعرف على النص مثبتة في Windows"
+
+msgid "Seçilen alan çok büyük"
+msgstr "المنطقة المحددة كبيرة جدًا"
+
+msgid "Şarj oluyor"
+msgstr "يُشحن"
+
+msgid "Pille çalışıyor"
+msgstr "على البطارية"
+
+msgid "Pil"
+msgstr "البطارية"
+
+msgid "Masaüstünü göster"
+msgstr "إظهار سطح المكتب"
+
+msgid "Hepsi"
+msgstr "الكل"
+
+msgid "En çok 3 simge"
+msgstr "حتى 3 أيقونات"
+
+msgid "En çok 5 simge"
+msgstr "حتى 5 أيقونات"
+
+msgid "En çok 8 simge"
+msgstr "حتى 8 أيقونات"
+
+msgid "En çok 12 simge"
+msgstr "حتى 12 أيقونة"
+
+msgid "Yalnızca kapak"
+msgstr "الغلاف فقط"
+
+msgid "Kısa"
+msgstr "قصير"
+
+msgid "Orta"
+msgstr "متوسط"
+
+msgid "Uzun"
+msgstr "طويل"
+
+msgid "Dar"
+msgstr "ضيق"
+
+msgid "Geniş"
+msgstr "عريض"
+
+msgid "Çok geniş"
+msgstr "عريض جدًا"
+
+msgid "Bir saat"
+msgstr "ساعة واحدة"
+
+msgid "İki saat"
+msgstr "ساعتان"
+
+msgid "Üç saat"
+msgstr "ثلاث ساعات"
+
+msgid "Yalnızca sayı"
+msgstr "الرقم فقط"
+
+msgid "Yalnızca grafik"
+msgstr "الرسم فقط"
+
+msgid "Yazısız"
+msgstr "بلا نص"
+
+msgid "Yalnızca simge"
+msgstr "الأيقونة فقط"
+
+msgid "Kendiliğinden"
+msgstr "تلقائي"
+
+msgid "Kenarından tutup ayarla"
+msgstr "اسحب الحافة لتغيير الحجم"
+
+msgid "Kartını aç"
+msgstr "فتح البطاقة"
+
+msgid "Paneli aç"
+msgstr "فتح اللوحة"
+
+msgid "Windows tepsisini göster"
+msgstr "إظهار علبة Windows"
+
+msgid "Baştan başlat"
+msgstr "البدء من جديد"
+
+msgid "Bir bardak azalt"
+msgstr "إنقاص كوب"
+
+msgid "Hisse listesini düzenle"
+msgstr "تحرير قائمة الأسهم"
+
+msgid "Genişlik"
+msgstr "العرض"
+
+msgid "Bardan kaldır"
+msgstr "إزالة من الشريط"
+
+msgid "Tarih ve saat ayarlarına git"
+msgstr "إعدادات التاريخ والوقت"
+
+msgid "Ses ayarlarına git"
+msgstr "إعدادات الصوت"
+
+msgid "Ekran ayarlarına git"
+msgstr "إعدادات الشاشة"
+
+msgid "Renk ayarlarına git"
+msgstr "إعدادات الألوان"
+
+msgid "Ağ ayarlarına git"
+msgstr "إعدادات الشبكة"
+
+msgid "Bluetooth ayarlarına git"
+msgstr "إعدادات Bluetooth"
+
+msgid "Güç ayarlarına git"
+msgstr "إعدادات الطاقة"
+
+msgid "Bildirim ayarlarına git"
+msgstr "إعدادات الإشعارات"
+
+msgid "Pano ayarlarına git"
+msgstr "إعدادات الحافظة"
+
+msgid "Depolama ayarlarına git"
+msgstr "إعدادات التخزين"
+
+msgid "Ayarlara git"
+msgstr "فتح الإعدادات"
+
+msgid "Görev Yöneticisi'ni aç"
+msgstr "فتح إدارة المهام"
+
+msgid "Profiller"
+msgstr "الملفات الشخصية"
+
+msgid "Profil ekle veya sil"
+msgstr "إضافة ملفات شخصية أو حذفها"
+
+msgid "Pencere düzenleri"
+msgstr "تخطيطات النوافذ"
+
+msgid "Düzen kaydet veya sil"
+msgstr "حفظ التخطيطات أو حذفها"
+
+msgid "Barı düzenle"
+msgstr "تحرير الشريط"
+
+msgid "Görünüm ve davranış"
+msgstr "المظهر والسلوك"
+
+msgid "Görev Yöneticisi"
+msgstr "إدارة المهام"
+
+msgid "Solis'i kapat"
+msgstr "إغلاق Solis"
+
+msgid "Yeni pencere"
+msgstr "نافذة جديدة"
+
+msgid "Yönetici olarak aç"
+msgstr "التشغيل كمسؤول"
+
+msgid "Dosya konumunu aç"
+msgstr "فتح موقع الملف"
+
+msgid "Sabitlemeyi kaldır"
+msgstr "إلغاء التثبيت"
+
+msgid "Bara sabitle"
+msgstr "تثبيت على الشريط"
+
+msgid "Klasöre koy"
+msgstr "وضع في مجلد"
+
+msgid "Geri getir"
+msgstr "استعادة"
+
+msgid "Küçült"
+msgstr "تصغير"
+
+msgid "Önceki boyuta getir"
+msgstr "الحجم السابق"
+
+msgid "Ekranı kapla"
+msgstr "تكبير"
+
+msgid "Pencereyi kapat"
+msgstr "إغلاق النافذة"
+
+msgid "{} pencerenin hepsini kapat"
+msgstr "إغلاق كل النوافذ ({})"
+
+msgid "Kapanmaya zorla"
+msgstr "فرض الإغلاق"
+
+msgid "Kaydedilmemiş iş silinir"
+msgstr "سيضيع العمل غير المحفوظ"
+
+msgid "Evet, zorla kapat"
+msgstr "نعم، أغلق"
+
+msgid "Vazgeç"
+msgstr "إلغاء"
+
+msgid "Arka planda çalışan yok"
+msgstr "لا شيء يعمل في الخلفية"
+
+msgid "Sistem sesleri"
+msgstr "أصوات النظام"
+
+msgid "Gündem"
+msgstr "أهم الأخبار"
+
+msgid "Dünya"
+msgstr "العالم"
+
+msgid "Ekonomi"
+msgstr "الاقتصاد"
+
+msgid "Spor"
+msgstr "الرياضة"
+
+msgid "Bilim ve teknoloji"
+msgstr "العلوم والتقنية"
+
+msgid "Sağlık"
+msgstr "الصحة"
+
+msgid "Kültür ve sanat"
+msgstr "الثقافة والفنون"
+
+msgid "Profil eklenemedi"
+msgstr "تعذرت إضافة الملف الشخصي"
+
+msgid "En çok {} profil olabilir"
+msgstr "الحد الأقصى {} ملفات شخصية"
+
+msgid "Açık"
+msgstr "يعمل"
+
+msgid "Barı yeni adla kaydet, Enter"
+msgstr "احفظ الشريط باسم جديد، Enter"
+
+msgid "Barın şu anki hali ilk profilin olur. Sonra ikinciyi ekle, barı değiştir; her profil kendi halini hatırlar."
+msgstr "يصبح الشريط الحالي ملفك الشخصي الأول. أضف ثانيًا ثم غيّر الشريط. يتذكر كل ملف إعداده."
+
+msgid "Ağ"
+msgstr "الشبكة"
+
+msgid "Ses çıkışı"
+msgstr "خرج الصوت"
+
+msgid "Güç modu"
+msgstr "وضع الطاقة"
+
+msgid "Koyu mod"
+msgstr "الوضع الداكن"
+
+msgid "Uyanık tut"
+msgstr "منع السكون"
+
+msgid "Mikrofon"
+msgstr "الميكروفون"
+
+msgid "Ekran alıntısı"
+msgstr "قص الشاشة"
+
+msgid "Yansıt"
+msgstr "عرض"
+
+msgid "Odaklan"
+msgstr "تركيز"
+
+msgid "Simgeler"
+msgstr "الأيقونات"
+
+msgid "Ekranı kapat"
+msgstr "إطفاء الشاشة"
+
+msgid "Masaüstü"
+msgstr "سطح المكتب"
+
+msgid "Kilitle"
+msgstr "قفل"
+
+msgid "Dosyalar"
+msgstr "الملفات"
+
+msgid "Kopyalandı."
+msgstr "تم النسخ."
+
+msgid "Kopyalandı"
+msgstr "تم النسخ"
+
+msgid "Yeni cihaz ekle"
+msgstr "إضافة جهاز جديد"
+
+msgid "Ağları yeniden ara"
+msgstr "البحث عن الشبكات مجددًا"
+
+msgid "Wi-Fi kapalı"
+msgstr "‏Wi-Fi متوقف"
+
+msgid "Alıcı yok"
+msgstr "لا يوجد محول"
+
+msgid "Cihaz yok"
+msgstr "لا يوجد جهاز"
+
+msgid "Verimli"
+msgstr "موفر"
+
+msgid "Dengeli"
+msgstr "متوازن"
+
+msgid "Performans"
+msgstr "الأداء"
+
+msgid "Bilinmiyor"
+msgstr "غير معروف"
+
+msgid "Uyumayacak"
+msgstr "لن يدخل في السكون"
+
+msgid "Takılı değil"
+msgstr "غير موصول"
+
+msgid "{} dakika"
+msgstr "‏{} دقيقة"
+
+msgid "Görünüyor"
+msgstr "ظاهرة"
+
+msgid "Gizli"
+msgstr "مخفية"
+
+msgid "Bağlı, ayrılmak için tıkla"
+msgstr "متصل، انقر لقطع الاتصال"
+
+msgid "Parolalı"
+msgstr "محمية"
+
+msgid "Parolasız"
+msgstr "مفتوحة"
+
+msgid "Kabloyla bağlı, internet var"
+msgstr "متصل بكابل، الإنترنت متاح"
+
+msgid "Kabloyla bağlı, internet yok"
+msgstr "متصل بكابل، لا إنترنت"
+
+msgid "Wi-Fi kapalı."
+msgstr "‏Wi-Fi متوقف."
+
+msgid "Ağ bağlantısı yok."
+msgstr "لا يوجد اتصال بالشبكة."
+
+msgid "Adreslere tıklayınca kopyalanır."
+msgstr "انقر عنوانًا لنسخه."
+
+msgid "{}, şarj %{}"
+msgstr "‏{}، الشحن {}%"
+
+msgid "Bu bilgisayarda Bluetooth alıcısı bulunamadı."
+msgstr "لم يُعثر على محول Bluetooth في هذا الحاسوب."
+
+msgid "Bluetooth kapalı."
+msgstr "‏Bluetooth متوقف."
+
+msgid "Eşleşmiş cihaz yok."
+msgstr "لا توجد أجهزة مقترنة."
+
+msgid "Eşleştirmek için tıkla"
+msgstr "انقر للاقتران"
+
+msgid "Takılı ses çıkışı yok."
+msgstr "لا يوجد خرج صوت موصول."
+
+msgid "Güç planı"
+msgstr "خطة الطاقة"
+
+msgid "İkinci bir ekran bağlı değil."
+msgstr "لا توجد شاشة ثانية متصلة."
+
+msgid "Yeni cihaz"
+msgstr "جهاز جديد"
+
+msgid "Güç"
+msgstr "الطاقة"
+
+msgid "Az önce"
+msgstr "الآن"
+
+msgid "{} dk önce"
+msgstr "قبل {} د"
+
+msgid "{} sa önce"
+msgstr "قبل {} س"
+
+msgid "{} gün önce"
+msgstr "قبل {} يوم"
+
+msgid "Düzen kaydedilemedi"
+msgstr "تعذر حفظ التخطيط"
+
+msgid "En çok {} düzen olabilir"
+msgstr "الحد الأقصى {} تخطيطات"
+
+msgid "Açılıyor"
+msgstr "جارٍ الفتح"
+
+msgid "Yerleşti"
+msgstr "في مكانها"
+
+msgid "{} pencere"
+msgstr "‏{} نافذة"
+
+msgid "Düzene ad ver, Enter'a bas"
+msgstr "سمِّ التخطيط واضغط Enter"
+
+msgid "Pencerelerini yerleştir ve bir ad yaz. Tıklayınca hepsi aynı yere döner, kapalı olanlar açılır."
+msgstr "رتّب نوافذك واكتب اسمًا. نقرة واحدة تعيدها كلها وتفتح المغلقة منها."
+
+msgid "Yalnızca bu ekran"
+msgstr "شاشة الحاسوب فقط"
+
+msgid "Yinele"
+msgstr "تكرار"
+
+msgid "Genişlet"
+msgstr "توسيع"
+
+msgid "Yalnızca ikinci ekran"
+msgstr "الشاشة الثانية فقط"
+
+msgid "En iyi güç verimliliği"
+msgstr "أفضل كفاءة للطاقة"
+
+msgid "En iyi performans"
+msgstr "أفضل أداء"
+
+msgid "Sesi kapat veya aç"
+msgstr "كتم الصوت أو تشغيله"
+
+msgid "sessiz ses kapat aç mute"
+msgstr "صوت كتم صامت"
+
+msgid "Koyu modu aç veya kapat"
+msgstr "تبديل الوضع الداكن"
+
+msgid "koyu karanlık mod açık dark"
+msgstr "سمة فاتحة داكنة"
+
+msgid "Gece ışığını aç veya kapat"
+msgstr "تبديل الإضاءة الليلية"
+
+msgid "gece ışığı mavi göz"
+msgstr "الضوء الأزرق العين"
+
+msgid "Bilgisayarı uyanık tut"
+msgstr "إبقاء الحاسوب مستيقظًا"
+
+msgid "uyanık uyuma uykuya geçme"
+msgstr "سكون استيقاظ كافيين"
+
+msgid "ekran kapat monitör"
+msgstr "شاشة إطفاء"
+
+msgid "Bilgisayarı kilitle"
+msgstr "قفل الحاسوب"
+
+msgid "kilitle kilit lock"
+msgstr "قفل"
+
+msgid "masaüstü küçült hepsini"
+msgstr "تصغير كل النوافذ سطح المكتب"
+
+msgid "Pomodoro başlat veya duraklat"
+msgstr "بدء Pomodoro أو إيقافه مؤقتًا"
+
+msgid "pomodoro odaklan çalış"
+msgstr "تركيز عمل مؤقت بومودورو"
+
+msgid "{} sonucu. Enter kopyalar."
+msgstr "نتيجة {}. اضغط Enter للنسخ."
+
+msgid "Zamanlayıcı: {}"
+msgstr "مؤقت: {}"
+
+msgid "Enter başlatır"
+msgstr "اضغط Enter للبدء"
+
+msgid "Parlaklık"
+msgstr "السطوع"
+
+msgid "Enter uygular"
+msgstr "اضغط Enter للتطبيق"
+
+msgid "{} {}. Enter kopyalar."
+msgstr "‏{} {}. اضغط Enter للنسخ."
+
+msgid "Kurlar alınıyor…"
+msgstr "جارٍ جلب أسعار الصرف…"
+
+msgid "Birazdan burada görünür"
+msgstr "ستظهر هنا قريبًا"
+
+msgid "Komut"
+msgstr "أمر"
+
+msgid "Uygulama"
+msgstr "تطبيق"
+
+msgid "Windows ayarı"
+msgstr "إعداد Windows"
+
+msgid "Web'de ara: {}"
+msgstr "البحث في الويب: {}"
+
+msgid "Varsayılan tarayıcıda açılır"
+msgstr "يُفتح في متصفحك الافتراضي"
+
+msgid "Yapılacaklara ekle: {}"
+msgstr "إضافة إلى المهام: {}"
+
+msgid "Adanın panelindeki listeye"
+msgstr "إلى القائمة في لوحة الجزيرة"
+
+msgid "Bugün boş"
+msgstr "لا شيء اليوم"
+
+msgid "Dosyaları bara sürükleyip bırak, burada beklesinler. Sonra istediğin yere sürükle."
+msgstr "أفلت الملفات على الشريط لتنتظر هنا، ثم اسحبها إلى حيث تريد."
+
+msgid "Boşalt"
+msgstr "إفراغ"
+
+msgid "Yapıştırıldı"
+msgstr "تم اللصق"
+
+msgid "Eklenemedi"
+msgstr "تعذرت الإضافة"
+
+msgid "Panoda alınabilecek bir yazı yok"
+msgstr "لا يوجد نص صالح في الحافظة"
+
+msgid "Eklenmedi"
+msgstr "لم يُضف"
+
+msgid "Parola olabilir. Değilse karttaki kutuya yapıştır."
+msgstr "قد يكون كلمة مرور. إن لم يكن كذلك فالصقه في مربع البطاقة."
+
+msgid "Panodaki yazı çok uzun"
+msgstr "النص في الحافظة طويل جدًا"
+
+msgid "Metin kopyalanamadı"
+msgstr "تعذر نسخ النص"
+
+msgid "Yeni metin, Enter'a bas"
+msgstr "نص جاهز جديد، اضغط Enter"
+
+msgid "Sık yazdıklarını ekle: adres, imza, hazır cevap. Tıklayınca yazdığın yere yapışır."
+msgstr "أضف ما تكتبه كثيرًا: العنوان، التوقيع، رد جاهز. نقرة واحدة تلصقه حيث تكتب."
+
+msgid "Panodakini ekle"
+msgstr "إضافة من الحافظة"
+
+msgid "Alt"
+msgstr "أسفل"
+
+msgid "Üst"
+msgstr "أعلى"
+
+msgid "Sol"
+msgstr "يسار"
+
+msgid "Sağ"
+msgstr "يمين"
+
+msgid "Barın yeri"
+msgstr "موضع الشريط"
+
+msgid "Windows görev çubuğunu gizle"
+msgstr "إخفاء شريط مهام Windows"
+
+msgid "Solis kapanınca kendiliğinden geri gelir"
+msgstr "يعود عند إغلاق Solis"
+
+msgid "Pencere ekranı kaplayınca gizlensin"
+msgstr "الإخفاء عند تكبير نافذة"
+
+msgid "Fareyi ekranın kenarına götürünce geri gelir"
+msgstr "حرّك الماوس إلى حافة الشاشة لإعادته"
+
+msgid "Win tuşu Uygulamalar'ı açsın"
+msgstr "مفتاح Win يفتح التطبيقات"
+
+msgid "Kapalıyken Windows'un Başlat menüsü açılır"
+msgstr "عند إيقافه يفتح قائمة ابدأ في Windows"
+
+msgid "Alt+Tab'ı Solis göstersin"
+msgstr "‏Solis يعرض Alt+Tab"
+
+msgid "Arama ve pencere kapatma düğmesiyle"
+msgstr "مع البحث وزر الإغلاق"
+
+msgid "Her widget kendi renginde"
+msgstr "كل أداة بلونها"
+
+msgid "Kapalıyken hepsi vurgu renginde olur"
+msgstr "عند إيقافه تأخذ كلها لون التمييز"
+
+msgid "Göstergeler hep canlı kalsın"
+msgstr "إبقاء المؤشرات حية"
+
+msgid "Kapalıyken fare barın üstündeyken canlanır"
+msgstr "عند إيقافه تتحدث والماوس فوق الشريط"
+
+msgid "Masaüstü düğmesi"
+msgstr "زر سطح المكتب"
+
+msgid "Barın sonundaki ince şerit"
+msgstr "الشريط الرفيع في نهاية الشريط"
+
+msgid "Alarm ve sayaç ses çıkarsın"
+msgstr "صوت للمنبهات والمؤقتات"
+
+msgid "Süre bitince kısa bir ses"
+msgstr "صوت قصير عند انتهاء الوقت"
+
+msgid "Bilgisayarla birlikte açılsın"
+msgstr "البدء مع الحاسوب"
+
+msgid "Oturum açılınca bar hazır olur"
+msgstr "الشريط جاهز عند تسجيل الدخول"
+
+msgid "Bar bütün ekranlarda dursun"
+msgstr "الشريط على كل الشاشات"
+
+msgid "Birden çok ekran bağlıyken her birinde"
+msgstr "على كل واحدة عند توصيل عدة شاشات"
+
+msgid "Win+V'yi Solis açsın"
+msgstr "‏Solis يفتح Win+V"
+
+msgid "Kopyaladıkların bellekte durur, sabitlediklerin kalır"
+msgstr "تبقى النسخ في الذاكرة، ويُحفظ المثبت منها"
+
+msgid "Ekran görüntüsü adada belirsin"
+msgstr "إظهار لقطات الشاشة عند الجزيرة"
+
+msgid "Oradan istediğin yere sürüklenir"
+msgstr "اسحبها من هناك إلى أي مكان"
+
+msgid "Otomatik"
+msgstr "تلقائي"
+
+msgid "Böyle bir pencere veya uygulama yok"
+msgstr "لا توجد نافذة أو تطبيق كهذا"
+
+msgid "Açık değil, bırakınca açılır"
+msgstr "غير مفتوح، أفلت لفتحه"
+
+msgid "Duvar kağıdı"
+msgstr "خلفية الشاشة"
+
+msgid "Duvar kağıdı, açık"
+msgstr "خلفية الشاشة، فاتح"
+
+msgid "Windows'a uyan"
+msgstr "اتباع Windows"
+
+msgid "Cam"
+msgstr "زجاج"
+
+msgid "Cam, açık"
+msgstr "زجاج، فاتح"
+
+msgid "Grafit"
+msgstr "غرافيت"
+
+msgid "Tam siyah"
+msgstr "أسود خالص"
+
+msgid "Gece mavisi"
+msgstr "منتصف الليل"
+
+msgid "Orman"
+msgstr "غابة"
+
+msgid "Mürdüm"
+msgstr "برقوق"
+
+msgid "Kahve"
+msgstr "قهوة"
+
+msgid "Vişne"
+msgstr "كرز"
+
+msgid "Kâğıt"
+msgstr "ورق"
+
+msgid "Bulut"
+msgstr "سحابة"
+
+msgid "Nane"
+msgstr "نعناع"
+
+msgid "Lavanta"
+msgstr "خزامى"
+
+msgid "Şeftali"
+msgstr "خوخ"
+
+msgid "Gül"
+msgstr "ورد"
+
+msgid "Temanınki"
+msgstr "من السمة"
+
+msgid "Mavi"
+msgstr "أزرق"
+
+msgid "Turkuaz"
+msgstr "فيروزي"
+
+msgid "Yeşil"
+msgstr "أخضر"
+
+msgid "Sarı"
+msgstr "أصفر"
+
+msgid "Turuncu"
+msgstr "برتقالي"
+
+msgid "Kırmızı"
+msgstr "أحمر"
+
+msgid "Pembe"
+msgstr "وردي"
+
+msgid "Mor"
+msgstr "بنفسجي"
+
+msgid "Renksiz"
+msgstr "بلا لون"
+
+msgid "Yumuşak"
+msgstr "ناعم"
+
+msgid "Yuvarlak"
+msgstr "دائري"
+
+msgid "Köşeli"
+msgstr "حاد"
+
+msgid "Adacıklar"
+msgstr "جزر"
+
+msgid "Tek şerit"
+msgstr "شريط"
+
+msgid "Zeminsiz"
+msgstr "بلا خلفية"
+
+msgid "Klasik"
+msgstr "كلاسيكي"
+
+msgid "Zar at"
+msgstr "رمي النرد"
+
+msgid "Yazı tura"
+msgstr "رمي عملة"
+
+msgid "Karar ver"
+msgstr "قرّر"
+
+msgid "gün"
+msgstr "يوم"
+
+msgid "yılbaşına"
+msgstr "حتى العام الجديد"
+
+msgid "{} gün"
+msgstr "‏{} يوم"
+
+msgid "Mola zamanı"
+msgstr "وقت الاستراحة"
+
+msgid "Pomodoro bitti"
+msgstr "انتهى Pomodoro"
+
+msgid "Çalışma zamanı"
+msgstr "وقت العمل"
+
+msgid "Mola bitti"
+msgstr "انتهت الاستراحة"
+
+msgid "çalış"
+msgstr "عمل"
+
+msgid "mola"
+msgstr "استراحة"
+
+msgid "DİSK"
+msgstr "القرص"
+
+msgid "işlem"
+msgstr "عملية"
+
+msgid "boş"
+msgstr "متاح"
+
+msgid "{} disk"
+msgstr "‏{} قرص"
+
+msgid "Dosya yok"
+msgstr "لا توجد ملفات"
+
+msgid "Habere ulaşılamadı"
+msgstr "الأخبار غير متاحة"
+
+msgid "Yazı yok"
+msgstr "لا يوجد نص"
+
+msgid "Gizli yazı"
+msgstr "نص مخفي"
+
+msgid "Biraz ara ver"
+msgstr "خذ استراحة قصيرة"
+
+msgid "{} dakikadır aralıksız çalışıyorsun"
+msgstr "أنت تعمل منذ {} دقيقة بلا توقف"
+
+msgid "Kapat"
+msgstr "إغلاق"
+
+msgid "Yok"
+msgstr "لا يوجد"
+
+msgid "Sessiz"
+msgstr "صامت"
+
+msgid "İş yok"
+msgstr "لا توجد مهام"
+
+msgid "bugün"
+msgstr "اليوم"
+
+msgid "yarın"
+msgstr "غدًا"
+
+msgid "gecikti"
+msgstr "متأخرة"
+
+msgid "Tarihli iş yok"
+msgstr "لا توجد مهام بتاريخ"
+
+msgid "{}, {} sonra"
+msgstr "‏{}، بعد {}"
+
+msgid "yağış"
+msgstr "مطر"
+
+msgid "HKİ {}"
+msgstr "جودة الهواء {}"
+
+msgid "Ölçüm yok"
+msgstr "لا توجد قراءة"
+
+msgid "doğuş"
+msgstr "شروق"
+
+msgid "batış"
+msgstr "غروب"
+
+msgid "Süre doldu"
+msgstr "انتهى الوقت"
+
+msgid "Not ekle"
+msgstr "إضافة ملاحظة"
+
+msgid "kapalı"
+msgstr "متوقف"
+
+msgid "{} çıkış"
+msgstr "النهاية {}"
+
+msgid "Mesai bitti"
+msgstr "انتهى الدوام"
+
+msgid "{}/{} dk"
+msgstr "‏{}/{} د"
+
+msgid "Alışkanlık ekle"
+msgstr "إضافة عادة"
+
+msgid "Yazı"
+msgstr "صورة"
+
+msgid "Tura"
+msgstr "كتابة"
+
+msgid "Evet"
+msgstr "نعم"
+
+msgid "Hayır"
+msgstr "لا"
+
+msgid "Bir bardak ekle"
+msgstr "إضافة كوب"
+
+msgid "Bakılıyor…"
+msgstr "جارٍ التحقق…"
+
+msgid "İndiriliyor…"
+msgstr "جارٍ التنزيل…"
+
+msgid "{} hazır"
+msgstr "‏{} جاهز"
+
+msgid "En yeni sürümü kullanıyorsun"
+msgstr "لديك أحدث إصدار"
+
+msgid "Yayınlanan sürüm okunamadı"
+msgstr "تعذرت قراءة الإصدار المنشور"
+
+msgid "Henüz yayınlanmış bir sürüm yok"
+msgstr "لم يُنشر أي إصدار بعد"
+
+msgid "GitHub {} döndürdü"
+msgstr "أعاد GitHub الرد {}"
+
+msgid "İnen dosya bozuk, kurulmadı"
+msgstr "الملف المنزَّل تالف ولم يُثبَّت"
+
+msgid "Yeni sürüm yerine konamadı"
+msgstr "تعذر وضع الإصدار الجديد في مكانه"
+
+msgid "İyi"
+msgstr "جيد"
+
+msgid "Makul"
+msgstr "مقبول"
+
+msgid "Kötü"
+msgstr "سيئ"
+
+msgid "Çok kötü"
+msgstr "سيئ جدًا"
+
+msgid "Tehlikeli"
+msgstr "خطير"
+
+msgid "Güneşli"
+msgstr "مشمس"
+
+msgid "Parçalı bulutlu"
+msgstr "غائم جزئيًا"
+
+msgid "Az bulutlu"
+msgstr "قليل الغيوم"
+
+msgid "Bulutlu"
+msgstr "غائم"
+
+msgid "Sisli"
+msgstr "ضبابي"
+
+msgid "Çisenti"
+msgstr "رذاذ"
+
+msgid "Yağmurlu"
+msgstr "ممطر"
+
+msgid "Karlı"
+msgstr "مثلج"
+
+msgid "Sağanak yağışlı"
+msgstr "زخات"
+
+msgid "Fırtınalı"
+msgstr "عاصف"
+
+msgid "Temel"
+msgstr "أساسيات"
+
+msgid "Saatler"
+msgstr "الساعات"
+
+msgid "Hava durumu"
+msgstr "الطقس"
+
+msgid "Üretkenlik"
+msgstr "الإنتاجية"
+
+msgid "Sistem"
+msgstr "النظام"
+
+msgid "Finans"
+msgstr "المال"
+
+msgid "Haber"
+msgstr "الأخبار"
+
+msgid "Uygulama ve dosya"
+msgstr "التطبيقات والملفات"
+
+msgid "Ses ve ekran"
+msgstr "الصوت والشاشة"
+
+msgid "Araçlar"
+msgstr "الأدوات"
+
+msgid "Açık pencereler"
+msgstr "النوافذ المفتوحة"
+
+msgid "Açık pencerelerin simgeleri."
+msgstr "أيقونات نوافذك المفتوحة."
+
+msgid "Uygulamalar"
+msgstr "التطبيقات"
+
+msgid "Ada"
+msgstr "الجزيرة"
+
+msgid "Saat, müzik ve sayaç. Üstüne gelince panel açılır."
+msgstr "الساعة والموسيقى والمؤقت. مرّر الماوس لفتح اللوحة."
+
+msgid "Uygulama aramasını açar."
+msgstr "يفتح البحث عن التطبيقات."
+
+msgid "Arama kutusu"
+msgstr "مربع البحث"
+
+msgid "Uygulama, dosya ve ayar arar."
+msgstr "يجد التطبيقات والملفات والإعدادات."
+
+msgid "Hızlı ayarlar"
+msgstr "الإعدادات السريعة"
+
+msgid "Ağ, ses ve pil. Tekerlekle ses değişir, tıklayınca hızlı ayarlar açılır."
+msgstr "الشبكة والصوت والبطارية. العجلة للصوت، والنقر للإعدادات السريعة."
+
+msgid "Hızlı panel"
+msgstr "اللوحة السريعة"
+
+msgid "Hızlı ayarları açar. Tekerlekle sesi değiştirir."
+msgstr "تفتح الإعدادات السريعة. العجلة تغير الصوت."
+
+msgid "Tepsi"
+msgstr "العلبة"
+
+msgid "Arka planda çalışan uygulamalar."
+msgstr "التطبيقات العاملة في الخلفية."
+
+msgid "Düzenle"
+msgstr "تحرير"
+
+msgid "Barı düzenlemeyi açar."
+msgstr "يفتح محرر الشريط."
+
+msgid "Ayraç"
+msgstr "فاصل"
+
+msgid "İki widget'ın arasına ince çizgi."
+msgstr "خط رفيع بين أداتين."
+
+msgid "Ayraç 2"
+msgstr "فاصل 2"
+
+msgid "Ayraç 3"
+msgstr "فاصل 3"
+
+msgid "Boşluk"
+msgstr "مسافة"
+
+msgid "İki widget'ın arasına boş yer."
+msgstr "مساحة فارغة بين أداتين."
+
+msgid "Boşluk 2"
+msgstr "مسافة 2"
+
+msgid "Saat ve tarih"
+msgstr "الوقت والتاريخ"
+
+msgid "Saat ve tarih."
+msgstr "الوقت والتاريخ."
+
+msgid "Saniyeli saat"
+msgstr "ساعة بالثواني"
+
+msgid "Saniyesiyle birlikte saat."
+msgstr "الوقت مع الثواني."
+
+msgid "Akrepli saat"
+msgstr "ساعة بعقارب"
+
+msgid "Küçük akrepli saat."
+msgstr "ساعة صغيرة بعقارب."
+
+msgid "Yaprak saat"
+msgstr "ساعة قلابة"
+
+msgid "Eski garların çevrilen yapraklı saati."
+msgstr "الساعة القلابة في المحطات القديمة."
+
+msgid "Yazıyla saat"
+msgstr "الوقت بالكلمات"
+
+msgid "Saati okunuşuyla yazar."
+msgstr "يكتب الوقت بالكلمات."
+
+msgid "İkili saat"
+msgstr "ساعة ثنائية"
+
+msgid "Saat ve dakika rakam yerine ışıklarla."
+msgstr "الساعات والدقائق أضواء بدل الأرقام."
+
+msgid "Dünya saati"
+msgstr "ساعة العالم"
+
+msgid "Başka şehirde saat. Tekerlekle şehir değiştir, tıkla hepsini gör."
+msgstr "الوقت في مدينة أخرى. العجلة لتغييرها، والنقر لعرض الكل."
+
+msgid "Dünya ortak saati."
+msgstr "التوقيت العالمي المنسق."
+
+msgid "Takvim yaprağı"
+msgstr "ورقة التقويم"
+
+msgid "Bugünün günü ve sayısı."
+msgstr "يوم الأسبوع ورقم اليوم."
+
+msgid "Hafta numarası"
+msgstr "رقم الأسبوع"
+
+msgid "Yılın kaçıncı haftası."
+msgstr "أسبوع السنة."
+
+msgid "Günün ilerleyişi"
+msgstr "تقدم اليوم"
+
+msgid "Günün yüzde kaçı geçti."
+msgstr "كم مضى من اليوم."
+
+msgid "Yılın ilerleyişi"
+msgstr "تقدم السنة"
+
+msgid "Yılın yüzde kaçı geçti."
+msgstr "كم مضى من السنة."
+
+msgid "Yılbaşına kalan"
+msgstr "العد للعام الجديد"
+
+msgid "Yılbaşına kaç gün kaldı."
+msgstr "الأيام المتبقية للعام الجديد."
+
+msgid "Ay evresi"
+msgstr "طور القمر"
+
+msgid "Ayın bu geceki hali."
+msgstr "قمر الليلة."
+
+msgid "Kronometre"
+msgstr "ساعة إيقاف"
+
+msgid "Tıkla aç, orta tuşla başlat veya durdur."
+msgstr "انقر للفتح، والنقر الأوسط للبدء أو الإيقاف."
+
+msgid "Tıkla saatini ayarla, orta tuşla kur veya kapat."
+msgstr "انقر لاختيار الوقت، والنقر الأوسط للتشغيل أو الإيقاف."
+
+msgid "Mesai bitimi"
+msgstr "نهاية الدوام"
+
+msgid "Mesainin bitmesine kalan süre. Tıkla saatini ayarla."
+msgstr "الوقت المتبقي لنهاية العمل. انقر لضبط الساعة."
+
+msgid "Şu anki sıcaklık ve saatlik tahmin."
+msgstr "درجة الحرارة الحالية وتوقعات الساعات."
+
+msgid "Yarının havası"
+msgstr "طقس الغد"
+
+msgid "Yarının en yüksek ve en düşük sıcaklığı."
+msgstr "أعلى وأدنى حرارة غدًا."
+
+msgid "Saatlik hava"
+msgstr "طقس الساعات"
+
+msgid "Sıradaki dört saatin havası."
+msgstr "طقس الساعات الأربع القادمة."
+
+msgid "Yağış ihtimali"
+msgstr "احتمال المطر"
+
+msgid "Önümüzdeki saatlerde en yüksek yağış ihtimali."
+msgstr "أعلى احتمال للمطر في الساعات القادمة."
+
+msgid "Rüzgar"
+msgstr "الرياح"
+
+msgid "Rüzgarın hızı ve yönü."
+msgstr "سرعة الرياح واتجاهها."
+
+msgid "Nem"
+msgstr "الرطوبة"
+
+msgid "Havadaki nem oranı."
+msgstr "رطوبة الهواء."
+
+msgid "Bugünün en yüksek UV değeri."
+msgstr "أعلى مؤشر UV اليوم."
+
+msgid "Gün doğumu ve batımı"
+msgstr "الشروق والغروب"
+
+msgid "Sıradaki gün doğumu veya batımı."
+msgstr "الشروق أو الغروب القادم."
+
+msgid "Hava kalitesi"
+msgstr "جودة الهواء"
+
+msgid "Avrupa hava kalitesi endeksi. Küçük değer iyidir."
+msgstr "المؤشر الأوروبي لجودة الهواء. الأقل أفضل."
+
+msgid "Ajanda"
+msgstr "جدول الأعمال"
+
+msgid "Takvim ve yapılacaklar bir arada: sıradaki iş ve günün çizelgesi."
+msgstr "التقويم والمهام معًا: المهمة التالية ومخطط اليوم."
+
+msgid "Sıradaki iş"
+msgstr "المهمة التالية"
+
+msgid "Yapılacaklar listesinin ilk maddesi."
+msgstr "أول بند في قائمة مهامك."
+
+msgid "İşlerin ilerleyişi"
+msgstr "تقدم المهام"
+
+msgid "Yapılacakların kaçı bitti."
+msgstr "كم مهمة أُنجزت."
+
+msgid "Bugünün işleri"
+msgstr "مهام اليوم"
+
+msgid "Bugüne yazdığın işlerin sayısı."
+msgstr "عدد مهام اليوم."
+
+msgid "Yaklaşan gün"
+msgstr "التاريخ القادم"
+
+msgid "Tarihli işlerin en yakını ve kalan gün."
+msgstr "أقرب مهمة بتاريخ والأيام المتبقية."
+
+msgid "Zamanlayıcı"
+msgstr "المؤقت"
+
+msgid "Tıkla süreyi ayarla, orta tuşla başlat veya duraklat."
+msgstr "انقر لضبط الوقت، والنقر الأوسط للبدء أو الإيقاف المؤقت."
+
+msgid "Çalışma ve mola sayacı. Tıkla sürelerini ayarla, orta tuşla başlat."
+msgstr "مؤقت للعمل والاستراحة. انقر لإعداده، والنقر الأوسط للبدء."
+
+msgid "Alışkanlıklar"
+msgstr "العادات"
+
+msgid "Bugün tamamladığın alışkanlıklar."
+msgstr "العادات التي أنجزتها اليوم."
+
+msgid "Aralıksız çalışma süren, dolunca haber verir. Tıkla süreyi ayarla."
+msgstr "مدة عملك بلا استراحة، وينبهك عند انتهائها. انقر لضبطها."
+
+msgid "Ekran süresi"
+msgstr "وقت الشاشة"
+
+msgid "Bugün bilgisayar başında geçen süre."
+msgstr "الوقت أمام الحاسوب اليوم."
+
+msgid "Son kopyalanan"
+msgstr "آخر ما نُسخ"
+
+msgid "Panodaki yazı. Yalnızca bellekte tutulur, tıklayınca geçmiş açılır."
+msgstr "النص في الحافظة. يبقى في الذاكرة فقط، انقر لعرض السجل."
+
+msgid "Not"
+msgstr "ملاحظة"
+
+msgid "Not defterin. Tıkla, yaz, kendiliğinden kaydolur."
+msgstr "دفتر ملاحظاتك. انقر واكتب، يُحفظ تلقائيًا."
+
+msgid "Su"
+msgstr "الماء"
+
+msgid "İçtiğin bardaklar. Orta tuşla ekle, tıkla hedefini ayarla."
+msgstr "الأكواب التي شربتها. النقر الأوسط للإضافة، والنقر لتحديد الهدف."
+
+msgid "Sayaç"
+msgstr "العداد"
+
+msgid "Tekerlekle veya orta tuşla say, tıkla ayarla."
+msgstr "عدّ بالعجلة أو النقر الأوسط، وانقر للإعداد."
+
+msgid "Selamlama"
+msgstr "التحية"
+
+msgid "Saate göre kısa bir selam."
+msgstr "تحية قصيرة بحسب الوقت."
+
+msgid "Bellek kullanımı."
+msgstr "استخدام الذاكرة."
+
+msgid "İşlemci kullanımı."
+msgstr "استخدام المعالج."
+
+msgid "Ekran kartı kullanımı."
+msgstr "استخدام بطاقة الرسوم."
+
+msgid "İşlemci grafiği"
+msgstr "رسم المعالج"
+
+msgid "İşlemci kullanımının son ölçümleri."
+msgstr "استخدام المعالج مؤخرًا."
+
+msgid "Sistem çubukları"
+msgstr "أشرطة النظام"
+
+msgid "İşlemci, bellek, ekran kartı ve disk bir arada."
+msgstr "المعالج والذاكرة وبطاقة الرسوم والقرص معًا."
+
+msgid "En çok bellek"
+msgstr "الأكثر استهلاكًا للذاكرة"
+
+msgid "En çok bellek kullanan uygulama."
+msgstr "التطبيق الأكثر استخدامًا للذاكرة."
+
+msgid "İşlem sayısı"
+msgstr "عدد العمليات"
+
+msgid "Çalışan işlem sayısı."
+msgstr "عدد العمليات الجارية."
+
+msgid "Windows diskinde boş yer."
+msgstr "المساحة المتاحة على قرص Windows."
+
+msgid "Diskler"
+msgstr "الأقراص"
+
+msgid "Bütün disklerdeki toplam boş yer."
+msgstr "إجمالي المساحة المتاحة على كل الأقراص."
+
+msgid "Ağ hızı"
+msgstr "سرعة الشبكة"
+
+msgid "Şu anki indirme ve yükleme hızı."
+msgstr "سرعة التنزيل والرفع الحالية."
+
+msgid "Bağlantı"
+msgstr "الاتصال"
+
+msgid "Bağlı olduğun ağın adı."
+msgstr "اسم شبكتك."
+
+msgid "İnternete gidiş dönüş süresi."
+msgstr "زمن الذهاب والإياب إلى الإنترنت."
+
+msgid "Bilgisayarın ağdaki adresi. Tıklayınca ayrıntılar açılır."
+msgstr "عنوان هذا الحاسوب في الشبكة. انقر للتفاصيل."
+
+msgid "Kulaklık şarjı"
+msgstr "شحن السماعة"
+
+msgid "Bluetooth kulaklığının veya Arctis Nova 5'in şarjı."
+msgstr "شحن سماعة Bluetooth أو Arctis Nova 5."
+
+msgid "Pil yüzdesi."
+msgstr "نسبة البطارية."
+
+msgid "Açık kalma süresi"
+msgstr "مدة التشغيل"
+
+msgid "Bilgisayar ne kadar süredir açık."
+msgstr "منذ متى يعمل الحاسوب."
+
+msgid "Piyasalar"
+msgstr "الأسواق"
+
+msgid "Döviz, altın, kripto ve borsa bir arada."
+msgstr "العملات والذهب والعملات الرقمية والأسهم معًا."
+
+msgid "Dolar kaç lira."
+msgstr "الدولار بالليرة."
+
+msgid "Euro kaç lira."
+msgstr "اليورو بالليرة."
+
+msgid "Sterlin kaç lira."
+msgstr "الجنيه الإسترليني بالليرة."
+
+msgid "Ons fiyatından hesaplanan gram altın."
+msgstr "غرام الذهب محسوبًا من سعر الأونصة."
+
+msgid "Bitcoin kaç dolar."
+msgstr "بيتكوين بالدولار."
+
+msgid "Ethereum kaç dolar."
+msgstr "إيثيريوم بالدولار."
+
+msgid "Borsa İstanbul endeksi."
+msgstr "مؤشر بورصة إسطنبول."
+
+msgid "Hisse"
+msgstr "سهم"
+
+msgid "Tek bir hisse. Tekerlekle hisseyi değiştir."
+msgstr "سهم واحد. العجلة لتغييره."
+
+msgid "Döviz çevirici"
+msgstr "محول العملات"
+
+msgid "Tutarı yaz, diğer para birimlerinde gör."
+msgstr "اكتب مبلغًا وشاهده بعملات أخرى."
+
+msgid "Son haberler. Tekerlekle gez, tıkla listeyi aç."
+msgstr "آخر الأخبار. تصفح بالعجلة، وانقر للقائمة."
+
+msgid "Dünya haberleri"
+msgstr "أخبار العالم"
+
+msgid "Dünyadan son haberler."
+msgstr "الأحدث من أنحاء العالم."
+
+msgid "Ekonomi haberleri"
+msgstr "أخبار الاقتصاد"
+
+msgid "Ekonomiden son haberler."
+msgstr "أحدث أخبار الاقتصاد."
+
+msgid "Bilim ve teknolojiden son haberler."
+msgstr "أحدث أخبار العلوم والتقنية."
+
+msgid "Spor haberleri"
+msgstr "أخبار الرياضة"
+
+msgid "Spordan son haberler."
+msgstr "أحدث أخبار الرياضة."
+
+msgid "Sağlık haberleri"
+msgstr "أخبار الصحة"
+
+msgid "Sağlıktan son haberler."
+msgstr "أحدث أخبار الصحة."
+
+msgid "Kültür ve sanattan son haberler."
+msgstr "أحدث أخبار الثقافة والفنون."
+
+msgid "Sık açtıkların"
+msgstr "المفضلة لديك"
+
+msgid "En çok açtığın uygulamalar."
+msgstr "التطبيقات الأكثر فتحًا."
+
+msgid "Son dosya"
+msgstr "آخر ملف"
+
+msgid "En son açtığın dosya."
+msgstr "آخر ملف فتحته."
+
+msgid "Son indirilen"
+msgstr "آخر تنزيل"
+
+msgid "En son inen dosya. Tıklayınca listesi açılır."
+msgstr "آخر ملف نُزّل. انقر للقائمة."
+
+msgid "Pencere sayısı"
+msgstr "عدد النوافذ"
+
+msgid "Açık pencerelerin sayısı. Tıklayınca pencere geçişi açılır."
+msgstr "عدد النوافذ المفتوحة. انقر لمبدل النوافذ."
+
+msgid "Dosya Gezgini'ni açar."
+msgstr "يفتح مستكشف الملفات."
+
+msgid "İndirilenler"
+msgstr "التنزيلات"
+
+msgid "İndirilenler klasörünü açar."
+msgstr "يفتح مجلد التنزيلات."
+
+msgid "Belgeler"
+msgstr "المستندات"
+
+msgid "Belgeler klasörünü açar."
+msgstr "يفتح مجلد المستندات."
+
+msgid "Resimler"
+msgstr "الصور"
+
+msgid "Resimler klasörünü açar."
+msgstr "يفتح مجلد الصور."
+
+msgid "Ekran görüntüleri"
+msgstr "لقطات الشاشة"
+
+msgid "Ekran görüntüleri klasörünü açar."
+msgstr "يفتح مجلد لقطات الشاشة."
+
+msgid "Çöp kutusu"
+msgstr "سلة المحذوفات"
+
+msgid "İçindeki dosya sayısı. Tıklayınca açılır, boşaltmaz."
+msgstr "عدد الملفات فيها. النقر يفتحها ولا يفرغها أبدًا."
+
+msgid "Bütün pencereleri indirir, bir daha tıklayınca geri getirir."
+msgstr "يصغّر كل النوافذ، ونقرة أخرى تعيدها."
+
+msgid "Görev görünümü"
+msgstr "عرض المهام"
+
+msgid "Windows'un görev görünümünü açar."
+msgstr "يفتح عرض المهام في Windows."
+
+msgid "Görev Yöneticisi'ni açar."
+msgstr "يفتح إدارة المهام."
+
+msgid "Tekerlekle ses ayarı, tıklayınca sessiz."
+msgstr "العجلة للصوت، والنقر للكتم."
+
+msgid "Tıklayınca mikrofonu kapatır veya açar."
+msgstr "انقر لكتم الميكروفون أو تشغيله."
+
+msgid "Tekerlekle ekran parlaklığı."
+msgstr "العجلة لسطوع الشاشة."
+
+msgid "Windows'un koyu ve açık görünümü arasında geçer."
+msgstr "يبدل Windows بين الداكن والفاتح."
+
+msgid "Çalan parça"
+msgstr "قيد التشغيل"
+
+msgid "Çalan parçanın kapağı ve adı. Tıklayınca duraklatır."
+msgstr "غلاف المقطع واسمه. انقر للإيقاف المؤقت."
+
+msgid "Müzik düğmeleri"
+msgstr "أزرار الموسيقى"
+
+msgid "Önceki, duraklat, sonraki."
+msgstr "السابق، إيقاف مؤقت، التالي."
+
+msgid "Windows ayarlarını açar."
+msgstr "يفتح إعدادات Windows."
+
+msgid "Windows'un bildirim merkezini açar."
+msgstr "يفتح مركز إشعارات Windows."
+
+msgid "Bilgisayarı kilitler."
+msgstr "يقفل الحاسوب."
+
+msgid "Seçtiğin alanın görüntüsünü alır."
+msgstr "يلتقط المنطقة التي تحددها."
+
+msgid "Hesap makinesi"
+msgstr "الحاسبة"
+
+msgid "Hesap Makinesi'ni açar."
+msgstr "يفتح الحاسبة."
+
+msgid "Pano geçmişi"
+msgstr "سجل الحافظة"
+
+msgid "Kopyaladıklarının listesini açar."
+msgstr "يفتح قائمة ما نسخته."
+
+msgid "Emoji penceresini açar."
+msgstr "يفتح لوحة الرموز التعبيرية."
+
+msgid "Şifre üret"
+msgstr "إنشاء كلمة مرور"
+
+msgid "16 harfli rastgele bir şifreyi panoya koyar."
+msgstr "يضع كلمة مرور عشوائية من 16 حرفًا في الحافظة."
+
+msgid "Zar"
+msgstr "نرد"
+
+msgid "Tıklayınca zar atar."
+msgstr "انقر لرمي النرد."
+
+msgid "Tıklayınca para atar."
+msgstr "انقر لرمي عملة."
+
+msgid "Kararsızsan tıkla: evet mi, hayır mı?"
+msgstr "انقر حين تحتار: نعم أم لا؟"
+
+msgid "İş, oyun, okul: her birine ayrı bar. Tekerlekle geç, tıkla listeyi aç."
+msgstr "العمل واللعب والدراسة: شريط لكل منها. العجلة للتبديل، والنقر للقائمة."
+
+msgid "Pencerelerin yerini sakla, tek tıkla geri getir."
+msgstr "احفظ أماكن نوافذك وأعدها بنقرة واحدة."
+
+msgid "Dosya rafı"
+msgstr "رف الملفات"
+
+msgid "Dosyaları bara bırak, burada beklesinler. Sonra istediğin yere sürükle."
+msgstr "أفلت الملفات على الشريط لتنتظر هنا، ثم اسحبها إلى حيث تريد."
+
+msgid "Hazır metinler"
+msgstr "نصوص جاهزة"
+
+msgid "Sık yazdığın metinler. Tıklayınca yazdığın yere yapışır."
+msgstr "نصوص تكتبها كثيرًا. نقرة واحدة تلصقها حيث تكتب."
+
+msgid "Renk seçici"
+msgstr "منتقي الألوان"
+
+msgid "Ekrandaki bir rengin kodunu kopyalar."
+msgstr "ينسخ رمز أي لون على الشاشة."
+
+msgid "Ekrandan yazı kopyala"
+msgstr "نسخ نص من الشاشة"
+
+msgid "Seçtiğin alandaki yazıyı okuyup panoya koyar. Görüntü bilgisayarından çıkmaz."
+msgstr "يقرأ النص في المنطقة المحددة وينسخه. لا تغادر الصورة حاسوبك أبدًا."
+
+msgid "Dünya saatleri"
+msgstr "ساعات العالم"
+
+msgid "Takvim"
+msgstr "التقويم"
+
+msgid "Güneş"
+msgstr "الشمس"
+
+msgid "Beş günlük hava"
+msgstr "طقس خمسة أيام"
+
+msgid "Yapılacaklar"
+msgstr "المهام"
+
+msgid "Bellek kullananlar"
+msgstr "مستهلكو الذاكرة"
+
+msgid "Kulaklık ve cihazlar"
+msgstr "السماعات والأجهزة"
+
+msgid "Grafik"
+msgstr "رسم بياني"
+
+msgid "Haberler"
+msgstr "الأخبار"
+
+msgid "Müzik"
+msgstr "الموسيقى"
+
+msgid "Ağlar okunamadı. Windows'ta konum iznini açman gerekebilir."
+msgstr "تعذرت قراءة الشبكات. قد تحتاج إلى السماح بالوصول إلى الموقع في Windows."
+
+msgid "Ağlar aranamadı."
+msgstr "تعذر البحث عن الشبكات."
+
+msgid "Parola yanlış."
+msgstr "كلمة المرور خاطئة."
+
+msgid "Bağlanılamadı."
+msgstr "تعذر الاتصال."
+
+msgid "Ağlar aranıyor…"
+msgstr "جارٍ البحث عن الشبكات…"
+
+msgid "{} ağına bağlanılıyor…"
+msgstr "جارٍ الاتصال بـ {}…"
+
+msgid "{} Gb/sn"
+msgstr "‏{} غيغابت/ث"
+
+msgid "{} Mb/sn"
+msgstr "‏{} ميغابت/ث"
+
+msgid "Widget'ları buraya sürükle."
+msgstr "اسحب الأدوات إلى هنا."
+
+msgid "Boş tahta. Düzenlemek için sağ tıkla."
+msgstr "شريط فارغ. انقر بالزر الأيمن للتحرير."
+
+msgid "Şehir yaz, Enter'a bas"
+msgstr "اكتب مدينة واضغط Enter"
+
+msgid "Hava durumu open-meteo.com'dan gelir. Yalnızca yazdığın şehir gönderilir."
+msgstr "الطقس من open-meteo.com. لا تُرسل إلا المدينة التي تكتبها."
+
+msgid "Yeniden dene"
+msgstr "إعادة المحاولة"
+
+msgid "Yeni görev, Enter'a bas"
+msgstr "مهمة جديدة، اضغط Enter"
+
+msgid "{} için görev"
+msgstr "مهمة ليوم {}"
+
+msgid "Liste boş."
+msgstr "القائمة فارغة."
+
+msgid "Bu gün boş. Aşağıya yaz, istersen saatiyle başla."
+msgstr "لا شيء في هذا اليوم. اكتب أدناه، وابدأ بوقت إن شئت."
+
+msgid "Yeni iş. Saatli olsun dersen: 14:30 toplantı"
+msgstr "مهمة جديدة. مع وقت: 14:30 اجتماع"
+
+msgid "Şehir seçilmedi"
+msgstr "لم تُختر مدينة"
+
+msgid "Şehrini \"Beş günlük hava\" kartından yaz."
+msgstr "اكتب مدينتك في بطاقة \"طقس خمسة أيام\"."
+
+msgid "Aklındakini yaz, kendiliğinden kaydolur."
+msgstr "اكتب ما يدور في ذهنك، يُحفظ تلقائيًا."
+
+msgid "Bir bardak daha"
+msgstr "كوب آخر"
+
+msgid "Tutar"
+msgstr "المبلغ"
+
+msgid "Çalan bir şey yok"
+msgstr "لا شيء قيد التشغيل"
+
+msgid "Burası boş"
+msgstr "لا شيء هنا"
+
+msgid "Sonuç yok"
+msgstr "لا نتائج"
+
+msgid "Kopyaladığın yazı, resim ve dosyalar burada bekler. Yalnızca bellekte dururlar; sabitlediklerin bilgisayar kapanınca da kalır."
+msgstr "تنتظر هنا النصوص والصور والملفات التي تنسخها. تبقى في الذاكرة فقط، أما المثبتة فتُحفظ حتى بعد إعادة التشغيل."
+
+msgid "Kopyaladıklarında ara"
+msgstr "ابحث فيما نسخته"
+
+msgid "Tut ve sürükle"
+msgstr "اضغط واسحب"
+
+msgid "Rengi kopyalamak için tıkla. Esc vazgeçer."
+msgstr "انقر لنسخ اللون. Esc للإلغاء."
+
+msgid "Yazının üstünü sürükleyerek seç. Esc vazgeçer."
+msgstr "اسحب فوق النص لتحديده. Esc للإلغاء."
+
+msgid "Klasör adı"
+msgstr "اسم المجلد"
+
+msgid "Paneli düzenle"
+msgstr "تحرير اللوحة"
+
+msgid "Kartları sürükle, alttan yenisini seç."
+msgstr "اسحب البطاقات، واختر الجديد من الأسفل."
+
+msgid "Panel boş. Kalemle düzenleyip kart ekleyebilirsin."
+msgstr "اللوحة فارغة. استخدم القلم لإضافة بطاقات."
+
+msgid "Göstermek istediklerini seç"
+msgstr "اختر ما تريد إظهاره"
+
+msgid "Pil %{}"
+msgstr "البطارية {}%"
+
+msgid "Pil %{}, şarj oluyor"
+msgstr "البطارية {}%، تُشحن"
+
+msgid "Ağ parolası"
+msgstr "كلمة مرور الشبكة"
+
+msgid "Bağlan"
+msgstr "اتصال"
+
+msgid "Şu an ses çıkaran uygulama yok."
+msgstr "لا يوجد تطبيق يصدر صوتًا الآن."
+
+msgid "Uygulama sesleri"
+msgstr "أصوات التطبيقات"
+
+msgid "En çok kullandıkların"
+msgstr "الأكثر استخدامًا"
+
+msgid "“{}” içine koymak istediklerine tıkla"
+msgstr "انقر ما تريد وضعه في «{}»"
+
+msgid "Bütün uygulamalar"
+msgstr "كل التطبيقات"
+
+msgid "Klasörden çıkar"
+msgstr "إزالة من المجلد"
+
+msgid "Klasöre ekle"
+msgstr "إضافة إلى المجلد"
+
+msgid "Uygula"
+msgstr "تطبيق"
+
+msgid "Klasörünü göster"
+msgstr "إظهار في المجلد"
+
+msgid "Yeniden başlatılsın mı? Bir daha tıkla."
+msgstr "إعادة التشغيل؟ انقر مرة أخرى."
+
+msgid "Kapatılsın mı? Bir daha tıkla."
+msgstr "إيقاف التشغيل؟ انقر مرة أخرى."
+
+msgid "Uygulama ara"
+msgstr "البحث عن تطبيقات"
+
+msgid "Uygulama, dosya, ayar ara veya hesap yap"
+msgstr "ابحث عن التطبيقات والملفات والإعدادات أو احسب"
+
+msgid "Widget'lar"
+msgstr "الأدوات"
+
+msgid "Görünüm"
+msgstr "المظهر"
+
+msgid "Davranış"
+msgstr "السلوك"
+
+msgid "Widget ara"
+msgstr "البحث عن أدوات"
+
+msgid "Bu adda bir widget yok"
+msgstr "لا توجد أداة بهذا الاسم"
+
+msgid "Vurgu rengi"
+msgstr "لون التمييز"
+
+msgid "Köşeler"
+msgstr "الزوايا"
+
+msgid "Bar düzeni"
+msgstr "نمط الشريط"
+
+msgid "Doluluk"
+msgstr "العتامة"
+
+msgid "Kalınlık"
+msgstr "السماكة"
+
+msgid "{} piksel"
+msgstr "‏{} بكسل"
+
+msgid "Dil"
+msgstr "اللغة"
+
+msgid "Yeni sürüme yalnızca sen basınca bakılır, hiçbir bilgi gönderilmez."
+msgstr "لا يُبحث عن إصدارات جديدة إلا عند نقرك، ولا تُرسل أي معلومات."
+
+msgid "Güncelle"
+msgstr "تحديث"
+
+msgid "Denetle"
+msgstr "تحقق"
+
+msgid "Bara sürükle veya tıkla. Kaldırmak için bardan dışarı çek."
+msgstr "اسحب إلى الشريط أو انقر. للإزالة اسحبها خارج الشريط."
+
+msgid "Klasik düzenin widget'ları ayrı saklanır; geri dönünce eskiler olduğu gibi gelir."
+msgstr "للنمط الكلاسيكي أدواته الخاصة. تعود أدواتك السابقة كما كانت عند الرجوع."
+
+msgid "Seçtiğin hemen uygulanır."
+msgstr "يُطبق اختيارك فورًا."
+
+msgid "Ayar dosyasını aç"
+msgstr "فتح ملف الإعدادات"
+
+msgid "Ara"
+msgstr "بحث"
+
+msgid "Pil yok"
+msgstr "لا توجد بطارية"
+
+msgid "Müzik yok"
+msgstr "لا توجد موسيقى"
+
+msgid "Açık pencere yok"
+msgstr "لا توجد نوافذ مفتوحة"
+
+msgid "Önceki"
+msgstr "السابق"
+
+msgid "Sonraki"
+msgstr "التالي"
+
+msgid "Oynat"
+msgstr "تشغيل"
+
+msgid "Sil"
+msgstr "حذف"
+
+msgid "Hepsini sil"
+msgstr "حذف الكل"
+
+msgid "Geri"
+msgstr "رجوع"
+
+msgid "Geri al"
+msgstr "تراجع"
+
+msgid "İleri al"
+msgstr "إعادة"
+
+msgid "Uyut"
+msgstr "سكون"
+
+msgid "Yeniden başlat"
+msgstr "إعادة التشغيل"
+
+msgid "Bilgisayarı kapat"
+msgstr "إيقاف التشغيل"
+
+msgid "Resim"
+msgstr "صورة"
+
+msgid "UV endeksi"
+msgstr "مؤشر UV"
+
+msgid "BIST 100"
+msgstr "BIST 100"
+
+msgid "hafta"
+msgstr "أسبوع"
+
+msgid "nem"
+msgstr "رطوبة"
+
+msgid "bardak"
+msgstr "أكواب"
+
+msgid "kurulu"
+msgstr "مضبوط"
+
+msgid "km/sa {}"
+msgstr "كم/س {}"
+
+msgid "zamanlayıcı"
+msgstr "مؤقت"
+
+msgid "Alarm"
+msgstr "المنبه"
+
+msgid "Kuruldu, yeniden başlatılıyor"
+msgstr "تم التثبيت، تجري إعادة التشغيل"
+
+msgid "Ekran görüntüsü"
+msgstr "لقطة شاشة"
+
+msgid "Dikkat istiyor"
+msgstr "يحتاج إلى انتباهك"
+
+msgid "Etkin"
+msgstr "نشط"
+
+msgid "Simge durumunda"
+msgstr "مصغّر"
+
+msgid "Açık değil"
+msgstr "غير مفتوح"
+
+msgid "{} ile aç"
+msgstr "فتح باستخدام {}"
+
+msgid "Bu uygulama dosyayı açamadı"
+msgstr "لم يتمكن هذا التطبيق من فتح الملف"
+
+msgid "Hizalama"
+msgstr "المحاذاة"
+
+msgid "Solda"
+msgstr "يسار"
+
+msgid "Ortada"
+msgstr "وسط"
+
+msgid "Sağda"
+msgstr "يمين"
+
+msgid "Üstte"
+msgstr "أعلى"
+
+msgid "Altta"
+msgstr "أسفل"
+
+msgid "Sabitle"
+msgstr "تثبيت"
+
+msgid "Sabitlenemedi"
+msgstr "تعذر التثبيت"
+
+msgid "Sabitlenenlere ayrılan yer doldu"
+msgstr "لا يوجد متسع لمزيد من النسخ المثبتة"
+
+msgid "Sabitlenenler dışındakileri sil"
+msgstr "مسح كل شيء عدا المثبت"
+
+msgid "Parolaya benzeyen yazılar diske kaydedilmez"
+msgstr "النص الشبيه بكلمة مرور لا يُحفظ على القرص"
+
+msgid "Açılamadı"
+msgstr "تعذر الفتح"
+
+msgid "Solis'e hoş geldin"
+msgstr "مرحبًا بك في Solis"
+
+msgid "Windows'un hangi işlerini Solis yapsın?"
+msgstr "ما الذي يتولاه Solis بدل Windows؟"
+
+msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "يمكنك تغيير كل ذلك لاحقًا من تحرير > السلوك."
+
+msgid "Başla"
+msgstr "ابدأ"

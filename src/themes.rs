@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::config::Language;
 use crate::palette::{Colors, Tone};
 
 /// Ayar dosyasında adıyla duran seçenekler. İlki varsayılandır.
@@ -171,7 +172,13 @@ pub fn fonts() -> [&'static str; 3] {
     static FOUND: std::sync::LazyLock<[&str; 3]> = std::sync::LazyLock::new(|| {
         let windows = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
         let has = |file: &str| std::path::Path::new(&windows).join("Fonts").join(file).exists();
-        choose(has("SegUIVar.ttf"), has("SegoeIcons.ttf"))
+        let [text, display, icons] = choose(has("SegUIVar.ttf"), has("SegoeIcons.ttf"));
+        // Bu yazılar Windows'un yeni yazı tipinde yoktur.
+        match crate::lang::current() {
+            Language::Arabic | Language::Persian => ["Segoe UI", "Segoe UI", icons],
+            Language::Chinese => ["Microsoft YaHei UI", "Microsoft YaHei UI", icons],
+            _ => [text, display, icons],
+        }
     });
     *FOUND
 }
