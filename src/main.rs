@@ -74,6 +74,7 @@ mod preview;
 mod privilege;
 mod profiles;
 mod quick;
+mod reader;
 mod recent;
 mod registry;
 mod scenes;

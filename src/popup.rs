@@ -13,7 +13,11 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 pub async fn hwnd(window: &slint::Window) -> Result<HWND, Box<dyn Error>> {
     let window = window.winit_window().await?;
     match window.window_handle()?.as_raw() {
-        RawWindowHandle::Win32(handle) => Ok(HWND(handle.hwnd.get() as *mut _)),
+        RawWindowHandle::Win32(handle) => {
+            let hwnd = HWND(handle.hwnd.get() as *mut _);
+            crate::reader::guard(hwnd);
+            Ok(hwnd)
+        }
         _ => Err("Win32 penceresi değil".into()),
     }
 }
