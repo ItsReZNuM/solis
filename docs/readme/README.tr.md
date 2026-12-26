@@ -51,14 +51,30 @@
 
 ## Kurulum
 
-1. [Son sürümden](https://github.com/canraenn9/solis/releases/latest) **solis.exe** dosyasını indir.
-2. Çalıştır ve Solis'in neleri üstleneceğini seç. Bilgisayarla birlikte açılacaksa kendini `%USERPROFILE%\.solis\bin` altına kopyalar.
-3. Bara sağ tıkla, **Barı düzenle** ile kendine göre kur.
+1. [Son sürümden](https://github.com/canraenn9/solis/releases/latest) **solis.exe** dosyasını indir. Kurulum programı da hesap da yok.
+2. Dosyayı aç. Henüz dijital olarak imzalı olmadığı için Windows mavi bir SmartScreen uyarısı gösterebilir: **Ek bilgi > Yine de çalıştır** de. İndirilen dosyaya güvenmek istemezsen kendin derleyebilirsin (aşağıda).
+3. Karşılama ekranında Solis'in neleri üstleneceğini seç, sonra **Başla** düğmesine bas.
+4. Bara sağ tıkla, **Barı düzenle** ile kendine göre kur.
 
-> [!NOTE]
-> Dosya henüz dijital olarak imzalı değil, bu yüzden Windows ilk açılışta mavi SmartScreen uyarısını gösterebilir. Bu sayfadan indirdiysen **Ek bilgi > Yine de çalıştır** de ya da kendin derle.
+Windows 11 (64 bit) için yapıldı.
 
-Windows 11 (64 bit) için yapıldı. Kaldırmak için Düzenle > Davranış'ta **Bilgisayarla birlikte açılsın** seçeneğini kapat, sağ tık menüsünden **Solis'i kapat** de, sonra `.solis` klasörünü sil.
+### Bilgisayarında neyi değiştirir
+
+- `%USERPROFILE%\.solis`: ayarların, yapılacakların ve panoda sabitlediklerin (şifreli). Solis bilgisayarla birlikte açılıyorsa programın bir kopyası da buradaki `bin` klasörüne gider, yani indirdiğin dosyayı silebilirsin.
+- `%TEMP%\Solis`: Solis ile aldığın ekran görüntülerinin geçici kopyaları.
+- **Bilgisayarla birlikte açılsın** açıksa: bir zamanlanmış görev ve kayıt defterinde bir başlangıç kaydı. İkisinin de adı Solis.
+- Solis çalışırken Windows'un görev çubuğu gizlenir. Solis kapanınca, çökse bile geri gelir.
+
+Yönetici izni istemez, sürücü ya da hizmet kurmaz. Ses, Wi-Fi, koyu mod gibi Windows ayarları yalnızca sen Solis'ten değiştirince değişir.
+
+## Kaldırma
+
+1. Bara sağ tıkla, **Barı düzenle** de, **Davranış** sekmesinde **Bilgisayarla birlikte açılsın** seçeneğini kapat. Bu, görevi ve başlangıç kaydını siler.
+2. Bara sağ tıkla, **Solis'i kapat** de. Windows'un görev çubuğu geri gelir.
+3. `%USERPROFILE%\.solis` klasörünü sil (yolu Dosya Gezgini'ne yapıştırabilirsin). Solis ayarların da onunla gider.
+4. İndirdiğin **solis.exe** dosyasını ve varsa `%TEMP%\Solis` klasörünü sil.
+
+Klasörü silmeden önce 1. adımı yap, yoksa başlangıç kayıtları geride kalır.
 
 ## Gizlilik
 

@@ -51,14 +51,30 @@
 
 ## Instalación
 
-1. Descarga **solis.exe** de la [última versión](https://github.com/canraenn9/solis/releases/latest).
-2. Ejecútalo y elige de qué debe encargarse Solis. Si se inicia con el equipo, se copia en `%USERPROFILE%\.solis\bin`.
-3. Haz clic derecho en la barra y elige **Editar la barra**.
+1. Descarga **solis.exe** de la [última versión](https://github.com/canraenn9/solis/releases/latest). No hay instalador ni cuenta.
+2. Abre el archivo. Aún no está firmado, así que Windows puede mostrar un aviso azul de SmartScreen: elige **Más información > Ejecutar de todas formas**. Si prefieres no fiarte de una descarga, compílalo tú (más abajo).
+3. En la pantalla de bienvenida elige de qué debe encargarse Solis y pulsa **Empezar**.
+4. Haz clic derecho en la barra y elige **Editar la barra**.
 
-> [!NOTE]
-> El archivo aún no está firmado, así que Windows puede mostrar un aviso azul de SmartScreen la primera vez. Si lo descargaste de esta página, elige **Más información > Ejecutar de todas formas**, o compílalo tú.
+Hecho para Windows 11 (64 bits).
 
-Hecho para Windows 11 (64 bits). Para quitarlo, desactiva **Iniciar con el equipo** en Editar > Comportamiento, cierra Solis desde el menú del clic derecho y borra la carpeta `.solis`.
+### Qué cambia en tu equipo
+
+- `%USERPROFILE%\.solis`: tus ajustes, tareas y elementos fijados del portapapeles (cifrados). Si Solis se inicia con el equipo, en su carpeta `bin` también hay una copia del programa, así que puedes borrar el archivo descargado.
+- `%TEMP%\Solis`: copias temporales de las capturas que haces con Solis.
+- Si **Iniciar con el equipo** está activado: una tarea programada y una entrada de inicio en el registro, ambas con el nombre Solis.
+- Mientras Solis funciona, la barra de tareas de Windows está oculta. Vuelve cuando Solis se cierra, incluso tras un fallo.
+
+No necesita permisos de administrador ni instala controladores o servicios. Los ajustes de Windows, como el sonido, el Wi-Fi o el modo oscuro, solo cambian cuando los cambias tú en Solis.
+
+## Desinstalación
+
+1. Haz clic derecho en la barra, elige **Editar la barra**, abre **Comportamiento** y desactiva **Iniciar con el equipo**. Esto elimina la tarea y la entrada de inicio.
+2. Haz clic derecho en la barra y elige **Cerrar Solis**. La barra de tareas de Windows vuelve.
+3. Borra la carpeta `%USERPROFILE%\.solis` (pega la ruta en el Explorador de archivos). Tus ajustes de Solis se borran con ella.
+4. Borra el **solis.exe** descargado y, si existe, la carpeta `%TEMP%\Solis`.
+
+Haz el paso 1 antes de borrar la carpeta; si no, las entradas de inicio se quedan.
 
 ## Privacidad
 

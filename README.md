@@ -51,14 +51,30 @@
 
 ## Install
 
-1. Download **solis.exe** from the [latest release](https://github.com/canraenn9/solis/releases/latest).
-2. Run it and choose what Solis should take over. If it starts with the computer, it copies itself to `%USERPROFILE%\.solis\bin`.
-3. Right-click the bar and choose **Edit bar** to make it yours.
+1. Download **solis.exe** from the [latest release](https://github.com/canraenn9/solis/releases/latest). There is no installer and no account.
+2. Open the file. It is not code-signed yet, so Windows may show a blue SmartScreen warning: choose **More info > Run anyway**. If you would rather not trust a download, build it yourself (below).
+3. On the welcome screen choose what Solis should take over, then press **Start**.
+4. Right-click the bar and choose **Edit the bar** to make it yours.
 
-> [!NOTE]
-> The file is not code-signed yet, so Windows may show a blue SmartScreen warning the first time. If you downloaded it from this page, choose **More info > Run anyway**, or build it yourself.
+Made for Windows 11 (64-bit).
 
-Made for Windows 11 (64-bit). To remove Solis, turn off **Start with the computer** under Edit > Behavior, choose **Close Solis** from the right-click menu, then delete the `.solis` folder.
+### What it changes on your PC
+
+- `%USERPROFILE%\.solis`: your settings, to-dos and pinned clipboard items (encrypted). If Solis starts with the computer, a copy of the program also goes into its `bin` folder, so you can delete the downloaded file.
+- `%TEMP%\Solis`: temporary copies of the screenshots you take with Solis.
+- If **Start with the computer** is on: one scheduled task and one startup entry in the registry, both named Solis.
+- While Solis runs, the Windows taskbar is hidden. It comes back when Solis closes, even after a crash.
+
+It needs no administrator rights and installs no driver or service. Windows settings such as sound, Wi-Fi or dark mode change only when you change them in Solis.
+
+## Uninstall
+
+1. Right-click the bar, choose **Edit the bar**, open **Behavior** and turn off **Start with the computer**. This removes the task and the startup entry.
+2. Right-click the bar and choose **Quit Solis**. The Windows taskbar comes back.
+3. Delete the `%USERPROFILE%\.solis` folder (paste the path into File Explorer). Your Solis settings go with it.
+4. Delete the downloaded **solis.exe** and, if it exists, the `%TEMP%\Solis` folder.
+
+Do step 1 before deleting the folder, otherwise the startup entries stay behind.
 
 ## Privacy
 

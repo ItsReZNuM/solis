@@ -51,14 +51,30 @@
 
 ## Installation
 
-1. Lade **solis.exe** aus der [neuesten Version](https://github.com/canraenn9/solis/releases/latest) herunter.
-2. Starte die Datei und wähle, was Solis übernehmen soll. Startet es mit dem Computer, kopiert es sich nach `%USERPROFILE%\.solis\bin`.
-3. Rechtsklick auf die Leiste, dann **Leiste bearbeiten**.
+1. Lade **solis.exe** aus der [neuesten Version](https://github.com/canraenn9/solis/releases/latest) herunter. Es gibt kein Installationsprogramm und kein Konto.
+2. Öffne die Datei. Sie ist noch nicht signiert, daher zeigt Windows eventuell eine blaue SmartScreen-Warnung: Wähle **Weitere Informationen > Trotzdem ausführen**. Wenn du dem Download nicht vertrauen möchtest, baue Solis selbst (siehe unten).
+3. Wähle auf dem Willkommensbildschirm, was Solis übernehmen soll, und klicke auf **Los geht's**.
+4. Rechtsklick auf die Leiste, dann **Leiste bearbeiten**.
 
-> [!NOTE]
-> Die Datei ist noch nicht signiert, daher zeigt Windows beim ersten Start eventuell eine blaue SmartScreen-Warnung. Wenn du sie von dieser Seite hast, wähle **Weitere Informationen > Trotzdem ausführen**, oder baue sie selbst.
+Für Windows 11 (64 Bit).
 
-Für Windows 11 (64 Bit). Zum Entfernen unter Bearbeiten > Verhalten **Mit dem Computer starten** ausschalten, Solis über das Rechtsklickmenü beenden und den Ordner `.solis` löschen.
+### Was sich auf deinem PC ändert
+
+- `%USERPROFILE%\.solis`: deine Einstellungen, Aufgaben und angehefteten Elemente der Zwischenablage (verschlüsselt). Startet Solis mit dem Computer, liegt im Ordner `bin` auch eine Kopie des Programms, und du kannst die heruntergeladene Datei löschen.
+- `%TEMP%\Solis`: temporäre Kopien der Screenshots, die du mit Solis machst.
+- Wenn **Mit dem Computer starten** an ist: eine geplante Aufgabe und ein Autostart-Eintrag in der Registrierung, beide mit dem Namen Solis.
+- Solange Solis läuft, ist die Windows-Taskleiste ausgeblendet. Sie kommt zurück, wenn Solis beendet wird, auch nach einem Absturz.
+
+Solis braucht keine Administratorrechte und installiert weder Treiber noch Dienste. Windows-Einstellungen wie Ton, WLAN oder Dunkelmodus ändern sich nur, wenn du sie in Solis änderst.
+
+## Deinstallation
+
+1. Rechtsklick auf die Leiste, **Leiste bearbeiten** wählen und unter **Verhalten** die Option **Mit dem Computer starten** ausschalten. Das entfernt die Aufgabe und den Autostart-Eintrag.
+2. Rechtsklick auf die Leiste und **Solis beenden** wählen. Die Windows-Taskleiste kommt zurück.
+3. Lösche den Ordner `%USERPROFILE%\.solis` (Pfad in den Explorer einfügen). Deine Solis-Einstellungen werden mitgelöscht.
+4. Lösche die heruntergeladene **solis.exe** und, falls vorhanden, den Ordner `%TEMP%\Solis`.
+
+Mache Schritt 1, bevor du den Ordner löschst, sonst bleiben die Autostart-Einträge zurück.
 
 ## Datenschutz
 

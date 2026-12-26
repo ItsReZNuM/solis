@@ -51,14 +51,30 @@
 
 ## Instalação
 
-1. Baixe **solis.exe** na [versão mais recente](https://github.com/canraenn9/solis/releases/latest).
-2. Execute e escolha o que o Solis deve assumir. Se ele iniciar com o computador, copia-se para `%USERPROFILE%\.solis\bin`.
-3. Clique com o botão direito na barra e escolha **Editar a barra**.
+1. Baixe **solis.exe** na [versão mais recente](https://github.com/canraenn9/solis/releases/latest). Não há instalador nem conta.
+2. Abra o arquivo. Ele ainda não é assinado, então o Windows pode mostrar um aviso azul do SmartScreen: escolha **Mais informações > Executar assim mesmo**. Se preferir não confiar em um download, compile você mesmo (abaixo).
+3. Na tela de boas-vindas, escolha o que o Solis deve assumir e clique em **Começar**.
+4. Clique com o botão direito na barra e escolha **Editar a barra**.
 
-> [!NOTE]
-> O arquivo ainda não é assinado, então o Windows pode mostrar um aviso azul do SmartScreen na primeira vez. Se você baixou desta página, escolha **Mais informações > Executar assim mesmo**, ou compile você mesmo.
+Feito para Windows 11 (64 bits).
 
-Feito para Windows 11 (64 bits). Para remover, desative **Iniciar com o computador** em Editar > Comportamento, feche o Solis pelo menu do botão direito e apague a pasta `.solis`.
+### O que muda no seu PC
+
+- `%USERPROFILE%\.solis`: suas configurações, tarefas e itens fixados da área de transferência (criptografados). Se o Solis iniciar com o computador, a pasta `bin` também terá uma cópia do programa, e você pode apagar o arquivo baixado.
+- `%TEMP%\Solis`: cópias temporárias das capturas de tela feitas com o Solis.
+- Se **Iniciar com o computador** estiver ativado: uma tarefa agendada e uma entrada de inicialização no registro, ambas com o nome Solis.
+- Enquanto o Solis está aberto, a barra de tarefas do Windows fica oculta. Ela volta quando o Solis fecha, mesmo depois de uma falha.
+
+Não precisa de permissão de administrador e não instala drivers nem serviços. Configurações do Windows como som, Wi-Fi ou modo escuro só mudam quando você as muda no Solis.
+
+## Desinstalação
+
+1. Clique com o botão direito na barra, escolha **Editar a barra**, abra **Comportamento** e desative **Iniciar com o computador**. Isso remove a tarefa e a entrada de inicialização.
+2. Clique com o botão direito na barra e escolha **Encerrar o Solis**. A barra de tarefas do Windows volta.
+3. Apague a pasta `%USERPROFILE%\.solis` (cole o caminho no Explorador de Arquivos). Suas configurações do Solis vão junto.
+4. Apague o **solis.exe** baixado e, se existir, a pasta `%TEMP%\Solis`.
+
+Faça o passo 1 antes de apagar a pasta; caso contrário, as entradas de inicialização ficam para trás.
 
 ## Privacidade
 

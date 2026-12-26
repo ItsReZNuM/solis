@@ -51,14 +51,30 @@
 
 ## Installation
 
-1. Téléchargez **solis.exe** depuis la [dernière version](https://github.com/canraenn9/solis/releases/latest).
-2. Lancez-le et choisissez ce que Solis prend en charge. S'il démarre avec l'ordinateur, il se copie dans `%USERPROFILE%\.solis\bin`.
-3. Clic droit sur la barre, puis **Modifier la barre**.
+1. Téléchargez **solis.exe** depuis la [dernière version](https://github.com/canraenn9/solis/releases/latest). Il n'y a ni installateur ni compte.
+2. Ouvrez le fichier. Il n'est pas encore signé : Windows peut afficher un avertissement SmartScreen bleu. Choisissez **Informations complémentaires > Exécuter quand même**. Si vous préférez ne pas vous fier à un téléchargement, compilez-le vous-même (plus bas).
+3. Sur l'écran d'accueil, choisissez ce que Solis prend en charge, puis cliquez sur **Commencer**.
+4. Clic droit sur la barre, puis **Modifier la barre**.
 
-> [!NOTE]
-> Le fichier n'est pas encore signé : Windows peut afficher un avertissement SmartScreen bleu au premier lancement. S'il vient de cette page, choisissez **Informations complémentaires > Exécuter quand même**, ou compilez-le vous-même.
+Conçu pour Windows 11 (64 bits).
 
-Conçu pour Windows 11 (64 bits). Pour le retirer, désactivez **Démarrer avec l'ordinateur** dans Modifier > Comportement, fermez Solis depuis le menu du clic droit, puis supprimez le dossier `.solis`.
+### Ce qui change sur votre PC
+
+- `%USERPROFILE%\.solis` : vos réglages, vos tâches et les éléments épinglés du presse-papiers (chiffrés). Si Solis démarre avec l'ordinateur, son dossier `bin` contient aussi une copie du programme ; vous pouvez alors supprimer le fichier téléchargé.
+- `%TEMP%\Solis` : copies temporaires des captures d'écran prises avec Solis.
+- Si **Démarrer avec l'ordinateur** est activé : une tâche planifiée et une entrée de démarrage dans le registre, toutes deux nommées Solis.
+- Tant que Solis fonctionne, la barre des tâches de Windows est masquée. Elle revient à la fermeture de Solis, même après un plantage.
+
+Solis ne demande pas de droits d'administrateur et n'installe ni pilote ni service. Les réglages de Windows comme le son, le Wi-Fi ou le mode sombre ne changent que si vous les changez dans Solis.
+
+## Désinstallation
+
+1. Clic droit sur la barre, choisissez **Modifier la barre**, ouvrez **Comportement** et désactivez **Démarrer avec l'ordinateur**. Cela supprime la tâche et l'entrée de démarrage.
+2. Clic droit sur la barre, puis **Quitter Solis**. La barre des tâches de Windows revient.
+3. Supprimez le dossier `%USERPROFILE%\.solis` (collez le chemin dans l'Explorateur de fichiers). Vos réglages Solis partent avec lui.
+4. Supprimez le **solis.exe** téléchargé et, s'il existe, le dossier `%TEMP%\Solis`.
+
+Faites l'étape 1 avant de supprimer le dossier, sinon les entrées de démarrage restent.
 
 ## Confidentialité
 
