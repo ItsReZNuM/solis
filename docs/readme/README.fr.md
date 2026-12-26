@@ -77,6 +77,9 @@ Solis n'a ni serveur, ni compte, ni télémétrie, et ne collecte rien. Les widg
 Il faut [Rust](https://rustup.rs) et [w64devkit](https://github.com/skeeto/w64devkit/releases) (ajoutez son dossier `bin` au PATH). `rust-toolchain.toml` choisit la bonne version.
 
 ```powershell
+# once, after installing w64devkit
+Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
+
 git clone https://github.com/UmutCanYT2009/solis.git
 cd solis
 cargo test

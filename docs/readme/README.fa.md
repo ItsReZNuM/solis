@@ -80,6 +80,9 @@ Solis نه سرور دارد، نه حساب کاربری و نه ردیابی،
 <div dir="ltr">
 
 ```powershell
+# once, after installing w64devkit
+Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
+
 git clone https://github.com/UmutCanYT2009/solis.git
 cd solis
 cargo test

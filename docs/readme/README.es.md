@@ -77,6 +77,9 @@ Solis no tiene servidor, cuenta ni telemetría, y no recopila nada. Los widgets 
 Necesitas [Rust](https://rustup.rs) y [w64devkit](https://github.com/skeeto/w64devkit/releases) (añade su carpeta `bin` al PATH). `rust-toolchain.toml` elige la versión correcta.
 
 ```powershell
+# once, after installing w64devkit
+Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
+
 git clone https://github.com/UmutCanYT2009/solis.git
 cd solis
 cargo test

@@ -77,6 +77,9 @@ Solis 没有服务器、没有账户、没有遥测，不收集任何信息。�
 需要 [Rust](https://rustup.rs) 和 [w64devkit](https://github.com/skeeto/w64devkit/releases)（把它的 `bin` 文件夹加入 PATH）。`rust-toolchain.toml` 会选择正确的版本。
 
 ```powershell
+# once, after installing w64devkit
+Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
+
 git clone https://github.com/UmutCanYT2009/solis.git
 cd solis
 cargo test

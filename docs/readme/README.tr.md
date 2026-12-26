@@ -77,6 +77,9 @@ Solis'in sunucusu, hesabı ve izleme kodu yoktur; hiçbir bilgi toplamaz. Widget
 [Rust](https://rustup.rs) ve [w64devkit](https://github.com/skeeto/w64devkit/releases) gerekir (w64devkit içindeki `bin` klasörünü PATH'e ekle). Doğru sürümü `rust-toolchain.toml` seçer.
 
 ```powershell
+# once, after installing w64devkit
+Get-ChildItem "$(Split-Path (Split-Path (Get-Command gcc).Source))\lib\gcc\*\*\libgcc.a" | Copy-Item -Destination { "$($_.DirectoryName)\libgcc_eh.a" }
+
 git clone https://github.com/UmutCanYT2009/solis.git
 cd solis
 cargo test
