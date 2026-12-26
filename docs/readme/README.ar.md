@@ -75,7 +75,7 @@
 
 ## ابنه بنفسك
 
-تحتاج إلى [Rust](https://rustup.rs). يختار <code dir="ltr">rust-toolchain.toml</code> الإصدار المناسب.
+تحتاج إلى [Rust](https://rustup.rs) و[w64devkit](https://github.com/skeeto/w64devkit/releases) (أضف مجلد <code dir="ltr">bin</code> الخاص به إلى PATH). يختار <code dir="ltr">rust-toolchain.toml</code> الإصدار المناسب.
 
 <div dir="ltr">
 

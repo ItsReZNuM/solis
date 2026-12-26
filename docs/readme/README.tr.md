@@ -74,7 +74,7 @@ Solis'in sunucusu, hesabı ve izleme kodu yoktur; hiçbir bilgi toplamaz. Widget
 
 ## Kendin derle
 
-[Rust](https://rustup.rs) gerekir. Doğru sürümü `rust-toolchain.toml` seçer.
+[Rust](https://rustup.rs) ve [w64devkit](https://github.com/skeeto/w64devkit/releases) gerekir (w64devkit içindeki `bin` klasörünü PATH'e ekle). Doğru sürümü `rust-toolchain.toml` seçer.
 
 ```powershell
 git clone https://github.com/UmutCanYT2009/solis.git

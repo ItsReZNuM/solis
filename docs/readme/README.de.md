@@ -74,7 +74,7 @@ Solis hat keinen Server, kein Konto und keine Telemetrie und sammelt nichts. Wid
 
 ## Selbst bauen
 
-Du brauchst [Rust](https://rustup.rs). `rust-toolchain.toml` wählt die richtige Version.
+Du brauchst [Rust](https://rustup.rs) und [w64devkit](https://github.com/skeeto/w64devkit/releases) (dessen Ordner `bin` in den PATH aufnehmen). `rust-toolchain.toml` wählt die richtige Version.
 
 ```powershell
 git clone https://github.com/UmutCanYT2009/solis.git

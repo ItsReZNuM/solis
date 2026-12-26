@@ -74,7 +74,7 @@ Solis n'a ni serveur, ni compte, ni télémétrie, et ne collecte rien. Les widg
 
 ## Compiler soi-même
 
-Il faut [Rust](https://rustup.rs). `rust-toolchain.toml` choisit la bonne version.
+Il faut [Rust](https://rustup.rs) et [w64devkit](https://github.com/skeeto/w64devkit/releases) (ajoutez son dossier `bin` au PATH). `rust-toolchain.toml` choisit la bonne version.
 
 ```powershell
 git clone https://github.com/UmutCanYT2009/solis.git

@@ -74,7 +74,7 @@ Solis no tiene servidor, cuenta ni telemetría, y no recopila nada. Los widgets 
 
 ## Compílalo tú
 
-Necesitas [Rust](https://rustup.rs). `rust-toolchain.toml` elige la versión correcta.
+Necesitas [Rust](https://rustup.rs) y [w64devkit](https://github.com/skeeto/w64devkit/releases) (añade su carpeta `bin` al PATH). `rust-toolchain.toml` elige la versión correcta.
 
 ```powershell
 git clone https://github.com/UmutCanYT2009/solis.git

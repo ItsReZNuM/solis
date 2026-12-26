@@ -75,7 +75,7 @@ Solis نه سرور دارد، نه حساب کاربری و نه ردیابی،
 
 ## خودتان بسازید
 
-به [Rust](https://rustup.rs) نیاز دارید. <code dir="ltr">rust-toolchain.toml</code> نسخه درست را انتخاب می‌کند.
+به [Rust](https://rustup.rs) و [w64devkit](https://github.com/skeeto/w64devkit/releases) نیاز دارید (پوشه <code dir="ltr">bin</code> آن را به PATH اضافه کنید). <code dir="ltr">rust-toolchain.toml</code> نسخه درست را انتخاب می‌کند.
 
 <div dir="ltr">
 

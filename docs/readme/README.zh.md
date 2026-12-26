@@ -74,7 +74,7 @@ Solis 没有服务器、没有账户、没有遥测，不收集任何信息。�
 
 ## 自行构建
 
-需要 [Rust](https://rustup.rs)。`rust-toolchain.toml` 会选择正确的版本。
+需要 [Rust](https://rustup.rs) 和 [w64devkit](https://github.com/skeeto/w64devkit/releases)（把它的 `bin` 文件夹加入 PATH）。`rust-toolchain.toml` 会选择正确的版本。
 
 ```powershell
 git clone https://github.com/UmutCanYT2009/solis.git

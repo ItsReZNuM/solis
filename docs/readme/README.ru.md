@@ -74,7 +74,7 @@
 
 ## Собрать самостоятельно
 
-Нужен [Rust](https://rustup.rs). Нужную версию выберет `rust-toolchain.toml`.
+Нужны [Rust](https://rustup.rs) и [w64devkit](https://github.com/skeeto/w64devkit/releases) (добавьте его папку `bin` в PATH). Нужную версию выберет `rust-toolchain.toml`.
 
 ```powershell
 git clone https://github.com/UmutCanYT2009/solis.git
