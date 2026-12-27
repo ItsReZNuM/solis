@@ -7,6 +7,8 @@
 
 <h3>Die Windows-11-Taskleiste, ganz nach deinen Vorstellungen.</h3>
 
+<p><b>Taskleiste, Start und Suche, Alt+Tab, Schnelleinstellungen und Zwischenablage in einer App.</b></p>
+
 <p>Wähle deine Widgets, zieh sie an ihren Platz und such dir ein Design aus. Beim Schließen ist die Windows-Taskleiste sofort wieder da.</p>
 
 <p>
@@ -53,7 +55,7 @@
 
 1. Lade **solis.exe** aus der [neuesten Version](https://github.com/canraenn9/solis/releases/latest) herunter. Es gibt kein Installationsprogramm und kein Konto.
 2. Öffne die Datei. Sie ist noch nicht signiert, daher zeigt Windows eventuell eine blaue SmartScreen-Warnung: Wähle **Weitere Informationen > Trotzdem ausführen**. Wenn du dem Download nicht vertrauen möchtest, baue Solis selbst (siehe unten).
-3. Wähle auf dem Willkommensbildschirm, was Solis übernehmen soll, und klicke auf **Los geht's**.
+3. Wähle auf dem Willkommensbildschirm, was Solis übernehmen soll, und klicke auf **Los geht's**. Noch unsicher? **Erst testen** öffnet Solis neben der Windows-Taskleiste und übernimmt keine Tasten.
 4. Rechtsklick auf die Leiste, dann **Leiste bearbeiten**.
 
 Für Windows 11 (64 Bit).

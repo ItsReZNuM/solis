@@ -7,6 +7,8 @@
 
 <h3>The Windows 11 taskbar, rebuilt around you.</h3>
 
+<p><b>Taskbar, Start and search, Alt+Tab, quick settings and clipboard history in one app.</b></p>
+
 <p>Pick your widgets, drag them where you want, choose a theme. Close it and the Windows taskbar comes right back.</p>
 
 <p>
@@ -53,7 +55,7 @@
 
 1. Download **solis.exe** from the [latest release](https://github.com/canraenn9/solis/releases/latest). There is no installer and no account.
 2. Open the file. It is not code-signed yet, so Windows may show a blue SmartScreen warning: choose **More info > Run anyway**. If you would rather not trust a download, build it yourself (below).
-3. On the welcome screen choose what Solis should take over, then press **Start**.
+3. On the welcome screen choose what Solis should take over, then press **Start**. Not sure yet? **Try it first** opens Solis next to the Windows taskbar and takes over no keys.
 4. Right-click the bar and choose **Edit the bar** to make it yours.
 
 Made for Windows 11 (64-bit).

@@ -17,6 +17,7 @@ use windows::Win32::UI::Shell::*;
 use windows::core::{HSTRING, Interface, Result};
 
 use crate::icon;
+use crate::lang::tr;
 
 /// `GetDriveTypeW`: ağdaki sürücü.
 const DRIVE_REMOTE: u32 = 4;
@@ -206,6 +207,30 @@ pub fn program_of(id: &str) -> String {
     let shell_name = shell_name(id);
     let item = unsafe { SHCreateItemFromParsingName(&HSTRING::from(&shell_name), None) }.ok();
     item.and_then(|item| target(&item)).unwrap_or(shell_name)
+}
+
+/// Windows'un görev çubuğuna sabitlenmiş programların adı ve yolu, eklendikleri
+/// sırayla. Mağaza uygulamaları bu klasörde durmaz, onlar gelmez.
+pub fn taskbar_pins(done: impl FnOnce(Vec<(String, String)>) + Send + 'static) {
+    worker(move || {
+        let Some(data) = std::env::var_os("APPDATA") else { return };
+        let folder = std::path::Path::new(&data).join("Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar");
+        let Ok(entries) = std::fs::read_dir(folder) else { return };
+        let mut links: Vec<_> = entries.flatten().filter(|e| is_shortcut(&e.path().to_string_lossy())).collect();
+        links.sort_by_key(|e| e.metadata().and_then(|m| m.created()).ok());
+        done(links.iter().filter_map(|link| pinned(&link.path())).collect());
+    });
+}
+
+fn pinned(link: &std::path::Path) -> Option<(String, String)> {
+    let stem = link.file_stem()?.to_string_lossy().into_owned();
+    // Dosya Gezgini'nin kısayolu bir dosyayı değil bir kabuk klasörünü gösterir.
+    if stem == "File Explorer" {
+        let explorer = std::path::Path::new(&std::env::var_os("windir")?).join("explorer.exe");
+        return Some((tr("Dosya Gezgini").into(), explorer.to_string_lossy().into_owned()));
+    }
+    let program = program_of(&link.to_string_lossy());
+    (program.to_lowercase().ends_with(".exe") && std::path::Path::new(&program).exists()).then_some((stem, program))
 }
 
 /// Kısayolun açtığı program. Tarayıcının kurduğu uygulamalar gibi aynı dosyayı

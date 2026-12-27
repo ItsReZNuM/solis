@@ -2,6 +2,12 @@
 
 **Türkçe:** `solis.exe` dosyasını indirip çalıştır. Dosya henüz imzalı olmadığı için Windows SmartScreen uyarısı gösterebilir: *Ek bilgi > Yine de çalıştır*.
 
+### New in 1.0.6
+
+- **Try it first:** a new button on the welcome screen opens Solis next to the Windows taskbar without taking over any keys
+- On a new install, the apps pinned to your Windows taskbar are already on the bar
+- Calmer card colors in the panel, and no empty gap in the quick panel
+
 ### New in 1.0.5
 
 - The bar no longer disappears for a moment when you right-click the desktop or refresh it

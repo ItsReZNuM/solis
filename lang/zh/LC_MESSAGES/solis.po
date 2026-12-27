@@ -2738,8 +2738,14 @@ msgstr "欢迎使用 Solis"
 msgid "Windows'un hangi işlerini Solis yapsın?"
 msgstr "要让 Solis 接管 Windows 的哪些功能？"
 
-msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
-msgstr "以后都可以在“编辑 > 行为”中更改。"
+msgid "Denerken Windows'un görev çubuğu ve tuşları olduğu gibi kalır. Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "试用期间，Windows 任务栏和按键保持不变。以后都可以在“编辑 > 行为”中更改。"
+
+msgid "Önce dene"
+msgstr "先试试看"
 
 msgid "Başla"
 msgstr "开始"
+
+msgid "Dosya Gezgini"
+msgstr "文件资源管理器"

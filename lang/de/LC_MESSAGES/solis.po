@@ -2738,8 +2738,14 @@ msgstr "Willkommen bei Solis"
 msgid "Windows'un hangi işlerini Solis yapsın?"
 msgstr "Was soll Solis von Windows übernehmen?"
 
-msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
-msgstr "Alles lässt sich später unter Bearbeiten > Verhalten ändern."
+msgid "Denerken Windows'un görev çubuğu ve tuşları olduğu gibi kalır. Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "Beim Testen bleiben die Windows-Taskleiste und die Tasten unverändert. Alles lässt sich später unter Bearbeiten > Verhalten ändern."
+
+msgid "Önce dene"
+msgstr "Erst testen"
 
 msgid "Başla"
 msgstr "Los geht's"
+
+msgid "Dosya Gezgini"
+msgstr "Explorer"

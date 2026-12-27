@@ -285,8 +285,8 @@ export component Panel inherits Window {
                         visible: card.shown;
                         border-radius: 20px;
                         background: Theme.surface(card.hue);
-                        border-width: root.editing ? 1.5px : 0px;
-                        border-color: Theme.tint(card.hue).with-alpha(grip.pressed ? 100% : 45%);
+                        border-width: root.editing ? 1.5px : 1px;
+                        border-color: root.editing ? Theme.tint(card.hue).with-alpha(grip.pressed ? 100% : 45%) : Theme.line;
                         animate x, y { duration: grip.pressed ? 0ms : 340ms; easing: Motion.soft; }
 
                         // Panel açılırken içerik arkadan, sırayla yerine oturur.

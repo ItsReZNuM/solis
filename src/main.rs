@@ -353,6 +353,9 @@ async fn setup(dir: PathBuf) -> Result<(), Box<dyn Error>> {
     shelf::accept(hwnd);
 
     let apps = Apps::start(&dir);
+    if first {
+        apps.adopt_taskbar_pins();
+    }
     let data = Data::get(&ui);
     data.set_apps(apps.model());
     connect(&data);

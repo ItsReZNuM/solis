@@ -301,7 +301,7 @@ component CalendarCard inherits VerticalLayout {
                 border-color: day.today ? Theme.text : root.tint;
                 Text {
                     text: day.number;
-                    color: day.today ? root.on-tint : day.in-month ? Theme.text : Theme.muted.with-alpha(30%);
+                    color: day.today ? root.on-tint : day.in-month ? Theme.text : Theme.muted.with-alpha(40%);
                     font-size: 11px;
                     font-weight: day.today ? 700 : 400;
                 }
@@ -634,8 +634,10 @@ component YearCard inherits StateCard {
     Rectangle {
         vertical-stretch: 1;
         // Toplam gün sayısı kartın yazısında değil değerinde: tam kısmı bugünün sırası.
+        property <length> step: min(10.4px, self.width / 19);
+        property <length> edge: max(0px, (self.width - 18 * self.step - 6px) / 2);
         for i in root.state.warn ? 366 : 365: Rectangle {
-            x: mod(i, 19) * min(10.4px, parent.width / 19);
+            x: parent.edge + mod(i, 19) * parent.step;
             y: floor(i / 19) * 11.2px;
             width: i + 1 == root.state.value ? 8px : 6px;
             height: self.width;

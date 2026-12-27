@@ -728,7 +728,7 @@ fn gallery() {
     tint(Theme::get(&welcome));
     let config = crate::config::Config::default();
     welcome.set_switches(list([0, 2, 3, 10, 8].map(|at| crate::studio::switch_card(&crate::studio::SWITCHES[at], &config)).to_vec()));
-    shoot("karsilama", 460, 444, || welcome.show().unwrap());
+    shoot("karsilama", 460, 494, || welcome.show().unwrap());
     small!(welcome, "mini-karsilama", 460, 287);
 
     let capture = Capture::new().unwrap();

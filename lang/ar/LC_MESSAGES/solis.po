@@ -2738,8 +2738,14 @@ msgstr "مرحبًا بك في Solis"
 msgid "Windows'un hangi işlerini Solis yapsın?"
 msgstr "ما الذي يتولاه Solis بدل Windows؟"
 
-msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
-msgstr "يمكنك تغيير كل ذلك لاحقًا من تحرير > السلوك."
+msgid "Denerken Windows'un görev çubuğu ve tuşları olduğu gibi kalır. Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "أثناء التجربة يبقى شريط مهام Windows ومفاتيحه كما هي. يمكنك تغيير كل ذلك لاحقًا من تحرير > السلوك."
+
+msgid "Önce dene"
+msgstr "جرّبه أولًا"
 
 msgid "Başla"
 msgstr "ابدأ"
+
+msgid "Dosya Gezgini"
+msgstr "مستكشف الملفات"

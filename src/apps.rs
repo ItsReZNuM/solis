@@ -347,6 +347,28 @@ impl Apps {
         });
     }
 
+    /// İlk açılışta Windows'un çubuğuna sabitlenmiş uygulamalar burada da dursun.
+    pub fn adopt_taskbar_pins(&self) {
+        if self.pin_file.exists() {
+            return;
+        }
+        crate::catalog::taskbar_pins(|found| {
+            crate::on_app(move |app| {
+                let apps = &app.apps;
+                // Bu arada kullanıcı kendisi sabitlediyse onun dediği kalır.
+                if apps.pins.borrow().is_empty() {
+                    apps.change_pins(|pins| {
+                        for (name, program) in &found {
+                            if !pins.iter().any(|p| same(&p.program, program)) {
+                                pins.push(Pin::app(name, program));
+                            }
+                        }
+                    });
+                }
+            });
+        });
+    }
+
     fn change_pins(&self, change: impl FnOnce(&mut Vec<Pin>)) {
         change(&mut self.pins.borrow_mut());
         self.save();

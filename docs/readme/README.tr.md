@@ -7,6 +7,8 @@
 
 <h3>Windows 11 görev çubuğu, bu kez senin düzeninle.</h3>
 
+<p><b>Görev çubuğu, Başlat ve arama, Alt+Tab, hızlı ayarlar ve kopyalama geçmişi tek uygulamada.</b></p>
+
 <p>Widget'larını seç, istediğin yere sürükle, temanı belirle. Kapattığında Windows'un görev çubuğu hemen geri gelir.</p>
 
 <p>
@@ -53,7 +55,7 @@
 
 1. [Son sürümden](https://github.com/canraenn9/solis/releases/latest) **solis.exe** dosyasını indir. Kurulum programı da hesap da yok.
 2. Dosyayı aç. Henüz dijital olarak imzalı olmadığı için Windows mavi bir SmartScreen uyarısı gösterebilir: **Ek bilgi > Yine de çalıştır** de. İndirilen dosyaya güvenmek istemezsen kendin derleyebilirsin (aşağıda).
-3. Karşılama ekranında Solis'in neleri üstleneceğini seç, sonra **Başla** düğmesine bas.
+3. Karşılama ekranında Solis'in neleri üstleneceğini seç, sonra **Başla** düğmesine bas. Emin değilsen **Önce dene**: Solis, Windows'un görev çubuğunun yanında açılır ve hiçbir tuşu devralmaz.
 4. Bara sağ tıkla, **Barı düzenle** ile kendine göre kur.
 
 Windows 11 (64 bit) için yapıldı.

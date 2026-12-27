@@ -55,8 +55,8 @@ export global Theme {
     }
     public pure function surface(hue: float) -> brush {
         root.plain ? root.pill : root.glass ? root.pane(hue) : hue < 0 || !root.colorful ? root.panel
-            : root.light ? @linear-gradient(160deg, oklch(0.945, 0.04, hue) 0%, oklch(0.972, 0.02, hue) 42%, oklch(0.985, 0.01, hue) 100%)
-            : @linear-gradient(160deg, oklch(0.32, 0.058, hue) 0%, oklch(0.235, 0.038, hue) 42%, oklch(0.2, 0.026, hue) 100%)
+            : root.light ? @linear-gradient(160deg, oklch(0.955, 0.028, hue) 0%, oklch(0.975, 0.015, hue) 45%, oklch(0.985, 0.008, hue) 100%)
+            : @linear-gradient(160deg, oklch(0.285, 0.04, hue) 0%, oklch(0.23, 0.026, hue) 45%, oklch(0.205, 0.018, hue) 100%)
     }
     // Camın üstündeki kart: arkası görünen, rengini hafifçe taşıyan bir katman.
     pure function pane(hue: float) -> brush {

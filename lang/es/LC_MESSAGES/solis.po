@@ -2738,8 +2738,14 @@ msgstr "Te damos la bienvenida a Solis"
 msgid "Windows'un hangi işlerini Solis yapsın?"
 msgstr "¿De qué debe encargarse Solis en lugar de Windows?"
 
-msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
-msgstr "Podrás cambiarlo todo después en Editar > Comportamiento."
+msgid "Denerken Windows'un görev çubuğu ve tuşları olduğu gibi kalır. Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "Mientras lo pruebas, la barra de tareas y las teclas de Windows siguen igual. Podrás cambiarlo todo después en Editar > Comportamiento."
+
+msgid "Önce dene"
+msgstr "Probar primero"
 
 msgid "Başla"
 msgstr "Empezar"
+
+msgid "Dosya Gezgini"
+msgstr "Explorador de archivos"

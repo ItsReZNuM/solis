@@ -285,7 +285,8 @@ export component Quick inherits Window {
                     for tile[i] in root.tiles: Switch {
                         x: mod(i, 2) * 170px;
                         y: floor(i / 2) * 64px;
-                        width: 162px;
+                        // Tek kalan sonuncu satırı doldurur.
+                        width: i == root.tiles.length - 1 && mod(i, 2) == 0 ? 332px : 162px;
                         tile: tile;
                         editing: root.editing;
                         clicked => { root.tile-clicked(i); }

@@ -7,6 +7,8 @@
 
 <h3>La barre des tâches de Windows 11, à votre façon.</h3>
 
+<p><b>Barre des tâches, Démarrer et recherche, Alt+Tab, réglages rapides et presse-papiers dans une seule application.</b></p>
+
 <p>Choisissez vos widgets, glissez-les où vous voulez, prenez un thème. À la fermeture, la barre de Windows revient aussitôt.</p>
 
 <p>
@@ -53,7 +55,7 @@
 
 1. Téléchargez **solis.exe** depuis la [dernière version](https://github.com/canraenn9/solis/releases/latest). Il n'y a ni installateur ni compte.
 2. Ouvrez le fichier. Il n'est pas encore signé : Windows peut afficher un avertissement SmartScreen bleu. Choisissez **Informations complémentaires > Exécuter quand même**. Si vous préférez ne pas vous fier à un téléchargement, compilez-le vous-même (plus bas).
-3. Sur l'écran d'accueil, choisissez ce que Solis prend en charge, puis cliquez sur **Commencer**.
+3. Sur l'écran d'accueil, choisissez ce que Solis prend en charge, puis cliquez sur **Commencer**. Vous hésitez ? **Essayer d'abord** ouvre Solis à côté de la barre de Windows sans prendre aucune touche.
 4. Clic droit sur la barre, puis **Modifier la barre**.
 
 Conçu pour Windows 11 (64 bits).

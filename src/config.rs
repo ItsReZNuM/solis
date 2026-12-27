@@ -207,6 +207,8 @@ pub struct Config {
     /// Alınan ekran görüntüsü adanın yanında belirsin.
     pub show_captures: bool,
     pub language: Language,
+    /// Karşılamada "Önce dene" seçildi: sonraki açılışta yeniden sorulur.
+    pub trial: bool,
 }
 
 impl Default for Config {
@@ -233,6 +235,7 @@ impl Default for Config {
             replace_clipboard: true,
             show_captures: true,
             language: Language::System,
+            trial: false,
         }
     }
 }
@@ -305,7 +308,7 @@ impl Config {
              # Ekran görüntüsü alınca adanın yanında belirsin mi\n\
              show_captures = {}\n\n\
              # Dil: {}\n\
-             language = \"{}\"\n",
+             language = \"{}\"\n{}",
             self.height,
             self.hide_windows_taskbar,
             self.replace_start,
@@ -328,7 +331,8 @@ impl Config {
             self.replace_clipboard,
             self.show_captures,
             names(Language::ALL, Language::id),
-            self.language.id()
+            self.language.id(),
+            if self.trial { "\n# \"Önce dene\" seçildi; Solis açılınca yeniden sorar\ntrial = true\n" } else { "" }
         )
     }
 
@@ -358,7 +362,7 @@ impl Config {
     /// dokunmaz, varsayılanla devam eder.
     pub fn open(path: &Path) -> (Self, bool) {
         match Self::load(path) {
-            Ok(config) => (config, false),
+            Ok(config) => (config, config.trial),
             Err(e) if e.kind() == io::ErrorKind::NotFound => (Self::untouched(), true),
             Err(e) => {
                 crate::log(&format!("ayar dosyası okunamadı: {e}"));
@@ -543,6 +547,7 @@ mod tests {
                 replace_clipboard: !top,
                 show_captures: top,
                 language: if top { Language::English } else { Language::Turkish },
+                trial: top,
             };
             assert_eq!(Config::parse(&config.to_toml()).unwrap(), config);
         }

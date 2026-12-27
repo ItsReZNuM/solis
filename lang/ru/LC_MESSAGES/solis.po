@@ -2738,8 +2738,14 @@ msgstr "Добро пожаловать в Solis"
 msgid "Windows'un hangi işlerini Solis yapsın?"
 msgstr "Что Solis должен взять на себя вместо Windows?"
 
-msgid "Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
-msgstr "Всё можно изменить позже: Изменить > Поведение."
+msgid "Denerken Windows'un görev çubuğu ve tuşları olduğu gibi kalır. Hepsini sonra Düzenle > Davranış'tan değiştirebilirsin."
+msgstr "На время пробы панель задач и клавиши Windows остаются прежними. Всё можно изменить позже: Изменить > Поведение."
+
+msgid "Önce dene"
+msgstr "Сначала попробовать"
 
 msgid "Başla"
 msgstr "Начать"
+
+msgid "Dosya Gezgini"
+msgstr "Проводник"

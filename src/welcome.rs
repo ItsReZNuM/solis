@@ -10,7 +10,7 @@ use crate::config::Config;
 use crate::studio::{SWITCHES, switch_card};
 use crate::{App, SwitchCard, Welcome, change_config, popup};
 
-const SIZE: (f32, f32) = (460.0, 444.0);
+const SIZE: (f32, f32) = (460.0, 494.0);
 /// Sorulanların `SWITCHES` içindeki yerleri: görev çubuğu, Win, Alt+Tab, Win+V, açılış.
 const ASKED: [usize; 5] = [0, 2, 3, 10, 8];
 
@@ -22,6 +22,7 @@ pub struct WelcomeBox {
 
 /// Seçilenler ayara geçer; sorulmayanlar varsayılan hallerinde kalır.
 fn settle(config: &mut Config, chosen: &[bool]) {
+    config.trial = false;
     config.show_captures = Config::default().show_captures;
     for (at, want) in ASKED.into_iter().zip(chosen) {
         let (.., on, flip) = SWITCHES[at];
@@ -47,6 +48,7 @@ impl WelcomeBox {
         });
         // Pencere kendi tıklamasının içindeyken bırakılmasın.
         ui.on_done(|| crate::on_app(finish));
+        ui.on_try_out(|| crate::on_app(try_out));
         Ok(Self { ui, hwnd, cards })
     }
 
@@ -70,6 +72,19 @@ fn finish(app: &App) {
     change_config(app, |config| settle(config, &chosen));
 }
 
+/// Windows'un hiçbir işi devralınmaz; bir sonraki açılışta yine sorulur.
+fn hand_back(config: &mut Config) {
+    // Önceki denemede açılmış olanlar da bırakılır; tema gibi seçimler kalır.
+    let Config { hide_windows_taskbar, replace_start, replace_alt_tab, replace_clipboard, show_captures, start_with_windows, .. } = Config::untouched();
+    *config = Config { trial: true, hide_windows_taskbar, replace_start, replace_alt_tab, replace_clipboard, show_captures, start_with_windows, ..*config };
+}
+
+fn try_out(app: &App) {
+    let Some(welcome) = app.welcome.take() else { return };
+    let _ = welcome.ui.hide();
+    change_config(app, hand_back);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +101,11 @@ mod tests {
         let mut all = Config::untouched();
         settle(&mut all, &[true; 5]);
         assert_eq!(all, Config::default());
+        let mut again = Config { height: 60, ..Config::default() };
+        hand_back(&mut again);
+        assert_eq!(again, Config { height: 60, trial: true, ..Config::untouched() });
+        settle(&mut again, &[true; 5]);
+        assert_eq!(again, Config { height: 60, ..Config::default() });
         let mut some = Config::untouched();
         settle(&mut some, &[false, true, false, false, false]);
         assert_eq!(some, Config { hide_windows_taskbar: false, replace_alt_tab: false, replace_clipboard: false, start_with_windows: false, ..Config::default() });
