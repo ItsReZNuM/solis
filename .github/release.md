@@ -2,6 +2,10 @@
 
 **Türkçe:** `solis.exe` dosyasını indirip çalıştır. Dosya henüz imzalı olmadığı için Windows SmartScreen uyarısı gösterebilir: *Ek bilgi > Yine de çalıştır*.
 
+### New in 1.0.5
+
+- The bar no longer disappears for a moment when you right-click the desktop or refresh it
+
 ### New in 1.0.4
 
 - A new install starts with the basics in place: Start, search, dynamic island, open windows, tray, quick panel and clock

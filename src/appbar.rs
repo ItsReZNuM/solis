@@ -355,11 +355,14 @@ impl AppBar {
     /// Tam ekran uygulama varken gizlenir. Alta gönderilmez, çünkü Windows arka
     /// plandaki bir sürecin "hep üstte" özelliğini geri almasına izin vermeyebiliyor.
     /// Windows, görev çubuğu gizliyken masaüstünü de tam ekran uygulama sayar;
-    /// Win+D'ye basınca bar kaybolmasın. Öndeki pencere değişince de çağrılır.
+    /// Win+D'ye basınca ya da masaüstünün menüsü açılınca bar kaybolmasın diye
+    /// ekranı gerçekten kaplayan bir pencere de aranır. Öndeki pencere değişince
+    /// de çağrılır.
     pub fn update_fullscreen(&self) {
         // Yer ayrılmayınca büyütülmüş pencere de ekranı kaplar; onu `tuck` yönetir.
-        let maximized = || self.config.get().hide_for_maximized && self.monitor().is_some_and(|m| crate::apps::is_under_maximized(m.area));
-        let fullscreen = self.covered.get() && !maximized() && !crate::apps::desktop_in_front();
+        let counts = |hwnd| !(self.config.get().hide_for_maximized && crate::apps::is_maximized(hwnd));
+        let app = || self.monitor().and_then(|m| crate::apps::covering(m.area));
+        let fullscreen = self.covered.get() && !crate::apps::desktop_in_front() && app().is_some_and(counts);
         if fullscreen == self.fullscreen.replace(fullscreen) {
             return;
         }

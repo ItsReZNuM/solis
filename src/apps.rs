@@ -1003,9 +1003,9 @@ pub fn desktop_in_front() -> bool {
     matches!(class(foreground()).as_str(), "Progman" | "WorkerW")
 }
 
-/// Ekranı kaplayan pencerelerin en üstteki yalnızca büyütülmüş mü? Oyunlar ve
-/// tarayıcının tam ekranı çerçevesini bırakır, onlar tam ekrandır.
-pub fn is_under_maximized(screen: crate::geometry::Rect) -> bool {
+/// Ekranı kaplayan en üstteki pencere. Masaüstünün sağ tık menüsü ve Alt+Tab
+/// da öne geçer ama uygulama değildir, onlar sayılmaz.
+pub fn covering(screen: crate::geometry::Rect) -> Option<HWND> {
     let covers = |hwnd: &HWND| {
         let mut r = RECT::default();
         let known = unsafe { !IsIconic(*hwnd).as_bool() && GetWindowRect(*hwnd, &mut r).is_ok() };
@@ -1013,9 +1013,18 @@ pub fn is_under_maximized(screen: crate::geometry::Rect) -> bool {
     };
     // Barda listelenmeyen bir pencere de ekranı kaplıyor olabilir.
     let front = foreground();
-    std::iter::once(front).filter(|_| !desktop_in_front()).chain(by_recency()).find(covers).is_some_and(|hwnd| unsafe {
-        IsZoomed(hwnd).as_bool() && WINDOW_STYLE(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32).contains(WS_THICKFRAME)
-    })
+    std::iter::once(front).filter(|hwnd| !is_shell_surface(&class(*hwnd))).chain(by_recency()).find(covers)
+}
+
+/// Masaüstü ya da Windows'un onun üstünde açtığı menü ve geçiş ekranı.
+fn is_shell_surface(class: &str) -> bool {
+    matches!(class, "Progman" | "WorkerW") || class.starts_with("XamlExplorerHostIslandWindow")
+}
+
+/// Pencere yalnızca büyütülmüş mü? Oyunlar ve tarayıcının tam ekranı
+/// çerçevesini bırakır, onlar tam ekrandır.
+pub fn is_maximized(hwnd: HWND) -> bool {
+    unsafe { IsZoomed(hwnd).as_bool() && WINDOW_STYLE(GetWindowLongPtrW(hwnd, GWL_STYLE) as u32).contains(WS_THICKFRAME) }
 }
 
 fn title(hwnd: HWND) -> SharedString {
@@ -1052,6 +1061,17 @@ pub fn item(face: Face) -> AppItem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_desktop_and_its_menu_are_not_apps() {
+        for class in ["Progman", "WorkerW", "XamlExplorerHostIslandWindow", "XamlExplorerHostIslandWindow_WASDK"] {
+            assert!(is_shell_surface(class), "{class}");
+        }
+        // Dosya Gezgini'nin F11 tam ekranı ve oyunlar uygulamadır.
+        for class in ["CabinetWClass", "UnrealWindow", "Chrome_WidgetWin_1", ""] {
+            assert!(!is_shell_surface(class), "{class}");
+        }
+    }
 
     #[test]
     fn progress_follows_what_the_app_says() {
